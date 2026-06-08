@@ -1,0 +1,13 @@
+# Dependencies and build
+node_modules/
+.next/
+out/
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+
+# OS and editor
+.DS_Store
+Thumbs.db

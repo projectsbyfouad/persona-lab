@@ -10,6 +10,91 @@ The idea is simple: create fictional personas with distinct backgrounds, motivat
 
 My goal is not to build a scientifically accurate market research tool. Instead, I want to experiment with how AI-generated characters can help challenge assumptions, reveal blind spots, and generate alternative viewpoints.
 
+## Architecture
+
+Persona Lab is deployed on **Railway** with three main components:
+
+```
+Chat UI → App (Railway) → PostgreSQL (Railway-managed)
+                        → OpenAI API
+```
+
+| Component | Role |
+|-----------|------|
+| **Railway** | Hosts the app; provides managed Postgres and environment variable injection |
+| **PostgreSQL** | Stores structured persona attributes, multi-value tags, research sessions, and chat history |
+| **OpenAI API** | Persona generation, enrichment, simulated responses, and research summarization |
+| **Chat UI** | Ask research questions; receive per-persona feedback and cross-persona summaries |
+
+### Database
+
+PostgreSQL is provisioned as a Railway plugin. Railway injects `DATABASE_URL` into the app service automatically.
+
+The schema separates:
+
+- **Structured columns** on `personas` (age, gender, occupation, etc.) for filtering and comparison
+- **Multi-value attributes** in `persona_attributes` (values, preferences, pain points, interests, traits)
+- **Research sessions** and **messages** for chat history and synthesized summaries
+
+Schema source: [`db/schema.sql`](db/schema.sql)
+
+#### Initialize the database
+
+After creating a Postgres service on Railway, run the schema and seed data against `DATABASE_URL`:
+
+```bash
+psql "$DATABASE_URL" -f db/schema.sql
+psql "$DATABASE_URL" -f db/seed.sql
+```
+
+On Windows (PowerShell), with `DATABASE_URL` set:
+
+```powershell
+psql $env:DATABASE_URL -f db/schema.sql
+psql $env:DATABASE_URL -f db/seed.sql
+```
+
+### Local development
+
+```bash
+cp .env.example .env   # set DATABASE_URL and OPENAI_API_KEY
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Environment variables
+
+Copy [`.env.example`](.env.example) to `.env` for local development.
+
+| Variable | Source | Purpose |
+|----------|--------|---------|
+| `DATABASE_URL` | Railway Postgres plugin (auto-injected) | PostgreSQL connection string |
+| `OPENAI_API_KEY` | [OpenAI dashboard](https://platform.openai.com/api-keys) | AI generation and enrichment |
+| `OPENAI_MODEL` | Optional; set in Railway or `.env` | Model for chat completions (default: `gpt-4o-mini`) |
+
+Never commit `.env` or API keys to the repository.
+
+### Deploy to Railway
+
+1. Push this repo to GitHub.
+2. Create a new [Railway](https://railway.com) project and connect the repository.
+3. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
+4. Add the app service and set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`) in **Variables**.
+5. Run `db/schema.sql` against the Postgres instance (Railway CLI or connect via `psql`).
+6. Deploy — Railway builds and runs the Next.js app (`npm run build` / `npm run start`).
+
+### Project structure
+
+```
+src/app/          Next.js App Router pages and API routes
+src/components/   UI components (personas, research chat)
+src/lib/          Database, OpenAI, and research orchestration
+db/schema.sql     PostgreSQL schema
+db/seed.sql       Sample personas (12 starter profiles)
+```
+
 ## Questions I'm Exploring
 
 * How detailed do personas need to be to feel believable?

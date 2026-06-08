@@ -1,0 +1,60 @@
+---
+description: Persona Lab purpose, architecture, and constraints for cloud synthetic user research
+alwaysApply: true
+---
+
+# Persona Lab — Project Overview
+
+Personal AI experimentation app for **synthetic user research**. Fictional personas with distinct backgrounds, motivations, preferences, and biases evaluate ideas, products, designs, and messaging.
+
+**Not** a scientifically accurate market-research tool — feedback is a creative thinking aid, not real user research.
+
+## Core Features
+
+1. **Persona database** — dozens (or more) reusable personas with structured attributes (age, gender, values, preferences, pain points, etc.)
+2. **OpenAI integration** — persona generation, enrichment, simulated responses, and research summarization via the OpenAI API
+3. **Chat interface** — ask research questions; app queries relevant personas and returns synthesized summaries of simulated feedback
+
+## Architecture
+
+```
+Chat UI (Next.js) → App (Railway) → PostgreSQL (Railway-managed)
+                                  → OpenAI API
+```
+
+- **Deployment**: Railway — Next.js app service + managed Postgres plugin
+- **Database**: PostgreSQL — schema in `db/schema.sql`; connect via `DATABASE_URL` (Railway-injected)
+- **AI**: OpenAI API — use `OPENAI_API_KEY`; optional `OPENAI_MODEL` (default `gpt-4o-mini`)
+
+### PostgreSQL schema
+
+| Table | Purpose |
+|-------|---------|
+| `personas` | Core demographics + narrative fields (backstory, motivations, biases) |
+| `persona_attributes` | Multi-value tags: value, preference, pain_point, interest, trait |
+| `research_sessions` | Chat sessions with topic and LLM-generated summary |
+| `session_personas` | Personas selected for a session |
+| `messages` | Chat history — roles: user, assistant, system, persona |
+
+Structured columns on `personas` are for filtering; `persona_attributes` handles many-to-many tags. Narrative fields are OpenAI-enriched but stored as plain text.
+
+Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
+
+### Required environment variables
+
+- `DATABASE_URL` — from Railway Postgres (do not hardcode)
+- `OPENAI_API_KEY` — from OpenAI dashboard (set in Railway Variables or local `.env`)
+
+## Design Priorities
+
+- Structured persona data over free-form blobs — attributes should be queryable and comparable
+- Consistency experiments matter — same persona should behave plausibly across conversations
+- Keep scope exploratory — favor learning (LLMs, prompt engineering, structured data) over production polish
+- Secrets stay in environment variables — never commit API keys or database URLs
+
+## When Implementing
+
+- Seed personas from structured attributes; use OpenAI to enrich narrative fields (backstory, voice) without losing structured columns
+- Chat flows: select personas → prompt with persona context → collect responses → summarize across personas
+- Use Railway's `DATABASE_URL` for all database connections; support local dev via `.env`
+- Document non-obvious prompt or schema decisions per code-documentation-standards rule

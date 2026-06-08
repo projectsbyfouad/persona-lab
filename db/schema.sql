@@ -1,0 +1,134 @@
+-- Persona Lab — PostgreSQL schema
+--
+-- What: Defines tables for personas, multi-value attributes, research sessions, and chat messages.
+-- Why: Structured, queryable persona data supports filtering, comparison, and research summarization.
+-- How: Run against Railway-managed Postgres via DATABASE_URL:
+--      psql "$DATABASE_URL" -f db/schema.sql
+
+-- ---------------------------------------------------------------------------
+-- Personas
+-- Core demographic and narrative fields. Structured columns are filterable;
+-- narrative fields (backstory, motivations, biases) are enriched via OpenAI.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS personas (
+    id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name                TEXT        NOT NULL,
+    age                 INTEGER     CHECK (age IS NULL OR (age >= 0 AND age <= 120)),
+    gender              TEXT,
+    occupation          TEXT,
+    location            TEXT,
+    education           TEXT,
+    income_bracket      TEXT,
+    marital_status      TEXT,
+    tech_savviness      TEXT        CHECK (tech_savviness IS NULL OR tech_savviness IN (
+                            'low', 'moderate', 'high', 'expert'
+                        )),
+    backstory           TEXT,
+    motivations         TEXT,
+    biases              TEXT,
+    communication_style TEXT,
+    is_active           BOOLEAN     NOT NULL DEFAULT TRUE,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_personas_age ON personas (age);
+CREATE INDEX IF NOT EXISTS idx_personas_gender ON personas (gender);
+CREATE INDEX IF NOT EXISTS idx_personas_occupation ON personas (occupation);
+CREATE INDEX IF NOT EXISTS idx_personas_active ON personas (is_active);
+
+-- ---------------------------------------------------------------------------
+-- Persona attributes
+-- Multi-value tags per persona (values, preferences, pain points, interests, traits).
+-- Why separate table: personas can have many values per category; keeps personas table narrow.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS persona_attributes (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    persona_id  BIGINT      NOT NULL REFERENCES personas (id) ON DELETE CASCADE,
+    category    TEXT        NOT NULL CHECK (category IN (
+                    'value', 'preference', 'pain_point', 'interest', 'trait'
+                )),
+    attribute   TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (persona_id, category, attribute)
+);
+
+CREATE INDEX IF NOT EXISTS idx_persona_attributes_persona ON persona_attributes (persona_id);
+CREATE INDEX IF NOT EXISTS idx_persona_attributes_category ON persona_attributes (category);
+CREATE INDEX IF NOT EXISTS idx_persona_attributes_lookup ON persona_attributes (category, attribute);
+
+-- ---------------------------------------------------------------------------
+-- Research sessions
+-- A chat session where the user asks research questions across selected personas.
+-- summary is populated by OpenAI after collecting persona responses.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS research_sessions (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title       TEXT,
+    topic       TEXT,
+    summary     TEXT,
+    status      TEXT        NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed', 'archived')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_sessions_status ON research_sessions (status);
+CREATE INDEX IF NOT EXISTS idx_research_sessions_created ON research_sessions (created_at);
+
+-- ---------------------------------------------------------------------------
+-- Session personas
+-- Which personas participated in a given research session.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS session_personas (
+    session_id  BIGINT      NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
+    persona_id  BIGINT      NOT NULL REFERENCES personas (id) ON DELETE CASCADE,
+    added_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (session_id, persona_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_personas_persona ON session_personas (persona_id);
+
+-- ---------------------------------------------------------------------------
+-- Messages
+-- Chat history: user questions, assistant summaries, and per-persona simulated responses.
+-- persona_id is set only when role = 'persona'.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS messages (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id  BIGINT      NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
+    role        TEXT        NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'persona')),
+    persona_id  BIGINT      REFERENCES personas (id) ON DELETE SET NULL,
+    content     TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (
+        (role = 'persona' AND persona_id IS NOT NULL)
+        OR (role != 'persona' AND persona_id IS NULL)
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_session ON messages (session_id);
+CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_persona ON messages (persona_id);
+
+-- ---------------------------------------------------------------------------
+-- Triggers — keep updated_at in sync on row changes
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_personas_updated_at ON personas;
+CREATE TRIGGER trg_personas_updated_at
+    BEFORE UPDATE ON personas
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_research_sessions_updated_at ON research_sessions;
+CREATE TRIGGER trg_research_sessions_updated_at
+    BEFORE UPDATE ON research_sessions
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();

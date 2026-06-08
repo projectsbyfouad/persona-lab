@@ -1,0 +1,81 @@
+export type AttributeCategory =
+  | "value"
+  | "preference"
+  | "pain_point"
+  | "interest"
+  | "trait";
+
+export type MessageRole = "user" | "assistant" | "system" | "persona";
+
+export type SessionStatus = "active" | "completed" | "archived";
+
+export type TechSavviness = "low" | "moderate" | "high" | "expert";
+
+export interface Persona {
+  id: number;
+  name: string;
+  age: number | null;
+  gender: string | null;
+  occupation: string | null;
+  location: string | null;
+  education: string | null;
+  income_bracket: string | null;
+  marital_status: string | null;
+  tech_savviness: TechSavviness | null;
+  backstory: string | null;
+  motivations: string | null;
+  biases: string | null;
+  communication_style: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PersonaAttribute {
+  id: number;
+  persona_id: number;
+  category: AttributeCategory;
+  attribute: string;
+  created_at: string;
+}
+
+export interface PersonaWithAttributes extends Persona {
+  attributes: PersonaAttribute[];
+}
+
+export interface ResearchSession {
+  id: number;
+  title: string | null;
+  topic: string | null;
+  summary: string | null;
+  status: SessionStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Message {
+  id: number;
+  session_id: number;
+  role: MessageRole;
+  persona_id: number | null;
+  content: string;
+  created_at: string;
+}
+
+export interface SessionWithDetails extends ResearchSession {
+  persona_ids: number[];
+  messages: Message[];
+}
+
+export interface CreateSessionInput {
+  title?: string;
+  topic?: string;
+  personaIds: number[];
+}
+
+export interface ChatResult {
+  userMessage: Message;
+  personaMessages: Message[];
+  summaryMessage: Message;
+  session: ResearchSession;
+}

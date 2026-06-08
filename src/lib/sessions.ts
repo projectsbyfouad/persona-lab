@@ -1,0 +1,137 @@
+import { pool } from "@/lib/db";
+import type {
+  CreateSessionInput,
+  Message,
+  ResearchSession,
+  SessionWithDetails,
+} from "@/lib/types";
+
+/**
+ * List recent research sessions for the chat UI sidebar/history.
+ */
+export async function listSessions(): Promise<ResearchSession[]> {
+  const result = await pool.query<ResearchSession>(
+    `SELECT *
+     FROM research_sessions
+     ORDER BY updated_at DESC
+     LIMIT 50`,
+  );
+
+  return result.rows;
+}
+
+/**
+ * Create a session and link the personas that will participate in the research chat.
+ */
+export async function createSession(
+  input: CreateSessionInput,
+): Promise<ResearchSession> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const sessionResult = await client.query<ResearchSession>(
+      `INSERT INTO research_sessions (title, topic)
+       VALUES ($1, $2)
+       RETURNING *`,
+      [input.title ?? null, input.topic ?? null],
+    );
+
+    const session = sessionResult.rows[0];
+
+    for (const personaId of input.personaIds) {
+      await client.query(
+        `INSERT INTO session_personas (session_id, persona_id)
+         VALUES ($1, $2)`,
+        [session.id, personaId],
+      );
+    }
+
+    await client.query("COMMIT");
+    return session;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Load a session with linked persona ids and full message history.
+ */
+export async function getSessionById(
+  id: number,
+): Promise<SessionWithDetails | null> {
+  const sessionResult = await pool.query<ResearchSession>(
+    `SELECT * FROM research_sessions WHERE id = $1`,
+    [id],
+  );
+
+  const session = sessionResult.rows[0];
+  if (!session) {
+    return null;
+  }
+
+  const personaIdsResult = await pool.query<{ persona_id: number }>(
+    `SELECT persona_id
+     FROM session_personas
+     WHERE session_id = $1
+     ORDER BY persona_id ASC`,
+    [id],
+  );
+
+  const messagesResult = await pool.query<Message>(
+    `SELECT *
+     FROM messages
+     WHERE session_id = $1
+     ORDER BY created_at ASC, id ASC`,
+    [id],
+  );
+
+  return {
+    ...session,
+    persona_ids: personaIdsResult.rows.map((row) => row.persona_id),
+    messages: messagesResult.rows,
+  };
+}
+
+export async function insertMessage(input: {
+  sessionId: number;
+  role: Message["role"];
+  content: string;
+  personaId?: number | null;
+}): Promise<Message> {
+  const result = await pool.query<Message>(
+    `INSERT INTO messages (session_id, role, persona_id, content)
+     VALUES ($1, $2, $3, $4)
+     RETURNING *`,
+    [
+      input.sessionId,
+      input.role,
+      input.personaId ?? null,
+      input.content,
+    ],
+  );
+
+  return result.rows[0];
+}
+
+/**
+ * Persist the cross-persona summary on the session after each research turn.
+ */
+export async function updateSessionSummary(
+  sessionId: number,
+  summary: string,
+): Promise<ResearchSession> {
+  const result = await pool.query<ResearchSession>(
+    `UPDATE research_sessions
+     SET summary = $2
+     WHERE id = $1
+     RETURNING *`,
+    [sessionId, summary],
+  );
+
+  return result.rows[0];
+}

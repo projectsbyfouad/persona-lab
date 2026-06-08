@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { ResearchChat } from "@/components/ResearchChat";
+import { getPersonasByIds } from "@/lib/personas";
+import { getSessionById } from "@/lib/sessions";
+
+export default async function ResearchSessionPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const sessionId = Number(id);
+
+  if (Number.isNaN(sessionId)) {
+    notFound();
+  }
+
+  let session = null;
+
+  try {
+    session = await getSessionById(sessionId);
+  } catch {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-10">
+        <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+          Could not load session. Check DATABASE_URL.
+        </p>
+      </div>
+    );
+  }
+
+  if (!session) {
+    notFound();
+  }
+
+  const personas = await getPersonasByIds(session.persona_ids);
+
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-10">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Link
+            href="/research"
+            className="text-sm font-medium text-amber-700 hover:text-amber-800"
+          >
+            ← Back to research
+          </Link>
+          <h1 className="mt-2 text-3xl font-semibold text-stone-900">
+            {session.title ?? `Session ${session.id}`}
+          </h1>
+          <p className="mt-2 text-stone-600">
+            {session.topic ?? "No topic set for this session."}
+          </p>
+        </div>
+      </div>
+
+      <ResearchChat
+        sessionId={session.id}
+        personas={personas}
+        initialMessages={session.messages}
+        initialSummary={session.summary}
+      />
+    </div>
+  );
+}
