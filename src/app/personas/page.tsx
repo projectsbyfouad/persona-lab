@@ -1,8 +1,9 @@
 import { PersonaCard } from "@/components/PersonaCard";
 import { listPersonas } from "@/lib/personas";
+import type { PersonaWithAttributes } from "@/lib/types";
 
 export default async function PersonasPage() {
-  let personas = [];
+  let personas: PersonaWithAttributes[] = [];
   let error: string | null = null;
 
   try {
