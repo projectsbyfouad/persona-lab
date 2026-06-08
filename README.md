@@ -38,6 +38,8 @@ The schema separates:
 
 Schema source: [`db/schema.sql`](db/schema.sql)
 
+Full setup walkthrough: [`docs/build-guide.md`](docs/build-guide.md)
+
 #### Initialize the database
 
 After creating a Postgres service on Railway, run the schema and seed data against `DATABASE_URL`:
