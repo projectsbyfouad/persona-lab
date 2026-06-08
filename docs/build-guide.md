@@ -1,6 +1,6 @@
 # Persona Lab — Railway Cloud Deployment Guide
 
-End-to-end guide to deploy Persona Lab entirely on **Railway** — no local install, `.env` file, manual SQL, or localhost testing required. The app creates Postgres tables and seed data automatically on each deploy startup.
+End-to-end guide to deploy Persona Lab entirely on **Railway** — no local install, `.env` file, or localhost testing required. Everything happens in GitHub, the Railway dashboard, and your production URL.
 
 **Stack:** Next.js · PostgreSQL (Railway) · OpenAI API · Railway deployment
 
@@ -37,7 +37,7 @@ Optional: decide which model to use. The app defaults to `gpt-4o-mini` when `OPE
 3. Add a **PostgreSQL** database service.
 4. Wait for provisioning to finish.
 
-Railway generates a `DATABASE_URL` for this Postgres instance. You will link it to the app service in Step 5.
+Railway generates a `DATABASE_URL` for this Postgres instance. You will link it to the app service in Step 5 and run schema SQL against it in Step 6.
 
 ---
 
@@ -48,7 +48,7 @@ Railway generates a `DATABASE_URL` for this Postgres instance. You will link it 
 3. Select the `persona-lab` repository (your fork or the upstream repo).
 4. Railway detects Next.js via Nixpacks (see `railway.toml`) and starts a deploy.
 
-On each deploy, Railway runs `npm install` and `npm run build`. At startup it runs `npm run db:init` (applies `db/schema.sql` and loads `db/seed.sql` when the database is empty), then `npm run start`.
+On each push to the connected branch, Railway runs `npm install`, `npm run build`, and `npm run start`. The first deploy may fail until environment variables and the database are configured — that is expected; complete Steps 5–7 next.
 
 Keep the **app service** and **Postgres service** in the **same Railway project**.
 
@@ -80,23 +80,42 @@ Do not commit API keys to Git. Railway Variables are the only place secrets belo
 
 ---
 
-## Step 6 — Redeploy the app
+## Step 6 — Initialize the database (schema + seed)
 
-After variables are set:
+Run the SQL in `db/schema.sql` and `db/seed.sql` against your Railway Postgres instance using the **Railway dashboard** — no local `psql` or CLI required.
 
-1. Open the **app service** → **Deployments**.
-2. Click **Redeploy** on the latest deployment (or push a commit to trigger a new build).
+1. Open the **Postgres service** in Railway.
+2. Go to the **Data** tab (or **Query** / SQL editor, depending on the current Railway UI).
+3. Open [`db/schema.sql`](https://github.com/projectsbyfouad/persona-lab/blob/main/db/schema.sql) on GitHub, copy the full file contents, paste into the query editor, and run it.
+4. Repeat for [`db/seed.sql`](https://github.com/projectsbyfouad/persona-lab/blob/main/db/seed.sql).
 
-On startup, the deploy logs should show `[db:init] Applying schema` and, on first run, `[db:init] Seed data loaded`. Subsequent deploys skip seeding when personas already exist.
-
-**What gets created automatically:**
+**What this creates:**
 
 - Tables: `personas`, `persona_attributes`, `research_sessions`, `session_personas`, `messages`
-- Seed data: 12 starter personas with attributes (first deploy only)
+- Seed data: 12 starter personas with attributes
+
+**Verify in the same query editor:**
+
+```sql
+SELECT COUNT(*) FROM personas;
+```
+
+Expected result: `12`.
 
 ---
 
-## Step 7 — Open your production URL
+## Step 7 — Redeploy the app
+
+After variables are set and the database is initialized:
+
+1. Open the **app service** → **Deployments**.
+2. Click **Redeploy** on the latest deployment (or push a trivial commit to trigger a new build).
+
+This ensures the running app has `DATABASE_URL`, `OPENAI_API_KEY`, and a populated database.
+
+---
+
+## Step 8 — Open your production URL
 
 1. In the app service, open **Settings** → **Networking** (or **Generate Domain**).
 2. Enable a public domain if one is not already assigned.
@@ -106,7 +125,7 @@ Confirm the home page loads at `/`.
 
 ---
 
-## Step 8 — Verify production in the browser
+## Step 9 — Verify production in the browser
 
 Use only your Railway URL — not `localhost`.
 
@@ -124,22 +143,7 @@ Use only your Railway URL — not `localhost`.
 4. Ask a question (e.g. “Would you pay $15/month for this app?”).
 5. Confirm persona responses appear, followed by a synthesized summary.
 
-If personas fail to load, confirm `DATABASE_URL` is linked (Step 5) and check deploy logs for `[db:init]` errors. If chat fails, confirm `OPENAI_API_KEY` is set.
-
----
-
-## Step 9 — Confirm database initialization in deploy logs
-
-In the app service **Deployments** → latest deploy → **View logs**, look for:
-
-```
-[db:init] Applying schema from db/schema.sql
-[db:init] Personas table empty — loading db/seed.sql
-[db:init] Seed data loaded
-[db:init] Database ready
-```
-
-On later deploys you should see `Found 12 personas — skipping seed` instead of the seed lines.
+If personas fail to load, confirm Step 6 completed and `DATABASE_URL` is linked (Step 5). If chat fails, confirm `OPENAI_API_KEY` is set and redeploy.
 
 ---
 
@@ -148,7 +152,7 @@ On later deploys you should see `Found 12 personas — skipping seed` instead of
 - [ ] App service and Postgres are in the same Railway project
 - [ ] `DATABASE_URL` is referenced from the linked Postgres service
 - [ ] `OPENAI_API_KEY` is set in Railway Variables
-- [ ] Deploy logs show `[db:init] Database ready`
+- [ ] `db/schema.sql` and `db/seed.sql` have been run against production Postgres
 - [ ] `/personas` shows 12 personas on the public Railway URL
 - [ ] Research session creates successfully on the public URL
 - [ ] OpenAI responses return without 500 errors
@@ -162,17 +166,15 @@ On later deploys you should see `Found 12 personas — skipping seed` instead of
 ```
 persona-lab/
 ├── db/
-│   ├── schema.sql          # PostgreSQL tables and indexes (auto-applied on deploy)
-│   └── seed.sql            # Starter persona library (auto-loaded when empty)
-├── scripts/
-│   └── init-db.mjs         # Runs before npm start on Railway
+│   ├── schema.sql          # PostgreSQL tables and indexes (run in Railway Query)
+│   └── seed.sql            # Starter persona library (run in Railway Query)
 ├── docs/
 │   └── build-guide.md      # This guide
 ├── src/
 │   ├── app/                # Pages and API routes
 │   ├── components/         # UI components
 │   └── lib/                # DB, OpenAI, research logic
-├── railway.toml            # Railway deploy config (db:init + start)
+├── railway.toml            # Railway deploy config (Nixpacks, start command)
 └── package.json
 ```
 
@@ -180,16 +182,16 @@ persona-lab/
 
 | Problem | Likely cause | Fix |
 |---------|--------------|-----|
-| “DATABASE_URL is not set” | Postgres not linked to app | Add `${{Postgres.DATABASE_URL}}` in app Variables; redeploy |
+| “DATABASE_URL is not set” | Postgres not linked to app | Add `${{Postgres.DATABASE_URL}}` (or equivalent) in app Variables; redeploy |
 | “OPENAI_API_KEY is not set” | Missing API key | Set in app service **Variables**; redeploy |
-| `[db:init] Failed` in logs | Postgres unreachable or SQL error | Confirm Postgres is running; check full error in deploy logs |
-| Empty persona library | Init failed or vars missing on first deploy | Fix `DATABASE_URL`, redeploy, confirm `[db:init] Seed data loaded` in logs |
+| Empty persona library | Schema/seed not run | Re-run `db/schema.sql` and `db/seed.sql` in Railway Postgres **Data** / Query |
 | Build fails on Railway | Node or dependency issue | Check deploy logs; Railway/Nixpacks uses Node 20+ for Next.js |
 | 500 errors on `/research` | Invalid OpenAI key or quota | Verify key in Railway Variables; check OpenAI dashboard usage |
+| App deploys but pages error | DB init before redeploy | Complete Step 6, then redeploy (Step 7) |
 
 ## Next steps
 
-- Add more personas in `db/seed.sql` (requires clearing or extending seed logic) or via a future admin UI
+- Add more personas in `db/seed.sql` (edit on GitHub, re-run seed SQL in Railway) or via a future admin UI
 - Enrich persona backstories with OpenAI batch jobs
 - Experiment with different `OPENAI_MODEL` values in Railway Variables
 - Compare persona reactions across multiple research sessions
