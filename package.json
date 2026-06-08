@@ -10,7 +10,11 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@tailwindcss/oxide-linux-x64-gnu": "^4.1.11",
+    "@tailwindcss/oxide-linux-x64-musl": "^4.1.11",
     "@tailwindcss/postcss": "^4.1.11",
+    "lightningcss-linux-x64-gnu": "^1.32.0",
+    "lightningcss-linux-x64-musl": "^1.32.0",
     "next": "^15.5.0",
     "openai": "^5.12.0",
     "pg": "^8.16.3",
@@ -27,9 +31,5 @@
     "eslint": "^9.30.0",
     "eslint-config-next": "^15.5.0",
     "typescript": "^5.9.0"
-  },
-  "optionalDependencies": {
-    "@tailwindcss/oxide-linux-x64-gnu": "^4.1.11",
-    "lightningcss-linux-x64-gnu": "^1.32.0"
   }
 }
