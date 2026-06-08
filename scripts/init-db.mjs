@@ -12,6 +12,23 @@ import pg from "pg";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+function resolvePgSsl(connectionString) {
+  if (
+    /(?:^|[?&])sslmode=disable(?:&|$)/i.test(connectionString) ||
+    connectionString.includes("localhost") ||
+    connectionString.includes("127.0.0.1") ||
+    connectionString.includes(".railway.internal")
+  ) {
+    return undefined;
+  }
+
+  if (/(?:^|[?&])sslmode=require(?:&|$)/i.test(connectionString)) {
+    return { rejectUnauthorized: false };
+  }
+
+  return { rejectUnauthorized: false };
+}
+
 function createPool() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -20,10 +37,7 @@ function createPool() {
 
   return new pg.Pool({
     connectionString,
-    // Railway Postgres requires SSL outside local Docker setups.
-    ssl: connectionString.includes("localhost")
-      ? undefined
-      : { rejectUnauthorized: false },
+    ssl: resolvePgSsl(connectionString),
   });
 }
 

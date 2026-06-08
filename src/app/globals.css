@@ -16,7 +16,18 @@ body {
     sans-serif;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+@layer base {
+  a {
+    text-decoration: none;
+  }
+
+  /* Visible keyboard focus for interactive controls (WCAG 2.4.7). */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #d97706;
+    outline-offset: 2px;
+  }
 }

@@ -118,7 +118,7 @@ export function ResearchChat({
             onChange={(event) => setInput(event.target.value)}
             rows={3}
             placeholder="How would these personas react to a $15/month subscription?"
-            className="w-full rounded-xl border border-stone-200 px-4 py-3 text-sm text-stone-900 outline-none ring-amber-500 focus:ring-2"
+            className="w-full rounded-xl border border-stone-300 px-4 py-3 text-sm text-stone-900"
           />
           {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
           <button

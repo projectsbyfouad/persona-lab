@@ -5,6 +5,8 @@ import { ResearchChat } from "@/components/ResearchChat";
 import { getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 
+export const dynamic = "force-dynamic";
+
 export default async function ResearchSessionPage({
   params,
 }: {
@@ -21,7 +23,8 @@ export default async function ResearchSessionPage({
 
   try {
     session = await getSessionById(sessionId);
-  } catch {
+  } catch (loadError) {
+    console.error("Failed to load research session:", loadError);
     return (
       <div className="mx-auto max-w-6xl px-6 py-10">
         <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
