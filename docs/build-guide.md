@@ -1,145 +1,122 @@
-# Persona Lab — 10-Step Build Guide
+# Persona Lab — Railway Cloud Deployment Guide
 
-End-to-end guide to go from a fresh clone to a running Persona Lab instance on Railway with PostgreSQL and OpenAI.
+End-to-end guide to deploy Persona Lab entirely on **Railway** — no local install, `.env` file, manual SQL, or localhost testing required. The app creates Postgres tables and seed data automatically on each deploy startup.
 
 **Stack:** Next.js · PostgreSQL (Railway) · OpenAI API · Railway deployment
 
 ---
 
-## Step 1 — Clone the repository and install prerequisites
+## Step 1 — Gather accounts and put the code on GitHub
 
-Clone the repo and confirm you have the required tools installed.
+You need three accounts and a copy of this repository on GitHub.
 
-```bash
-git clone https://github.com/projectsbyfouad/persona-lab.git
-cd persona-lab
-```
+| Requirement | Purpose |
+|-------------|---------|
+| [GitHub](https://github.com/) account | Source repo Railway deploys from |
+| [Railway](https://railway.com/) account | Hosts the app and managed Postgres |
+| [OpenAI](https://platform.openai.com/) account | Persona simulation and summarization |
 
-| Tool | Minimum version | Purpose |
-|------|-----------------|---------|
-| [Node.js](https://nodejs.org/) | 20+ | Run the Next.js app |
-| [npm](https://www.npmjs.com/) | 10+ | Install dependencies |
-| [Git](https://git-scm.com/) | any recent | Clone and push code |
-| [psql](https://www.postgresql.org/download/) | 14+ | Run schema and seed SQL |
-| [Railway account](https://railway.com/) | — | Cloud hosting and Postgres |
-| [OpenAI account](https://platform.openai.com/) | — | AI generation and summarization |
+**Repository:** Use [projectsbyfouad/persona-lab](https://github.com/projectsbyfouad/persona-lab) or fork it to your own GitHub account. Railway connects directly to GitHub — you do not need to clone or run the project on your machine.
 
 ---
 
-## Step 2 — Install project dependencies
-
-Install npm packages from the repo root.
-
-```bash
-npm install
-```
-
-This pulls in Next.js, the PostgreSQL client (`pg`), and the OpenAI SDK. A successful install creates `node_modules/` and confirms `package-lock.json` is in sync.
-
----
-
-## Step 3 — Create an OpenAI API key
+## Step 2 — Create an OpenAI API key
 
 1. Go to [platform.openai.com/api-keys](https://platform.openai.com/api-keys).
 2. Create a new secret key.
-3. Store it somewhere safe — you will add it to `.env` locally and to Railway Variables in production.
+3. Copy it somewhere safe temporarily — you will paste it into Railway Variables in Step 5.
 
-Optional: decide which model to use. The app defaults to `gpt-4o-mini` if `OPENAI_MODEL` is not set. You can override it for higher-quality (and costlier) responses.
+Optional: decide which model to use. The app defaults to `gpt-4o-mini` when `OPENAI_MODEL` is unset. Set `OPENAI_MODEL` in Railway if you want a different model.
 
 ---
 
-## Step 4 — Create a Railway project with PostgreSQL
+## Step 3 — Create a Railway project with PostgreSQL
 
 1. Log in to [Railway](https://railway.com/).
 2. Click **New Project**.
 3. Add a **PostgreSQL** database service.
-4. Wait for the database to finish provisioning.
+4. Wait for provisioning to finish.
 
-Railway will generate a `DATABASE_URL` connection string for the Postgres instance. You will use this in the next steps.
+Railway generates a `DATABASE_URL` for this Postgres instance. You will link it to the app service in Step 5.
 
 ---
 
-## Step 5 — Initialize the database (schema + seed)
+## Step 4 — Deploy the app from GitHub
 
-Run the SQL files against your Railway Postgres instance.
+1. In the same Railway project, click **New Service** → **GitHub Repo**.
+2. Authorize Railway to access GitHub if prompted.
+3. Select the `persona-lab` repository (your fork or the upstream repo).
+4. Railway detects Next.js via Nixpacks (see `railway.toml`) and starts a deploy.
 
-**Option A — Railway CLI**
+On each deploy, Railway runs `npm install` and `npm run build`. At startup it runs `npm run db:init` (applies `db/schema.sql` and loads `db/seed.sql` when the database is empty), then `npm run start`.
 
-```bash
-railway login
-railway link
-railway run psql "$DATABASE_URL" -f db/schema.sql
-railway run psql "$DATABASE_URL" -f db/seed.sql
-```
+Keep the **app service** and **Postgres service** in the **same Railway project**.
 
-**Option B — psql with connection string**
+---
 
-Copy the public connection URL from Railway → Postgres → **Connect**, then:
+## Step 5 — Link Postgres and set environment variables
 
-```bash
-psql "$DATABASE_URL" -f db/schema.sql
-psql "$DATABASE_URL" -f db/seed.sql
-```
+In the **app service** (not Postgres):
 
-On Windows (PowerShell):
+### Link the database
 
-```powershell
-psql $env:DATABASE_URL -f db/schema.sql
-psql $env:DATABASE_URL -f db/seed.sql
-```
+Reference the Postgres `DATABASE_URL` so Railway injects it into the app:
 
-**What this creates:**
+1. Open the app service → **Variables**.
+2. Add a variable reference to the Postgres service’s `DATABASE_URL`, for example `${{Postgres.DATABASE_URL}}` (use Railway’s variable picker if the service name differs).
+
+Alternatively: Postgres service → **Connect** → follow Railway’s steps to expose `DATABASE_URL` to the app service.
+
+### Set OpenAI variables
+
+In the same **Variables** panel, add:
+
+| Variable | Required | Value |
+|----------|----------|-------|
+| `OPENAI_API_KEY` | Yes | Your OpenAI secret key from Step 2 |
+| `OPENAI_MODEL` | No | e.g. `gpt-4o-mini` (default if omitted) |
+
+Do not commit API keys to Git. Railway Variables are the only place secrets belong for this deployment path.
+
+---
+
+## Step 6 — Redeploy the app
+
+After variables are set:
+
+1. Open the **app service** → **Deployments**.
+2. Click **Redeploy** on the latest deployment (or push a commit to trigger a new build).
+
+On startup, the deploy logs should show `[db:init] Applying schema` and, on first run, `[db:init] Seed data loaded`. Subsequent deploys skip seeding when personas already exist.
+
+**What gets created automatically:**
 
 - Tables: `personas`, `persona_attributes`, `research_sessions`, `session_personas`, `messages`
-- Seed data: 12 starter personas with attributes
-
-Verify with:
-
-```bash
-psql "$DATABASE_URL" -c "SELECT COUNT(*) FROM personas;"
-```
-
-You should see `12`.
+- Seed data: 12 starter personas with attributes (first deploy only)
 
 ---
 
-## Step 6 — Configure local environment variables
+## Step 7 — Open your production URL
 
-Copy the example env file and fill in your values.
+1. In the app service, open **Settings** → **Networking** (or **Generate Domain**).
+2. Enable a public domain if one is not already assigned.
+3. Open the Railway URL in your browser.
 
-```bash
-cp .env.example .env
-```
-
-Edit `.env`:
-
-```env
-DATABASE_URL=postgresql://...   # from Railway Postgres → Connect
-OPENAI_API_KEY=sk-...           # from OpenAI dashboard
-OPENAI_MODEL=gpt-4o-mini        # optional
-```
-
-Never commit `.env` to Git — it is already listed in `.gitignore`.
+Confirm the home page loads at `/`.
 
 ---
 
-## Step 7 — Run the app locally and verify
+## Step 8 — Verify production in the browser
 
-Start the development server:
+Use only your Railway URL — not `localhost`.
 
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) and check:
-
-| Page | URL | Expected result |
-|------|-----|-----------------|
-| Home | `/` | Landing page with links |
+| Page | Path | Expected result |
+|------|------|-----------------|
+| Home | `/` | Landing page with navigation links |
 | Personas | `/personas` | Grid of 12 seeded personas |
 | Research | `/research` | Session setup form and persona checkboxes |
 
-**Quick smoke test:**
+**Smoke test on production:**
 
 1. Go to **Research**.
 2. Select 2–3 personas and optionally set a topic.
@@ -147,52 +124,36 @@ Open [http://localhost:3000](http://localhost:3000) and check:
 4. Ask a question (e.g. “Would you pay $15/month for this app?”).
 5. Confirm persona responses appear, followed by a synthesized summary.
 
-If personas fail to load, check `DATABASE_URL`. If chat fails, check `OPENAI_API_KEY`.
+If personas fail to load, confirm `DATABASE_URL` is linked (Step 5) and check deploy logs for `[db:init]` errors. If chat fails, confirm `OPENAI_API_KEY` is set.
 
 ---
 
-## Step 8 — Connect Railway to GitHub and deploy the app
+## Step 9 — Confirm database initialization in deploy logs
 
-1. In Railway, add a **New Service** → **GitHub Repo**.
-2. Select the `persona-lab` repository.
-3. Railway detects Next.js via Nixpacks (see `railway.toml`).
-4. Trigger a deploy — Railway runs `npm install`, `npm run build`, and `npm run start`.
+In the app service **Deployments** → latest deploy → **View logs**, look for:
 
-Ensure the app service and Postgres service live in the **same Railway project**.
+```
+[db:init] Applying schema from db/schema.sql
+[db:init] Personas table empty — loading db/seed.sql
+[db:init] Seed data loaded
+[db:init] Database ready
+```
 
----
-
-## Step 9 — Link services and set production variables
-
-In the Railway app service:
-
-1. **Variables** → add:
-   - `OPENAI_API_KEY` — your OpenAI secret key
-   - `OPENAI_MODEL` — optional (defaults to `gpt-4o-mini`)
-
-2. **Link Postgres to the app service** so Railway injects `DATABASE_URL` automatically:
-   - Open the Postgres service → **Connect** → reference `DATABASE_URL` in the app service, or use Railway’s variable reference syntax (`${{Postgres.DATABASE_URL}}`).
-
-3. Redeploy the app after variables are set.
-
-The app reads configuration from the environment — no code changes are needed between local and production.
+On later deploys you should see `Found 12 personas — skipping seed` instead of the seed lines.
 
 ---
 
-## Step 10 — Verify production and run your first research session
+## Step 10 — Production checklist
 
-1. Open the public URL Railway assigns to your app service.
-2. Visit `/personas` — confirm seeded personas load.
-3. Start a research session at `/research`.
-4. Ask a product or messaging question and review the cross-persona summary.
-
-**Production checklist:**
-
-- [ ] `/personas` shows 12 personas
-- [ ] Research session creates successfully
+- [ ] App service and Postgres are in the same Railway project
+- [ ] `DATABASE_URL` is referenced from the linked Postgres service
+- [ ] `OPENAI_API_KEY` is set in Railway Variables
+- [ ] Deploy logs show `[db:init] Database ready`
+- [ ] `/personas` shows 12 personas on the public Railway URL
+- [ ] Research session creates successfully on the public URL
 - [ ] OpenAI responses return without 500 errors
 - [ ] Summary appears in the chat and sidebar
-- [ ] No secrets exposed in the browser or Git history
+- [ ] No secrets appear in the browser, deploy logs, or Git history
 
 ---
 
@@ -201,16 +162,17 @@ The app reads configuration from the environment — no code changes are needed 
 ```
 persona-lab/
 ├── db/
-│   ├── schema.sql          # PostgreSQL tables and indexes
-│   └── seed.sql            # Starter persona library
+│   ├── schema.sql          # PostgreSQL tables and indexes (auto-applied on deploy)
+│   └── seed.sql            # Starter persona library (auto-loaded when empty)
+├── scripts/
+│   └── init-db.mjs         # Runs before npm start on Railway
 ├── docs/
 │   └── build-guide.md      # This guide
 ├── src/
 │   ├── app/                # Pages and API routes
 │   ├── components/         # UI components
 │   └── lib/                # DB, OpenAI, research logic
-├── .env.example            # Environment variable template
-├── railway.toml            # Railway deploy config
+├── railway.toml            # Railway deploy config (db:init + start)
 └── package.json
 ```
 
@@ -218,17 +180,18 @@ persona-lab/
 
 | Problem | Likely cause | Fix |
 |---------|--------------|-----|
-| “DATABASE_URL is not set” | Missing env var | Add `DATABASE_URL` locally or link Postgres on Railway |
-| “OPENAI_API_KEY is not set” | Missing API key | Set in `.env` or Railway Variables |
-| Empty persona library | Schema/seed not run | Re-run `db/schema.sql` and `db/seed.sql` |
-| SSL connection errors | Local psql → Railway | Use Railway’s connection string; app uses SSL in production |
-| Build fails on Railway | Node version | Railway/Nixpacks should use Node 20+; check deploy logs |
+| “DATABASE_URL is not set” | Postgres not linked to app | Add `${{Postgres.DATABASE_URL}}` in app Variables; redeploy |
+| “OPENAI_API_KEY is not set” | Missing API key | Set in app service **Variables**; redeploy |
+| `[db:init] Failed` in logs | Postgres unreachable or SQL error | Confirm Postgres is running; check full error in deploy logs |
+| Empty persona library | Init failed or vars missing on first deploy | Fix `DATABASE_URL`, redeploy, confirm `[db:init] Seed data loaded` in logs |
+| Build fails on Railway | Node or dependency issue | Check deploy logs; Railway/Nixpacks uses Node 20+ for Next.js |
+| 500 errors on `/research` | Invalid OpenAI key or quota | Verify key in Railway Variables; check OpenAI dashboard usage |
 
 ## Next steps
 
-- Add more personas in `db/seed.sql` or via a future admin UI
+- Add more personas in `db/seed.sql` (requires clearing or extending seed logic) or via a future admin UI
 - Enrich persona backstories with OpenAI batch jobs
-- Experiment with different `OPENAI_MODEL` values for response quality
+- Experiment with different `OPENAI_MODEL` values in Railway Variables
 - Compare persona reactions across multiple research sessions
 
 ---
