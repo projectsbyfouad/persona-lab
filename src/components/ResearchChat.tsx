@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { MessageContent } from "@/components/MessageContent";
 import type { Message, PersonaWithAttributes } from "@/lib/types";
 
 interface ResearchChatProps {
@@ -102,7 +103,11 @@ export function ResearchChat({
                     ? personaNames.get(message.persona_id ?? -1) ?? "Persona"
                     : message.role}
                 </p>
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                <MessageContent
+                  content={message.content}
+                  format={message.role === "user" ? "plain" : "markdown"}
+                  tone={message.role === "user" ? "dark" : "light"}
+                />
               </article>
             ))
           )}
@@ -150,9 +155,13 @@ export function ResearchChat({
           <h3 className="text-sm font-semibold uppercase tracking-wide text-amber-800">
             Latest summary
           </h3>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-stone-700">
-            {summary ?? "Summaries appear here after your first question."}
-          </p>
+          <div className="mt-3 text-sm leading-6 text-stone-700">
+            {summary ? (
+              <MessageContent content={summary} format="markdown" />
+            ) : (
+              <p>Summaries appear here after your first question.</p>
+            )}
+          </div>
         </section>
       </aside>
     </div>
