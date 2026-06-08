@@ -42,18 +42,13 @@ Full setup walkthrough: [`docs/build-guide.md`](docs/build-guide.md)
 
 #### Initialize the database
 
-After creating a Postgres service on Railway, run the schema and seed data against `DATABASE_URL`:
+On Railway, the app runs `npm run db:init` before `npm run start` (see `railway.toml`). That applies `db/schema.sql` on every deploy and loads `db/seed.sql` when the `personas` table is empty.
+
+To initialize manually (optional):
 
 ```bash
 psql "$DATABASE_URL" -f db/schema.sql
 psql "$DATABASE_URL" -f db/seed.sql
-```
-
-On Windows (PowerShell), with `DATABASE_URL` set:
-
-```powershell
-psql $env:DATABASE_URL -f db/schema.sql
-psql $env:DATABASE_URL -f db/seed.sql
 ```
 
 ### Local development
@@ -84,8 +79,7 @@ Never commit `.env` or API keys to the repository.
 2. Create a new [Railway](https://railway.com) project and connect the repository.
 3. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
 4. Add the app service and set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`) in **Variables**.
-5. Run `db/schema.sql` against the Postgres instance (Railway CLI or connect via `psql`).
-6. Deploy — Railway builds and runs the Next.js app (`npm run build` / `npm run start`).
+5. Deploy — Railway builds the app (`npm run build`), initializes the database (`npm run db:init`), then starts it (`npm run start`).
 
 ### Project structure
 

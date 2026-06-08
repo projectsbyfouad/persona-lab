@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "db:init": "node scripts/init-db.mjs",
     "start": "next start",
     "lint": "eslint"
   },

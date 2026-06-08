@@ -2,7 +2,8 @@
 --
 -- What: Sample personas for local development and first Railway deploy.
 -- Why: Empty database blocks the UI; a starter library enables immediate research experiments.
--- How: Run after schema.sql: psql "$DATABASE_URL" -f db/seed.sql
+-- How: Loaded automatically on first deploy when personas is empty, or manually:
+--      psql "$DATABASE_URL" -f db/seed.sql
 
 INSERT INTO personas (
     name, age, gender, occupation, location, education, income_bracket,

@@ -1,0 +1,62 @@
+/**
+ * Apply PostgreSQL schema and seed data before the app starts on Railway.
+ *
+ * Why: Cloud deploys should not require manual SQL in the Railway dashboard.
+ * How: Runs db/schema.sql on every start (idempotent via IF NOT EXISTS), then
+ *      loads db/seed.sql only when the personas table is empty.
+ */
+import { readFileSync } from "fs";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
+import pg from "pg";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function createPool() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is not set");
+  }
+
+  return new pg.Pool({
+    connectionString,
+    // Railway Postgres requires SSL outside local Docker setups.
+    ssl: connectionString.includes("localhost")
+      ? undefined
+      : { rejectUnauthorized: false },
+  });
+}
+
+async function runSqlFile(pool, relativePath) {
+  const sql = readFileSync(join(root, relativePath), "utf8");
+  await pool.query(sql);
+}
+
+async function main() {
+  const pool = createPool();
+
+  try {
+    console.log("[db:init] Applying schema from db/schema.sql");
+    await runSqlFile(pool, "db/schema.sql");
+
+    const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM personas");
+    const personaCount = rows[0]?.count ?? 0;
+
+    if (personaCount === 0) {
+      console.log("[db:init] Personas table empty — loading db/seed.sql");
+      await runSqlFile(pool, "db/seed.sql");
+      console.log("[db:init] Seed data loaded");
+    } else {
+      console.log(`[db:init] Found ${personaCount} personas — skipping seed`);
+    }
+
+    console.log("[db:init] Database ready");
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch((error) => {
+  console.error("[db:init] Failed:", error);
+  process.exit(1);
+});

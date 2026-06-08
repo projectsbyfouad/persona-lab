@@ -2,7 +2,7 @@
 --
 -- What: Defines tables for personas, multi-value attributes, research sessions, and chat messages.
 -- Why: Structured, queryable persona data supports filtering, comparison, and research summarization.
--- How: Run against Railway-managed Postgres via DATABASE_URL:
+-- How: Applied automatically on Railway deploy (scripts/init-db.mjs), or manually:
 --      psql "$DATABASE_URL" -f db/schema.sql
 
 -- ---------------------------------------------------------------------------
