@@ -3,10 +3,11 @@ import Link from "next/link";
 import { SessionSetup } from "@/components/SessionSetup";
 import { listPersonas } from "@/lib/personas";
 import { listSessions } from "@/lib/sessions";
+import type { PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
 export default async function ResearchPage() {
-  let personas = [];
-  let sessions = [];
+  let personas: PersonaWithAttributes[] = [];
+  let sessions: ResearchSession[] = [];
   let error: string | null = null;
 
   try {
