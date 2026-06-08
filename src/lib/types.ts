@@ -76,6 +76,10 @@ export interface CreateSessionInput {
 export interface ChatResult {
   userMessage: Message;
   personaMessages: Message[];
-  summaryMessage: Message;
+  session: ResearchSession;
+}
+
+export interface SummarizeResult {
+  summary: string;
   session: ResearchSession;
 }
