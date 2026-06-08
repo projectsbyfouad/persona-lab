@@ -20,14 +20,23 @@ export function ResearchChat({
 }: ResearchChatProps) {
   const [messages, setMessages] = useState(initialMessages);
   const [summary, setSummary] = useState(initialSummary);
+  const [messagesAtLastSummary, setMessagesAtLastSummary] = useState(
+    initialSummary ? initialMessages.length : 0,
+  );
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isSummarizing, setIsSummarizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
 
   const personaNames = useMemo(
     () => new Map(personas.map((persona) => [persona.id, persona.name])),
     [personas],
   );
+
+  const hasConversation = messages.length > 0;
+  const hasNewMessagesSinceSummary =
+    summary !== null && messages.length > messagesAtLastSummary;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,9 +65,7 @@ export function ResearchChat({
         ...current,
         data.userMessage,
         ...data.personaMessages,
-        data.summaryMessage,
       ]);
-      setSummary(data.session.summary);
       setInput("");
     } catch (submitError) {
       setError(
@@ -71,13 +78,44 @@ export function ResearchChat({
     }
   }
 
+  async function handleSummarize() {
+    if (!hasConversation || isSummarizing) {
+      return;
+    }
+
+    setIsSummarizing(true);
+    setSummaryError(null);
+
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/summarize`, {
+        method: "POST",
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to summarize conversation");
+      }
+
+      setSummary(data.summary);
+      setMessagesAtLastSummary(messages.length);
+    } catch (summarizeError) {
+      setSummaryError(
+        summarizeError instanceof Error
+          ? summarizeError.message
+          : "Something went wrong",
+      );
+    } finally {
+      setIsSummarizing(false);
+    }
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
       <section className="rounded-2xl border border-stone-200 bg-white shadow-sm">
         <div className="border-b border-stone-100 px-5 py-4">
           <h2 className="text-lg font-semibold text-stone-900">Research chat</h2>
           <p className="text-sm text-stone-500">
-            Ask a question — each persona responds, then you get a synthesized summary.
+            Ask a question — each persona responds. Summarize the conversation when you are ready.
           </p>
         </div>
 
@@ -152,16 +190,43 @@ export function ResearchChat({
         </section>
 
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-amber-800">
-            Latest summary
-          </h3>
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-amber-800">
+              Latest summary
+            </h3>
+            {hasConversation && !summary ? (
+              <button
+                type="button"
+                onClick={handleSummarize}
+                disabled={isSummarizing}
+                className="shrink-0 rounded-full bg-amber-800 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-amber-900 disabled:cursor-not-allowed disabled:bg-amber-400"
+              >
+                {isSummarizing ? "Summarizing..." : "Summarize conversation"}
+              </button>
+            ) : null}
+            {hasNewMessagesSinceSummary ? (
+              <button
+                type="button"
+                onClick={handleSummarize}
+                disabled={isSummarizing}
+                className="shrink-0 rounded-full bg-amber-800 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-amber-900 disabled:cursor-not-allowed disabled:bg-amber-400"
+              >
+                {isSummarizing ? "Updating..." : "Update summary"}
+              </button>
+            ) : null}
+          </div>
           <div className="mt-3 text-sm leading-6 text-stone-700">
             {summary ? (
               <MessageContent content={summary} format="markdown" />
             ) : (
-              <p>Summaries appear here after your first question.</p>
+              <p>
+                Use &ldquo;Summarize conversation&rdquo; when you want a synthesis across all questions and persona replies.
+              </p>
             )}
           </div>
+          {summaryError ? (
+            <p className="mt-2 text-sm text-red-600">{summaryError}</p>
+          ) : null}
         </section>
       </aside>
     </div>

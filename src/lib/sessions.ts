@@ -119,7 +119,7 @@ export async function insertMessage(input: {
 }
 
 /**
- * Persist the cross-persona summary on the session after each research turn.
+ * Persist the session-wide summary when the researcher requests synthesis.
  */
 export async function updateSessionSummary(
   sessionId: number,
