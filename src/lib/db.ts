@@ -1,15 +1,41 @@
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
 
 /**
  * Shared PostgreSQL connection pool for Railway-managed Postgres.
  *
  * Why: Reuse connections across API routes instead of opening one per request.
- * How: Reads DATABASE_URL from the environment; pool is cached on globalThis in dev
- *      to survive Next.js hot reloads.
+ * How: Lazy pool creation on first query; cached on globalThis in dev to survive
+ *      Next.js hot reloads. SSL is enabled only when the connection string requires it.
  */
 declare global {
-  // eslint-disable-next-line no-var
   var __personaLabPool: Pool | undefined;
+}
+
+/**
+ * Decide whether the pg driver should negotiate TLS for this connection string.
+ *
+ * Why: Railway public URLs need SSL, but private *.railway.internal URLs and local
+ *      dev hosts do not. Forcing SSL on internal hosts causes connection failures
+ *      even when the database is healthy and seeded.
+ */
+export function resolvePgSsl(
+  connectionString: string,
+): PoolConfig["ssl"] | undefined {
+  if (
+    /(?:^|[?&])sslmode=disable(?:&|$)/i.test(connectionString) ||
+    connectionString.includes("localhost") ||
+    connectionString.includes("127.0.0.1") ||
+    connectionString.includes(".railway.internal")
+  ) {
+    return undefined;
+  }
+
+  if (/(?:^|[?&])sslmode=require(?:&|$)/i.test(connectionString)) {
+    return { rejectUnauthorized: false };
+  }
+
+  // Default for hosted Postgres outside local/internal networks.
+  return { rejectUnauthorized: false };
 }
 
 function createPool(): Pool {
@@ -20,15 +46,26 @@ function createPool(): Pool {
 
   return new Pool({
     connectionString,
-    // Railway Postgres requires SSL outside local Docker setups.
-    ssl: connectionString.includes("localhost")
-      ? undefined
-      : { rejectUnauthorized: false },
+    ssl: resolvePgSsl(connectionString),
   });
 }
 
-export const pool = globalThis.__personaLabPool ?? createPool();
+/**
+ * Return the shared pool, creating it on first use.
+ *
+ * Why: Eager pool creation at module import can fail during `next build` when
+ *      DATABASE_URL is unavailable or the database network is not reachable yet.
+ */
+export function getPool(): Pool {
+  if (process.env.NODE_ENV !== "production" && globalThis.__personaLabPool) {
+    return globalThis.__personaLabPool;
+  }
 
-if (process.env.NODE_ENV !== "production") {
-  globalThis.__personaLabPool = pool;
+  const pool = createPool();
+
+  if (process.env.NODE_ENV !== "production") {
+    globalThis.__personaLabPool = pool;
+  }
+
+  return pool;
 }

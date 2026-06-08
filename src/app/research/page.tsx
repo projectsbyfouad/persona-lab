@@ -5,6 +5,9 @@ import { listPersonas } from "@/lib/personas";
 import { listSessions } from "@/lib/sessions";
 import type { PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
+// Always load research data at request time — the DB is not reachable during `next build`.
+export const dynamic = "force-dynamic";
+
 export default async function ResearchPage() {
   let personas: PersonaWithAttributes[] = [];
   let sessions: ResearchSession[] = [];
@@ -12,7 +15,8 @@ export default async function ResearchPage() {
 
   try {
     [personas, sessions] = await Promise.all([listPersonas(), listSessions()]);
-  } catch {
+  } catch (loadError) {
+    console.error("Failed to load research data:", loadError);
     error =
       "Could not load research data. Check DATABASE_URL and run db/schema.sql.";
   }

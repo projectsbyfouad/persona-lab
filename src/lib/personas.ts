@@ -1,4 +1,4 @@
-import { pool } from "@/lib/db";
+import { getPool } from "@/lib/db";
 import type {
   Persona,
   PersonaAttribute,
@@ -9,7 +9,7 @@ import type {
  * Load active personas with their multi-value attributes for display and prompting.
  */
 export async function listPersonas(): Promise<PersonaWithAttributes[]> {
-  const personasResult = await pool.query<Persona>(
+  const personasResult = await getPool().query<Persona>(
     `SELECT *
      FROM personas
      WHERE is_active = TRUE
@@ -21,7 +21,7 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
   }
 
   const personaIds = personasResult.rows.map((persona) => persona.id);
-  const attributesResult = await pool.query<PersonaAttribute>(
+  const attributesResult = await getPool().query<PersonaAttribute>(
     `SELECT *
      FROM persona_attributes
      WHERE persona_id = ANY($1::bigint[])
@@ -48,7 +48,7 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
 export async function getPersonaById(
   id: number,
 ): Promise<PersonaWithAttributes | null> {
-  const personaResult = await pool.query<Persona>(
+  const personaResult = await getPool().query<Persona>(
     `SELECT * FROM personas WHERE id = $1`,
     [id],
   );
@@ -58,7 +58,7 @@ export async function getPersonaById(
     return null;
   }
 
-  const attributesResult = await pool.query<PersonaAttribute>(
+  const attributesResult = await getPool().query<PersonaAttribute>(
     `SELECT *
      FROM persona_attributes
      WHERE persona_id = $1
@@ -82,7 +82,7 @@ export async function getPersonasByIds(
     return [];
   }
 
-  const personasResult = await pool.query<Persona>(
+  const personasResult = await getPool().query<Persona>(
     `SELECT *
      FROM personas
      WHERE id = ANY($1::bigint[])
@@ -90,7 +90,7 @@ export async function getPersonasByIds(
     [ids],
   );
 
-  const attributesResult = await pool.query<PersonaAttribute>(
+  const attributesResult = await getPool().query<PersonaAttribute>(
     `SELECT *
      FROM persona_attributes
      WHERE persona_id = ANY($1::bigint[])

@@ -80,7 +80,7 @@ export function SessionSetup({ personas }: SessionSetupProps) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Pricing experiment"
-            className="mt-2 w-full rounded-xl border border-stone-200 px-4 py-2.5 text-stone-900 outline-none ring-amber-500 focus:ring-2"
+            className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-stone-900"
           />
         </label>
 
@@ -90,7 +90,7 @@ export function SessionSetup({ personas }: SessionSetupProps) {
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
             placeholder="Subscription pricing for a productivity app"
-            className="mt-2 w-full rounded-xl border border-stone-200 px-4 py-2.5 text-stone-900 outline-none ring-amber-500 focus:ring-2"
+            className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-stone-900"
           />
         </label>
       </div>
@@ -116,7 +116,7 @@ export function SessionSetup({ personas }: SessionSetupProps) {
                   type="checkbox"
                   checked={checked}
                   onChange={() => togglePersona(persona.id)}
-                  className="mt-1"
+                  className="mt-1 size-4 accent-amber-600"
                 />
                 <span>
                   <span className="block font-medium text-stone-900">

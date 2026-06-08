@@ -1,4 +1,4 @@
-import { pool } from "@/lib/db";
+import { getPool } from "@/lib/db";
 import type {
   CreateSessionInput,
   Message,
@@ -10,7 +10,7 @@ import type {
  * List recent research sessions for the chat UI sidebar/history.
  */
 export async function listSessions(): Promise<ResearchSession[]> {
-  const result = await pool.query<ResearchSession>(
+  const result = await getPool().query<ResearchSession>(
     `SELECT *
      FROM research_sessions
      ORDER BY updated_at DESC
@@ -26,7 +26,7 @@ export async function listSessions(): Promise<ResearchSession[]> {
 export async function createSession(
   input: CreateSessionInput,
 ): Promise<ResearchSession> {
-  const client = await pool.connect();
+  const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
@@ -64,7 +64,7 @@ export async function createSession(
 export async function getSessionById(
   id: number,
 ): Promise<SessionWithDetails | null> {
-  const sessionResult = await pool.query<ResearchSession>(
+  const sessionResult = await getPool().query<ResearchSession>(
     `SELECT * FROM research_sessions WHERE id = $1`,
     [id],
   );
@@ -74,7 +74,7 @@ export async function getSessionById(
     return null;
   }
 
-  const personaIdsResult = await pool.query<{ persona_id: number }>(
+  const personaIdsResult = await getPool().query<{ persona_id: number }>(
     `SELECT persona_id
      FROM session_personas
      WHERE session_id = $1
@@ -82,7 +82,7 @@ export async function getSessionById(
     [id],
   );
 
-  const messagesResult = await pool.query<Message>(
+  const messagesResult = await getPool().query<Message>(
     `SELECT *
      FROM messages
      WHERE session_id = $1
@@ -103,7 +103,7 @@ export async function insertMessage(input: {
   content: string;
   personaId?: number | null;
 }): Promise<Message> {
-  const result = await pool.query<Message>(
+  const result = await getPool().query<Message>(
     `INSERT INTO messages (session_id, role, persona_id, content)
      VALUES ($1, $2, $3, $4)
      RETURNING *`,
@@ -125,7 +125,7 @@ export async function updateSessionSummary(
   sessionId: number,
   summary: string,
 ): Promise<ResearchSession> {
-  const result = await pool.query<ResearchSession>(
+  const result = await getPool().query<ResearchSession>(
     `UPDATE research_sessions
      SET summary = $2
      WHERE id = $1

@@ -2,13 +2,17 @@ import { PersonaCard } from "@/components/PersonaCard";
 import { listPersonas } from "@/lib/personas";
 import type { PersonaWithAttributes } from "@/lib/types";
 
+// Always load personas at request time — the DB is not reachable during `next build`.
+export const dynamic = "force-dynamic";
+
 export default async function PersonasPage() {
   let personas: PersonaWithAttributes[] = [];
   let error: string | null = null;
 
   try {
     personas = await listPersonas();
-  } catch {
+  } catch (loadError) {
+    console.error("Failed to load personas:", loadError);
     error =
       "Could not load personas. Check DATABASE_URL and run db/schema.sql plus db/seed.sql.";
   }

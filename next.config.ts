@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+  // pg uses Node built-ins that break when bundled into the Next.js server runtime.
+  serverExternalPackages: ["pg"],
+};
 
 export default nextConfig;
