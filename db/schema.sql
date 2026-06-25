@@ -111,6 +111,18 @@ CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id,
 CREATE INDEX IF NOT EXISTS idx_messages_persona ON messages (persona_id);
 
 -- ---------------------------------------------------------------------------
+-- Triggers — keep updated_at in sync on row changes
+-- Defined before tables that attach triggers during CREATE/upgrade below.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ---------------------------------------------------------------------------
 -- Synthesis reports
 -- One-shot group feedback: a question posed to all session personas, their
 -- individual responses, and a synthesized report. Not linked to chat messages.
@@ -126,6 +138,23 @@ CREATE TABLE IF NOT EXISTS synthesis_reports (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Upgrade synthesis_reports created before background processing (migration 002).
+-- Why: CREATE TABLE IF NOT EXISTS skips existing tables, but indexes below need status.
+-- How: Add missing columns and relax report NOT NULL before creating status index.
+ALTER TABLE synthesis_reports
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed'
+        CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+    ADD COLUMN IF NOT EXISTS error_message TEXT,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE synthesis_reports
+    ALTER COLUMN report DROP NOT NULL;
+
+UPDATE synthesis_reports
+SET status = 'completed'
+WHERE status IS DISTINCT FROM 'completed'
+  AND report IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_synthesis_reports_session
     ON synthesis_reports (session_id, created_at DESC);
@@ -150,17 +179,6 @@ CREATE TABLE IF NOT EXISTS synthesis_responses (
 
 CREATE INDEX IF NOT EXISTS idx_synthesis_responses_report
     ON synthesis_responses (synthesis_report_id);
-
--- ---------------------------------------------------------------------------
--- Triggers — keep updated_at in sync on row changes
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER AS $$
-BEGIN
-    NEW.updated_at = NOW();
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_personas_updated_at ON personas;
 CREATE TRIGGER trg_personas_updated_at
