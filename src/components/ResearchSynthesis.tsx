@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { MessageContent } from "@/components/MessageContent";
 import type {
   PersonaWithAttributes,
+  SynthesisReportStatus,
   SynthesisReportWithResponses,
 } from "@/lib/types";
 
@@ -12,6 +13,25 @@ interface ResearchSynthesisProps {
   sessionId: number;
   personas: PersonaWithAttributes[];
   initialReports: SynthesisReportWithResponses[];
+}
+
+const POLL_INTERVAL_MS = 3000;
+
+function isInProgress(status: SynthesisReportStatus): boolean {
+  return status === "pending" || status === "processing";
+}
+
+function statusLabel(status: SynthesisReportStatus): string {
+  switch (status) {
+    case "pending":
+      return "Queued";
+    case "processing":
+      return "In progress";
+    case "failed":
+      return "Failed";
+    default:
+      return "";
+  }
 }
 
 export function ResearchSynthesis({
@@ -24,8 +44,13 @@ export function ResearchSynthesis({
     initialReports[0]?.id ?? null,
   );
   const [question, setQuestion] = useState("");
-  const [isRunning, setIsRunning] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const hasInProgressReports = useMemo(
+    () => reports.some((report) => isInProgress(report.status)),
+    [reports],
+  );
 
   const personaNames = useMemo(
     () => new Map(personas.map((persona) => [persona.id, persona.name])),
@@ -37,15 +62,49 @@ export function ResearchSynthesis({
     [reports, activeReportId],
   );
 
+  useEffect(() => {
+    if (!hasInProgressReports) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function pollReports() {
+      try {
+        const response = await fetch(`/api/sessions/${sessionId}/synthesis`);
+        const data = await response.json();
+
+        if (!response.ok || cancelled) {
+          return;
+        }
+
+        const nextReports = data.reports as SynthesisReportWithResponses[];
+        setReports(nextReports);
+      } catch (pollError) {
+        console.error("Failed to poll synthesis reports:", pollError);
+      }
+    }
+
+    void pollReports();
+    const intervalId = window.setInterval(() => {
+      void pollReports();
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [hasInProgressReports, sessionId]);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedQuestion = question.trim();
-    if (!trimmedQuestion || isRunning) {
+    if (!trimmedQuestion || isSubmitting) {
       return;
     }
 
-    setIsRunning(true);
+    setIsSubmitting(true);
     setError(null);
 
     try {
@@ -57,7 +116,7 @@ export function ResearchSynthesis({
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error ?? "Failed to run group synthesis");
+        throw new Error(data.error ?? "Failed to start group synthesis");
       }
 
       const newReport = data.report as SynthesisReportWithResponses;
@@ -71,7 +130,7 @@ export function ResearchSynthesis({
           : "Something went wrong",
       );
     } finally {
-      setIsRunning(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -84,8 +143,8 @@ export function ResearchSynthesis({
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-stone-500">
             Ask all selected personas the same question and get a combined
-            analysis. This is separate from the Conversations tab — responses
-            here do not use or affect your chat threads.
+            analysis. Synthesis runs in the background — you can leave this page
+            and return when it is ready.
           </p>
         </div>
 
@@ -104,11 +163,11 @@ export function ResearchSynthesis({
           {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
           <button
             type="submit"
-            disabled={isRunning || !question.trim()}
+            disabled={isSubmitting || !question.trim()}
             className="mt-3 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 disabled:cursor-not-allowed disabled:bg-amber-400"
           >
-            {isRunning
-              ? `Collecting feedback from ${personas.length} personas…`
+            {isSubmitting
+              ? "Starting synthesis…"
               : `Ask all ${personas.length} personas`}
           </button>
         </form>
@@ -125,31 +184,59 @@ export function ResearchSynthesis({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-stone-200 bg-amber-50/40 p-5">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-800">
-                  Synthesis report
-                </p>
-                <MessageContent content={activeReport.report} format="markdown" />
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-                  Individual responses
-                </p>
-                <div className="mt-3 space-y-3">
-                  {activeReport.responses.map((response) => (
-                    <article
-                      key={response.id}
-                      className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700"
-                    >
-                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                        {personaNames.get(response.persona_id) ?? "Persona"}
-                      </p>
-                      <MessageContent content={response.content} format="plain" />
-                    </article>
-                  ))}
+              {isInProgress(activeReport.status) ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
+                  <p className="text-sm font-medium text-amber-900">
+                    Collecting feedback from {personas.length} personas…
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-amber-800/80">
+                    This runs in the background. You can switch tabs or leave
+                    this page — the report will appear here when it is ready.
+                  </p>
                 </div>
-              </div>
+              ) : null}
+
+              {activeReport.status === "failed" ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+                  <p className="text-sm font-medium text-red-800">
+                    Synthesis failed
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-red-700">
+                    {activeReport.error_message ??
+                      "Something went wrong while generating this report."}
+                  </p>
+                </div>
+              ) : null}
+
+              {activeReport.status === "completed" && activeReport.report ? (
+                <>
+                  <div className="rounded-xl border border-stone-200 bg-amber-50/40 p-5">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                      Synthesis report
+                    </p>
+                    <MessageContent content={activeReport.report} format="markdown" />
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                      Individual responses
+                    </p>
+                    <div className="mt-3 space-y-3">
+                      {activeReport.responses.map((response) => (
+                        <article
+                          key={response.id}
+                          className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700"
+                        >
+                          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                            {personaNames.get(response.persona_id) ?? "Persona"}
+                          </p>
+                          <MessageContent content={response.content} format="plain" />
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </div>
           ) : (
             <p className="text-sm leading-6 text-stone-600">
@@ -183,6 +270,8 @@ export function ResearchSynthesis({
             <ul className="mt-3 space-y-2">
               {reports.map((report) => {
                 const isActive = report.id === activeReportId;
+                const label = statusLabel(report.status);
+
                 return (
                   <li key={report.id}>
                     <button
@@ -195,8 +284,19 @@ export function ResearchSynthesis({
                       }`}
                     >
                       <span className="line-clamp-2">{report.question}</span>
-                      <span className="mt-1 block text-xs text-stone-400">
-                        {new Date(report.created_at).toLocaleString()}
+                      <span className="mt-1 flex items-center gap-2 text-xs text-stone-400">
+                        <span>{new Date(report.created_at).toLocaleString()}</span>
+                        {label ? (
+                          <span
+                            className={
+                              report.status === "failed"
+                                ? "font-medium text-red-600"
+                                : "font-medium text-amber-700"
+                            }
+                          >
+                            {label}
+                          </span>
+                        ) : null}
                       </span>
                     </button>
                   </li>

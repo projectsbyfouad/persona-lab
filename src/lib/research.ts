@@ -4,7 +4,14 @@ import {
   getPersonasByIds,
 } from "@/lib/personas";
 import { getSessionById, insertMessage } from "@/lib/sessions";
-import { createSynthesisReport } from "@/lib/synthesis";
+import {
+  completeSynthesisReport,
+  createPendingSynthesisReport,
+  failSynthesisReport,
+  getSynthesisReportById,
+  synthesisReportNeedsProcessing,
+  updateSynthesisReportStatus,
+} from "@/lib/synthesis";
 import { getThreadMessages } from "@/lib/thread-messages";
 import type {
   ChatResult,
@@ -80,13 +87,12 @@ export async function runResearchTurn(
 }
 
 /**
- * Run a one-shot group synthesis: ask all session personas the same question,
- * collect their responses, and produce a combined report.
+ * Enqueue a group synthesis run and return the pending report immediately.
  *
- * Why: Researchers often want quick cross-persona feedback without manual chat threads.
- * How: Queries each persona independently (no chat history), synthesizes, stores in synthesis tables.
+ * Why: The UI should not block on N+1 OpenAI calls; processing continues server-side.
+ * How: Creates a pending DB row; callers schedule processGroupSynthesis separately.
  */
-export async function runGroupSynthesis(
+export async function startGroupSynthesis(
   sessionId: number,
   question: string,
 ): Promise<GroupSynthesisResult> {
@@ -104,48 +110,111 @@ export async function runGroupSynthesis(
     throw new Error("No personas in this session");
   }
 
-  const personas = await getPersonasByIds(session.persona_ids);
-  const openai = getOpenAIClient();
-  const model = getOpenAIModel();
-
-  const personaResponses = await Promise.all(
-    personas.map(async (persona) => {
-      const content = await simulatePersonaResponse(
-        openai,
-        model,
-        persona,
-        trimmedQuestion,
-        session.topic,
-        [],
-      );
-
-      return {
-        personaId: persona.id,
-        personaName: persona.name,
-        content,
-      };
-    }),
-  );
-
-  const reportContent = await synthesizePersonaResponses(
-    openai,
-    model,
-    session.topic,
-    trimmedQuestion,
-    personaResponses,
-  );
-
-  const report = await createSynthesisReport({
+  const report = await createPendingSynthesisReport({
     sessionId,
     question: trimmedQuestion,
-    report: reportContent,
-    responses: personaResponses.map((response) => ({
-      personaId: response.personaId,
-      content: response.content,
-    })),
   });
 
   return { report };
+}
+
+/**
+ * Run the OpenAI work for a pending synthesis report and persist results.
+ *
+ * Why: Long-running synthesis must survive page navigation and HTTP timeouts.
+ * How: Loads the pending row, queries each persona, synthesizes, then marks completed.
+ */
+export async function processGroupSynthesis(reportId: number): Promise<void> {
+  const existingReport = await getSynthesisReportById(reportId);
+  if (!existingReport) {
+    throw new Error("Synthesis report not found");
+  }
+
+  if (
+    existingReport.status !== "pending" &&
+    !(existingReport.status === "processing" &&
+      synthesisReportNeedsProcessing(existingReport))
+  ) {
+    return;
+  }
+
+  await updateSynthesisReportStatus(reportId, "processing");
+
+  try {
+    const session = await getSessionById(existingReport.session_id);
+    if (!session) {
+      throw new Error("Session not found");
+    }
+
+    if (session.persona_ids.length === 0) {
+      throw new Error("No personas in this session");
+    }
+
+    const personas = await getPersonasByIds(session.persona_ids);
+    const openai = getOpenAIClient();
+    const model = getOpenAIModel();
+
+    const personaResponses = await Promise.all(
+      personas.map(async (persona) => {
+        const content = await simulatePersonaResponse(
+          openai,
+          model,
+          persona,
+          existingReport.question,
+          session.topic,
+          [],
+        );
+
+        return {
+          personaId: persona.id,
+          personaName: persona.name,
+          content,
+        };
+      }),
+    );
+
+    const reportContent = await synthesizePersonaResponses(
+      openai,
+      model,
+      session.topic,
+      existingReport.question,
+      personaResponses,
+    );
+
+    await completeSynthesisReport({
+      reportId,
+      report: reportContent,
+      responses: personaResponses.map((response) => ({
+        personaId: response.personaId,
+        content: response.content,
+      })),
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to run group synthesis";
+    await failSynthesisReport(reportId, message);
+    throw error;
+  }
+}
+
+/**
+ * Run a one-shot group synthesis synchronously (legacy helper for tests/scripts).
+ */
+export async function runGroupSynthesis(
+  sessionId: number,
+  question: string,
+): Promise<GroupSynthesisResult> {
+  const { report } = await startGroupSynthesis(sessionId, question);
+  await processGroupSynthesis(report.id);
+
+  const completedReport = await getSynthesisReportById(report.id);
+  if (!completedReport || completedReport.status !== "completed") {
+    throw new Error(
+      completedReport?.error_message ?? "Failed to run group synthesis",
+    );
+  }
+
+  return { report: completedReport };
 }
 
 async function simulatePersonaResponse(
