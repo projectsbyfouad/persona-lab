@@ -1,5 +1,4 @@
-import { SessionList } from "@/components/SessionList";
-import { SessionSetup } from "@/components/SessionSetup";
+import { ResearchHub } from "@/components/ResearchHub";
 import { listPersonas } from "@/lib/personas";
 import { listSessions } from "@/lib/sessions";
 import type { PersonaWithAttributes, ResearchSession } from "@/lib/types";
@@ -34,16 +33,7 @@ export default async function ResearchPage() {
           {error}
         </p>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-          <SessionSetup personas={personas} />
-
-          <aside className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-              Recent sessions
-            </h2>
-            <SessionList sessions={sessions} />
-          </aside>
-        </div>
+        <ResearchHub personas={personas} sessions={sessions} />
       )}
     </div>
   );
