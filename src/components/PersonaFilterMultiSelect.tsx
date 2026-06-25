@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+
+interface PersonaFilterMultiSelectProps {
+  label: string;
+  options: string[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+}
+
+const triggerClassName =
+  "mt-1 flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-left text-sm text-stone-900 transition hover:border-stone-400";
+
+/**
+ * Checkbox dropdown for choosing multiple values on one structured persona field.
+ * Empty selection means "all values" for that field.
+ */
+export function PersonaFilterMultiSelect({
+  label,
+  options,
+  selected,
+  onChange,
+}: PersonaFilterMultiSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen]);
+
+  function toggleOption(option: string) {
+    if (selected.includes(option)) {
+      onChange(selected.filter((value) => value !== option));
+      return;
+    }
+
+    onChange([...selected, option]);
+  }
+
+  function getTriggerLabel(): string {
+    if (selected.length === 0) {
+      return "All";
+    }
+
+    if (selected.length === 1) {
+      return selected[0];
+    }
+
+    return `${selected.length} selected`;
+  }
+
+  return (
+    <div ref={containerRef} className="relative block text-sm">
+      <span className="font-medium text-stone-700">{label}</span>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-controls={listboxId}
+        onClick={() => setIsOpen((open) => !open)}
+        className={triggerClassName}
+      >
+        <span className="truncate">{getTriggerLabel()}</span>
+        <span aria-hidden className="shrink-0 text-stone-500">
+          {isOpen ? "▴" : "▾"}
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={label}
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg"
+        >
+          {options.map((option) => {
+            const isSelected = selected.includes(option);
+
+            return (
+              <label
+                key={option}
+                role="option"
+                aria-selected={isSelected}
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-stone-800 hover:bg-stone-50"
+              >
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  onChange={() => toggleOption(option)}
+                  className="size-4 shrink-0 accent-amber-600"
+                />
+                <span className="truncate">{option}</span>
+              </label>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}

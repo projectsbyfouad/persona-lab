@@ -3,24 +3,24 @@ import type { PersonaWithAttributes } from "@/lib/types";
 /** Client-side filter state for narrowing the persona list. */
 export interface PersonaFilters {
   keyword: string;
-  gender: string;
-  location: string;
-  income_bracket: string;
-  occupation: string;
-  education: string;
-  marital_status: string;
-  tech_savviness: string;
+  gender: string[];
+  location: string[];
+  income_bracket: string[];
+  occupation: string[];
+  education: string[];
+  marital_status: string[];
+  tech_savviness: string[];
 }
 
 export const EMPTY_PERSONA_FILTERS: PersonaFilters = {
   keyword: "",
-  gender: "",
-  location: "",
-  income_bracket: "",
-  occupation: "",
-  education: "",
-  marital_status: "",
-  tech_savviness: "",
+  gender: [],
+  location: [],
+  income_bracket: [],
+  occupation: [],
+  education: [],
+  marital_status: [],
+  tech_savviness: [],
 };
 
 type StructuredFilterField = Exclude<keyof PersonaFilters, "keyword">;
@@ -109,14 +109,15 @@ export function hasActivePersonaFilters(filters: PersonaFilters): boolean {
     return true;
   }
 
-  return STRUCTURED_FILTER_FIELDS.some((field) => Boolean(filters[field]));
+  return STRUCTURED_FILTER_FIELDS.some((field) => filters[field].length > 0);
 }
 
 /**
  * Apply keyword and structured filters to a persona list.
  *
  * Keyword tokens are ANDed — every word must appear somewhere in the profile.
- * Structured filters require an exact match on the corresponding column.
+ * Structured filters match when the persona column equals any selected value (OR within
+ * a field, AND across fields). An empty selection means no constraint on that field.
  */
 export function filterPersonas(
   personas: PersonaWithAttributes[],
@@ -130,8 +131,11 @@ export function filterPersonas(
 
   return personas.filter((persona) => {
     for (const field of STRUCTURED_FILTER_FIELDS) {
-      const selectedValue = filters[field];
-      if (selectedValue && persona[field] !== selectedValue) {
+      const selectedValues = filters[field];
+      if (
+        selectedValues.length > 0 &&
+        !selectedValues.includes(persona[field] ?? "")
+      ) {
         return false;
       }
     }
