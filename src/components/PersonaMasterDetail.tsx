@@ -68,8 +68,8 @@ export function PersonaMasterDetail({
   const selectionEnabled = selectedIds != null && onToggleSelect != null;
 
   return (
-    <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white lg:flex-row">
-      <div className="flex max-h-[28rem] shrink-0 flex-col overflow-hidden border-b border-stone-200 lg:w-80 lg:border-b-0 lg:border-r">
+    <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white lg:flex-row lg:items-stretch">
+      <div className="flex max-h-72 flex-col overflow-hidden border-b border-stone-200 lg:max-h-none lg:w-80 lg:shrink-0 lg:self-stretch lg:border-b-0 lg:border-r">
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {personas.map((persona, index) => {
             const isActive = persona.id === activePersonaId;
@@ -113,8 +113,8 @@ export function PersonaMasterDetail({
         </ul>
       </div>
 
-      <div className="flex min-h-80 flex-1 flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="p-6">
           {activePersona ? (
             <PersonaDetailContent persona={activePersona} />
           ) : (
