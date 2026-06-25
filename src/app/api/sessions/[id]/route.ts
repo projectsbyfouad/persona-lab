@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getSessionById, updateSession } from "@/lib/sessions";
+import { deleteSession, getSessionById, updateSession } from "@/lib/sessions";
 
 export async function GET(
   _request: Request,
@@ -70,6 +70,36 @@ export async function PATCH(
     console.error("Failed to update session:", error);
     return NextResponse.json(
       { error: "Failed to update session" },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * Delete a research session and all linked data.
+ */
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await context.params;
+    const sessionId = Number(id);
+
+    if (Number.isNaN(sessionId)) {
+      return NextResponse.json({ error: "Invalid session id" }, { status: 400 });
+    }
+
+    const deleted = await deleteSession(sessionId);
+    if (!deleted) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete session:", error);
+    return NextResponse.json(
+      { error: "Failed to delete session" },
       { status: 500 },
     );
   }

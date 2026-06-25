@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { SessionList } from "@/components/SessionList";
 import { SessionSetup } from "@/components/SessionSetup";
 import { listPersonas } from "@/lib/personas";
 import { listSessions } from "@/lib/sessions";
@@ -42,27 +41,7 @@ export default async function ResearchPage() {
             <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
               Recent sessions
             </h2>
-            {sessions.length === 0 ? (
-              <p className="mt-3 text-sm text-stone-500">No sessions yet.</p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {sessions.map((session) => (
-                  <li key={session.id}>
-                    <Link
-                      href={`/research/${session.id}`}
-                      className="block rounded-xl border border-stone-200 px-4 py-3 transition hover:border-stone-300 hover:bg-stone-50"
-                    >
-                      <p className="font-medium text-stone-900">
-                        {session.title ?? `Session ${session.id}`}
-                      </p>
-                      <p className="mt-1 text-sm text-stone-500">
-                        {session.topic ?? "No topic set"}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <SessionList sessions={sessions} />
           </aside>
         </div>
       )}

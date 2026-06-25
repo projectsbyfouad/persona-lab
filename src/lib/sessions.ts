@@ -161,3 +161,64 @@ export async function updateSession(
 
   return result.rows[0] ?? null;
 }
+
+/**
+ * Delete a research session and all linked data (cascades via FK constraints).
+ *
+ * Why: Researchers need to remove abandoned or mistaken sessions from history.
+ * How: Single DELETE on research_sessions; session_personas, messages, and
+ * synthesis data are removed by ON DELETE CASCADE.
+ */
+export async function deleteSession(sessionId: number): Promise<boolean> {
+  const result = await getPool().query<{ id: number }>(
+    `DELETE FROM research_sessions WHERE id = $1 RETURNING id`,
+    [sessionId],
+  );
+
+  return result.rowCount !== null && result.rowCount > 0;
+}
+
+/**
+ * Link additional personas to an existing research session.
+ *
+ * Why: Studies often expand — researchers may want more perspectives mid-session.
+ * How: Inserts into session_personas with ON CONFLICT DO NOTHING so re-adding
+ * an already-linked persona is a no-op; returns the refreshed session details.
+ */
+export async function addSessionPersonas(
+  sessionId: number,
+  personaIds: number[],
+): Promise<SessionWithDetails | null> {
+  const session = await getSessionById(sessionId);
+  if (!session) {
+    return null;
+  }
+
+  if (personaIds.length === 0) {
+    return session;
+  }
+
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+
+    for (const personaId of personaIds) {
+      await client.query(
+        `INSERT INTO session_personas (session_id, persona_id)
+         VALUES ($1, $2)
+         ON CONFLICT (session_id, persona_id) DO NOTHING`,
+        [sessionId, personaId],
+      );
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return getSessionById(sessionId);
+}

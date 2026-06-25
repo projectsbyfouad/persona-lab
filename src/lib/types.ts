@@ -84,6 +84,10 @@ export interface UpdateSessionInput {
   topic?: string | null;
 }
 
+export interface AddSessionPersonasInput {
+  personaIds: number[];
+}
+
 export interface ChatResult {
   userMessage: Message;
   personaMessages: Message[];
