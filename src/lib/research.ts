@@ -1,4 +1,9 @@
-import { getOpenAIClient, getOpenAIModel } from "@/lib/openai";
+import {
+  completionTokenLimit,
+  getOpenAIClient,
+  getOpenAIModel,
+  modelSupportsCustomTemperature,
+} from "@/lib/openai";
 import {
   buildPersonaPromptContext,
   getPersonasByIds,
@@ -261,8 +266,8 @@ async function simulatePersonaResponse(
 
   const response = await openai.chat.completions.create({
     model,
-    temperature: 0.8,
-    max_tokens: 200,
+    ...(modelSupportsCustomTemperature(model) ? { temperature: 0.8 } : {}),
+    ...completionTokenLimit(model),
     messages: chatMessages,
   });
 
@@ -289,7 +294,7 @@ async function synthesizePersonaResponses(
 
   const response = await openai.chat.completions.create({
     model,
-    temperature: 0.4,
+    ...(modelSupportsCustomTemperature(model) ? { temperature: 0.4 } : {}),
     messages: [
       {
         role: "system",

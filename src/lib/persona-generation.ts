@@ -1,4 +1,8 @@
-import { getOpenAIClient, getOpenAIModel } from "@/lib/openai";
+import {
+  getOpenAIClient,
+  getOpenAIModel,
+  modelSupportsCustomTemperature,
+} from "@/lib/openai";
 import type {
   AttributeCategory,
   CreatePersonaAttributeInput,
@@ -94,7 +98,7 @@ export async function generatePersonasFromDescription(
 
   const completion = await openai.chat.completions.create({
     model,
-    temperature: 0.9,
+    ...(modelSupportsCustomTemperature(model) ? { temperature: 0.9 } : {}),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt },
