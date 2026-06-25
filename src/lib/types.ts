@@ -84,9 +84,28 @@ export interface ChatResult {
   session: ResearchSession;
 }
 
-export interface SummarizeResult {
-  summary: string;
-  session: ResearchSession;
+export interface SynthesisResponse {
+  id: number;
+  synthesis_report_id: number;
+  persona_id: number;
+  content: string;
+  created_at: string;
+}
+
+export interface SynthesisReport {
+  id: number;
+  session_id: number;
+  question: string;
+  report: string;
+  created_at: string;
+}
+
+export interface SynthesisReportWithResponses extends SynthesisReport {
+  responses: SynthesisResponse[];
+}
+
+export interface GroupSynthesisResult {
+  report: SynthesisReportWithResponses;
 }
 
 export interface CreatePersonaAttributeInput {

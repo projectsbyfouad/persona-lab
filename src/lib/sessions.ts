@@ -120,24 +120,6 @@ export async function insertMessage(input: {
 }
 
 /**
- * Persist the session-wide summary when the researcher requests synthesis.
- */
-export async function updateSessionSummary(
-  sessionId: number,
-  summary: string,
-): Promise<ResearchSession> {
-  const result = await getPool().query<ResearchSession>(
-    `UPDATE research_sessions
-     SET summary = $2
-     WHERE id = $1
-     RETURNING *`,
-    [sessionId, summary],
-  );
-
-  return result.rows[0];
-}
-
-/**
  * Update session metadata such as title or topic.
  *
  * Why: Researchers rename sessions as the focus of a study evolves.

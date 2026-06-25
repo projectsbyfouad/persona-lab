@@ -5,6 +5,7 @@ import { ResearchChat } from "@/components/ResearchChat";
 import { SessionTitleEditor } from "@/components/SessionTitleEditor";
 import { getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
+import { listSynthesisReports } from "@/lib/synthesis";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function ResearchSessionPage({
   }
 
   const personas = await getPersonasByIds(session.persona_ids);
+  const synthesisReports = await listSynthesisReports(session.id);
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
@@ -68,7 +70,7 @@ export default async function ResearchSessionPage({
         sessionId={session.id}
         personas={personas}
         initialMessages={session.messages}
-        initialSummary={session.summary}
+        initialSynthesisReports={synthesisReports}
       />
     </div>
   );

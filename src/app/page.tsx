@@ -12,7 +12,8 @@ export default function HomePage() {
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-stone-600">
           Persona Lab stores structured fictional users in PostgreSQL, simulates
-          their reactions with OpenAI, and summarizes the results in a research chat.
+          their reactions with OpenAI, and supports both manual chats and grouped
+          synthesis reports within the same research session.
         </p>
 
         <div className="mt-8 flex flex-wrap gap-3">
@@ -39,7 +40,7 @@ export default function HomePage() {
           },
           {
             title: "OpenAI simulation",
-            body: "Each persona answers in character before a cross-persona summary is generated.",
+            body: "Chat with personas one-on-one, or ask all of them the same question for a grouped synthesis report.",
           },
           {
             title: "Railway deployment",
