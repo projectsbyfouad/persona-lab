@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 
-import { PersonaCard } from "@/components/PersonaCard";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
+import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
@@ -16,11 +16,14 @@ interface PersonaLibraryProps {
 }
 
 /**
- * Client-side persona grid with filtering for the browse library page.
+ * Client-side persona browser with filtering and a master-detail layout.
  * Server page loads data; this component handles interactive narrowing.
  */
 export function PersonaLibrary({ personas }: PersonaLibraryProps) {
   const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
+  const [activePersonaId, setActivePersonaId] = useState<number | null>(
+    personas[0]?.id ?? null,
+  );
   const filteredPersonas = useMemo(
     () => filterPersonas(personas, filters),
     [personas, filters],
@@ -35,17 +38,12 @@ export function PersonaLibrary({ personas }: PersonaLibraryProps) {
         filteredCount={filteredPersonas.length}
       />
 
-      {filteredPersonas.length === 0 ? (
-        <p className="rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600">
-          No personas match your filters. Try different keywords or clear the filters.
-        </p>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filteredPersonas.map((persona) => (
-            <PersonaCard key={persona.id} persona={persona} />
-          ))}
-        </div>
-      )}
+      <PersonaMasterDetail
+        personas={filteredPersonas}
+        activePersonaId={activePersonaId}
+        onActivePersonaChange={setActivePersonaId}
+        emptyMessage="No personas match your filters. Try different keywords or clear the filters."
+      />
     </div>
   );
 }

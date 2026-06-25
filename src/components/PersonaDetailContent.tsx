@@ -21,10 +21,27 @@ interface PersonaDetailContentProps {
   persona: PersonaWithAttributes;
 }
 
+interface DetailFieldProps {
+  label: string;
+  value: string;
+}
+
+/** Label plus rounded value container matching the master-detail panel style. */
+function DetailField({ label, value }: DetailFieldProps) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-stone-500">{label}</p>
+      <div className="mt-1 rounded-xl bg-stone-100 px-3 py-2.5 text-sm leading-6 text-stone-900">
+        {value}
+      </div>
+    </div>
+  );
+}
+
 /**
- * Renders the full persona profile — demographics, narrative fields, and
- * categorized attributes. Field set mirrors `buildPersonaPromptContext` so the
- * UI matches what the LLM sees during research sessions.
+ * Renders the full persona profile for the right-hand detail pane.
+ * Field set mirrors `buildPersonaPromptContext` so the UI matches what the
+ * LLM sees during research sessions.
  */
 export function PersonaDetailContent({ persona }: PersonaDetailContentProps) {
   const demographics = [
@@ -36,14 +53,18 @@ export function PersonaDetailContent({ persona }: PersonaDetailContentProps) {
     { label: "Income", value: persona.income_bracket },
     { label: "Marital status", value: persona.marital_status },
     { label: "Tech savviness", value: persona.tech_savviness },
-  ].filter((field) => field.value);
+  ].filter((field): field is { label: string; value: string } =>
+    Boolean(field.value),
+  );
 
   const narrativeSections = [
     { label: "Backstory", value: persona.backstory },
     { label: "Motivations", value: persona.motivations },
     { label: "Biases", value: persona.biases },
     { label: "Communication style", value: persona.communication_style },
-  ].filter((section) => section.value);
+  ].filter((section): section is { label: string; value: string } =>
+    Boolean(section.value),
+  );
 
   const attributesByCategory = new Map<AttributeCategory, string[]>();
   for (const attribute of persona.attributes) {
@@ -54,46 +75,29 @@ export function PersonaDetailContent({ persona }: PersonaDetailContentProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-xl font-semibold text-stone-900">{persona.name}</h3>
-          <p className="mt-1 text-sm text-stone-500">
-            {[persona.age, persona.occupation, persona.location]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        {persona.tech_savviness ? (
-          <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-            {persona.tech_savviness}
-          </span>
-        ) : null}
-      </div>
+      <header>
+        <h3 className="text-2xl font-semibold text-stone-900">{persona.name}</h3>
+        <p className="mt-1 text-sm text-stone-500">
+          {[persona.occupation, persona.location].filter(Boolean).join(" · ")}
+        </p>
+      </header>
 
       {demographics.length > 0 ? (
-        <section>
+        <section className="space-y-3">
           <h4 className="text-sm font-medium text-stone-700">Demographics</h4>
-          <dl className="mt-2 grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {demographics.map((field) => (
-              <div key={field.label}>
-                <dt className="text-xs text-stone-500">{field.label}</dt>
-                <dd className="text-sm text-stone-900">{field.value}</dd>
-              </div>
+              <DetailField key={field.label} label={field.label} value={field.value} />
             ))}
-          </dl>
+          </div>
         </section>
       ) : null}
 
-      {narrativeSections.length > 0 ? (
-        <section className="space-y-4">
-          {narrativeSections.map((section) => (
-            <div key={section.label}>
-              <h4 className="text-sm font-medium text-stone-700">{section.label}</h4>
-              <p className="mt-1 text-sm leading-6 text-stone-600">{section.value}</p>
-            </div>
-          ))}
+      {narrativeSections.map((section) => (
+        <section key={section.label}>
+          <DetailField label={section.label} value={section.value} />
         </section>
-      ) : null}
+      ))}
 
       {attributesByCategory.size > 0 ? (
         <section className="space-y-4">
