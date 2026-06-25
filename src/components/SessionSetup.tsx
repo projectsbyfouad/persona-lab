@@ -1,9 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { PersonaDetailModal } from "@/components/PersonaDetailModal";
+import { PersonaFilterBar } from "@/components/PersonaFilterBar";
+import {
+  EMPTY_PERSONA_FILTERS,
+  filterPersonas,
+  type PersonaFilters,
+} from "@/lib/persona-filters";
 import type { PersonaWithAttributes } from "@/lib/types";
 
 interface SessionSetupProps {
@@ -19,6 +25,11 @@ export function SessionSetup({ personas }: SessionSetupProps) {
   const [error, setError] = useState<string | null>(null);
   const [detailPersona, setDetailPersona] = useState<PersonaWithAttributes | null>(
     null,
+  );
+  const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
+  const filteredPersonas = useMemo(
+    () => filterPersonas(personas, filters),
+    [personas, filters],
   );
 
   function togglePersona(personaId: number) {
@@ -101,10 +112,29 @@ export function SessionSetup({ personas }: SessionSetupProps) {
 
       <fieldset className="mt-6">
         <legend className="text-sm font-medium text-stone-700">
-          Select personas ({selectedIds.length} selected)
+          Select personas ({selectedIds.length} selected
+          {filteredPersonas.length !== personas.length
+            ? ` · ${filteredPersonas.length} shown`
+            : ""}
+          )
         </legend>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {personas.map((persona) => {
+
+        <div className="mt-3">
+          <PersonaFilterBar
+            personas={personas}
+            filters={filters}
+            onFiltersChange={setFilters}
+            filteredCount={filteredPersonas.length}
+          />
+        </div>
+
+        {filteredPersonas.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">
+            No personas match your filters. Try different keywords or clear the filters.
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {filteredPersonas.map((persona) => {
             const checked = selectedIds.includes(persona.id);
             const summary = [persona.age, persona.occupation, persona.location]
               .filter(Boolean)
@@ -150,7 +180,8 @@ export function SessionSetup({ personas }: SessionSetupProps) {
               </div>
             );
           })}
-        </div>
+          </div>
+        )}
       </fieldset>
 
       {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}

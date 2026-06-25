@@ -1,5 +1,5 @@
 import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
-import { PersonaCard } from "@/components/PersonaCard";
+import { PersonaLibrary } from "@/components/PersonaLibrary";
 import { listPersonas } from "@/lib/personas";
 import type { PersonaWithAttributes } from "@/lib/types";
 
@@ -41,11 +41,7 @@ export default async function PersonasPage() {
           <code className="font-mono">db/seed.sql</code> against your database.
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {personas.map((persona) => (
-            <PersonaCard key={persona.id} persona={persona} />
-          ))}
-        </div>
+        <PersonaLibrary personas={personas} />
       )}
     </div>
   );
