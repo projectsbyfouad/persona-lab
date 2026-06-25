@@ -3,17 +3,14 @@ import {
   buildPersonaPromptContext,
   getPersonasByIds,
 } from "@/lib/personas";
-import {
-  getSessionById,
-  insertMessage,
-  updateSessionSummary,
-} from "@/lib/sessions";
+import { getSessionById, insertMessage } from "@/lib/sessions";
+import { createSynthesisReport } from "@/lib/synthesis";
 import { getThreadMessages } from "@/lib/thread-messages";
 import type {
   ChatResult,
+  GroupSynthesisResult,
   Message,
   PersonaWithAttributes,
-  SummarizeResult,
 } from "@/lib/types";
 
 /**
@@ -83,47 +80,72 @@ export async function runResearchTurn(
 }
 
 /**
- * Synthesize a session-wide summary across every persona thread.
+ * Run a one-shot group synthesis: ask all session personas the same question,
+ * collect their responses, and produce a combined report.
  *
- * Why: Researchers request synthesis when ready, not after each turn.
- * How: Builds per-persona transcripts, calls OpenAI, persists on the session.
+ * Why: Researchers often want quick cross-persona feedback without manual chat threads.
+ * How: Queries each persona independently (no chat history), synthesizes, stores in synthesis tables.
  */
-export async function summarizeConversation(
+export async function runGroupSynthesis(
   sessionId: number,
-): Promise<SummarizeResult> {
+  question: string,
+): Promise<GroupSynthesisResult> {
+  const trimmedQuestion = question.trim();
+  if (!trimmedQuestion) {
+    throw new Error("Question is required");
+  }
+
   const session = await getSessionById(sessionId);
   if (!session) {
     throw new Error("Session not found");
   }
 
-  const researchMessages = session.messages.filter(
-    (message) => message.role === "user" || message.role === "persona",
-  );
-
-  if (researchMessages.length === 0) {
-    throw new Error("No conversation to summarize");
+  if (session.persona_ids.length === 0) {
+    throw new Error("No personas in this session");
   }
 
   const personas = await getPersonasByIds(session.persona_ids);
-  const personaNames = new Map(
-    personas.map((persona) => [persona.id, persona.name]),
+  const openai = getOpenAIClient();
+  const model = getOpenAIModel();
+
+  const personaResponses = await Promise.all(
+    personas.map(async (persona) => {
+      const content = await simulatePersonaResponse(
+        openai,
+        model,
+        persona,
+        trimmedQuestion,
+        session.topic,
+        [],
+      );
+
+      return {
+        personaId: persona.id,
+        personaName: persona.name,
+        content,
+      };
+    }),
   );
 
-  const summaryContent = await summarizeConversationTranscript(
-    getOpenAIClient(),
-    getOpenAIModel(),
+  const reportContent = await synthesizePersonaResponses(
+    openai,
+    model,
     session.topic,
-    researchMessages,
-    personaNames,
-    session.persona_ids,
+    trimmedQuestion,
+    personaResponses,
   );
 
-  const updatedSession = await updateSessionSummary(sessionId, summaryContent);
+  const report = await createSynthesisReport({
+    sessionId,
+    question: trimmedQuestion,
+    report: reportContent,
+    responses: personaResponses.map((response) => ({
+      personaId: response.personaId,
+      content: response.content,
+    })),
+  });
 
-  return {
-    summary: summaryContent,
-    session: updatedSession,
-  };
+  return { report };
 }
 
 async function simulatePersonaResponse(
@@ -181,47 +203,19 @@ async function simulatePersonaResponse(
   );
 }
 
-function formatConversationTranscript(
-  messages: Message[],
-  personaNames: Map<number, string>,
-  personaIds: number[],
-): string {
-  const blocks: string[] = [];
-
-  for (const personaId of personaIds) {
-    const threadMessages = getThreadMessages(messages, personaId);
-    if (threadMessages.length === 0) {
-      continue;
-    }
-
-    const name = personaNames.get(personaId) ?? "Unknown persona";
-    blocks.push(`## ${name}`);
-
-    for (const message of threadMessages) {
-      const label = message.role === "user" ? "Researcher" : name;
-      blocks.push(`${label}: ${message.content}`);
-    }
-  }
-
-  if (blocks.length === 0) {
-    throw new Error("No conversation to summarize");
-  }
-
-  return blocks.join("\n\n");
-}
-
-async function summarizeConversationTranscript(
+async function synthesizePersonaResponses(
   openai: ReturnType<typeof getOpenAIClient>,
   model: string,
   topic: string | null,
-  messages: Message[],
-  personaNames: Map<number, string>,
-  personaIds: number[],
+  question: string,
+  personaResponses: Array<{
+    personaId: number;
+    personaName: string;
+    content: string;
+  }>,
 ): Promise<string> {
-  const transcript = formatConversationTranscript(
-    messages,
-    personaNames,
-    personaIds,
+  const feedbackBlocks = personaResponses.map(
+    (response) => `## ${response.personaName}\n${response.content}`,
   );
 
   const response = await openai.chat.completions.create({
@@ -232,7 +226,8 @@ async function summarizeConversationTranscript(
         role: "system",
         content: [
           "You are a user research analyst summarizing simulated persona feedback.",
-          "Each persona had a separate conversation thread. Synthesize findings across all threads.",
+          "Each persona answered the same research question independently.",
+          "Synthesize findings across all personas.",
           "Identify themes, agreements, disagreements, risks, and opportunities.",
           "Write clearly for a product team. Use short sections and bullet points when helpful.",
         ].join("\n"),
@@ -241,11 +236,12 @@ async function summarizeConversationTranscript(
         role: "user",
         content: [
           topic ? `Research topic: ${topic}` : null,
+          `Research question: ${question}`,
           "",
-          "Conversation transcripts by persona:",
-          transcript,
+          "Individual persona responses:",
+          feedbackBlocks.join("\n\n"),
           "",
-          "Summarize the findings across the entire session.",
+          "Write a combined synthesis report across all personas.",
         ]
           .filter((line) => line !== null)
           .join("\n"),
@@ -255,6 +251,6 @@ async function summarizeConversationTranscript(
 
   return (
     response.choices[0]?.message?.content?.trim() ??
-    "No summary could be generated."
+    "No synthesis report could be generated."
   );
 }

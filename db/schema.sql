@@ -59,8 +59,8 @@ CREATE INDEX IF NOT EXISTS idx_persona_attributes_lookup ON persona_attributes (
 
 -- ---------------------------------------------------------------------------
 -- Research sessions
--- A chat session where the user asks research questions across selected personas.
--- summary is populated by OpenAI after collecting persona responses.
+-- Topic container for selected personas. Hosts independent conversation threads
+-- and separate group synthesis runs (see synthesis_reports).
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS research_sessions (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -109,6 +109,34 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages (session_id);
 CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_persona ON messages (persona_id);
+
+-- ---------------------------------------------------------------------------
+-- Synthesis reports
+-- One-shot group feedback: a question posed to all session personas, their
+-- individual responses, and a synthesized report. Not linked to chat messages.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS synthesis_reports (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id  BIGINT      NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
+    question    TEXT        NOT NULL,
+    report      TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_synthesis_reports_session
+    ON synthesis_reports (session_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS synthesis_responses (
+    id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    synthesis_report_id BIGINT      NOT NULL REFERENCES synthesis_reports (id) ON DELETE CASCADE,
+    persona_id          BIGINT      NOT NULL REFERENCES personas (id) ON DELETE CASCADE,
+    content             TEXT        NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (synthesis_report_id, persona_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_synthesis_responses_report
+    ON synthesis_responses (synthesis_report_id);
 
 -- ---------------------------------------------------------------------------
 -- Triggers — keep updated_at in sync on row changes
