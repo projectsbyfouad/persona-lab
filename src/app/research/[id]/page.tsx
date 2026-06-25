@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ResearchChat } from "@/components/ResearchChat";
+import { SessionTitleEditor } from "@/components/SessionTitleEditor";
 import { getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 
@@ -50,9 +51,13 @@ export default async function ResearchSessionPage({
           >
             ← Back to research
           </Link>
-          <h1 className="mt-2 text-3xl font-semibold text-stone-900">
-            {session.title ?? `Session ${session.id}`}
-          </h1>
+          <div className="mt-2">
+            <SessionTitleEditor
+              sessionId={session.id}
+              initialTitle={session.title}
+              fallbackTitle={`Session ${session.id}`}
+            />
+          </div>
           <p className="mt-2 text-stone-600">
             {session.topic ?? "No topic set for this session."}
           </p>

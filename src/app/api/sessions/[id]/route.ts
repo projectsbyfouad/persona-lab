@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getSessionById } from "@/lib/sessions";
+import { getSessionById, updateSession } from "@/lib/sessions";
 
 export async function GET(
   _request: Request,
@@ -24,6 +24,52 @@ export async function GET(
     console.error("Failed to load session:", error);
     return NextResponse.json(
       { error: "Failed to load session" },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * Update session metadata (title, topic).
+ */
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await context.params;
+    const sessionId = Number(id);
+
+    if (Number.isNaN(sessionId)) {
+      return NextResponse.json({ error: "Invalid session id" }, { status: 400 });
+    }
+
+    const body = (await request.json()) as {
+      title?: string | null;
+      topic?: string | null;
+    };
+
+    if (body.title === undefined && body.topic === undefined) {
+      return NextResponse.json(
+        { error: "At least one of title or topic is required" },
+        { status: 400 },
+      );
+    }
+
+    const updated = await updateSession(sessionId, {
+      title: body.title,
+      topic: body.topic,
+    });
+
+    if (!updated) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ session: updated });
+  } catch (error) {
+    console.error("Failed to update session:", error);
+    return NextResponse.json(
+      { error: "Failed to update session" },
       { status: 500 },
     );
   }

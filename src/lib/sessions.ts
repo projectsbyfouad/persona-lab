@@ -4,6 +4,7 @@ import type {
   Message,
   ResearchSession,
   SessionWithDetails,
+  UpdateSessionInput,
 } from "@/lib/types";
 
 /**
@@ -134,4 +135,47 @@ export async function updateSessionSummary(
   );
 
   return result.rows[0];
+}
+
+/**
+ * Update session metadata such as title or topic.
+ *
+ * Why: Researchers rename sessions as the focus of a study evolves.
+ * How: Partial update — only provided fields are written.
+ */
+export async function updateSession(
+  sessionId: number,
+  input: UpdateSessionInput,
+): Promise<ResearchSession | null> {
+  const fields: string[] = [];
+  const values: unknown[] = [sessionId];
+  let paramIndex = 2;
+
+  if (input.title !== undefined) {
+    fields.push(`title = $${paramIndex++}`);
+    values.push(input.title);
+  }
+
+  if (input.topic !== undefined) {
+    fields.push(`topic = $${paramIndex++}`);
+    values.push(input.topic);
+  }
+
+  if (fields.length === 0) {
+    const result = await getPool().query<ResearchSession>(
+      `SELECT * FROM research_sessions WHERE id = $1`,
+      [sessionId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  const result = await getPool().query<ResearchSession>(
+    `UPDATE research_sessions
+     SET ${fields.join(", ")}
+     WHERE id = $1
+     RETURNING *`,
+    values,
+  );
+
+  return result.rows[0] ?? null;
 }
