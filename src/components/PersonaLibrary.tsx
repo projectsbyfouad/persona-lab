@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
@@ -20,6 +21,7 @@ interface PersonaLibraryProps {
  * Server page loads data; this component handles interactive narrowing.
  */
 export function PersonaLibrary({ personas }: PersonaLibraryProps) {
+  const router = useRouter();
   const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
   const [activePersonaId, setActivePersonaId] = useState<number | null>(
     personas[0]?.id ?? null,
@@ -42,6 +44,7 @@ export function PersonaLibrary({ personas }: PersonaLibraryProps) {
         personas={filteredPersonas}
         activePersonaId={activePersonaId}
         onActivePersonaChange={setActivePersonaId}
+        onPersonaDeleted={() => router.refresh()}
         emptyMessage="No personas match your filters. Try different keywords or clear the filters."
       />
     </div>

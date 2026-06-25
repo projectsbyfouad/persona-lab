@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 
+import { PersonaDeleteButton } from "@/components/PersonaDeleteButton";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
 import type { PersonaWithAttributes } from "@/lib/types";
 
@@ -12,6 +13,8 @@ interface PersonaMasterDetailProps {
   /** When provided, shows checkboxes for multi-select flows such as study creation. */
   selectedIds?: number[];
   onToggleSelect?: (personaId: number) => void;
+  /** When provided, shows a delete action for the active persona (personas library). */
+  onPersonaDeleted?: () => void;
   emptyMessage?: string;
 }
 
@@ -34,6 +37,7 @@ export function PersonaMasterDetail({
   onActivePersonaChange,
   selectedIds,
   onToggleSelect,
+  onPersonaDeleted,
   emptyMessage = "No personas match your filters.",
 }: PersonaMasterDetailProps) {
   const activePersona = useMemo(
@@ -65,8 +69,8 @@ export function PersonaMasterDetail({
 
   return (
     <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white lg:flex-row">
-      <div className="flex max-h-72 shrink-0 flex-col border-b border-stone-200 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r">
-        <ul className="flex-1 overflow-y-auto">
+      <div className="flex max-h-[28rem] shrink-0 flex-col overflow-hidden border-b border-stone-200 lg:w-80 lg:border-b-0 lg:border-r">
+        <ul className="min-h-0 flex-1 overflow-y-auto">
           {personas.map((persona, index) => {
             const isActive = persona.id === activePersonaId;
             const isSelected = selectedIds?.includes(persona.id) ?? false;
@@ -133,6 +137,16 @@ export function PersonaMasterDetail({
                 ? "Deselect persona"
                 : "Select persona"}
             </button>
+          </div>
+        ) : null}
+
+        {onPersonaDeleted && activePersona ? (
+          <div className="border-t border-stone-200 px-6 py-4">
+            <PersonaDeleteButton
+              personaId={activePersona.id}
+              personaName={activePersona.name}
+              onDeleted={onPersonaDeleted}
+            />
           </div>
         ) : null}
       </div>

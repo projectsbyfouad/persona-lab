@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+
+import { SessionList } from "@/components/SessionList";
+import { SessionSetup } from "@/components/SessionSetup";
+import type { PersonaWithAttributes, ResearchSession } from "@/lib/types";
+
+type ResearchHubMode = "new" | "recent";
+
+interface ResearchHubProps {
+  personas: PersonaWithAttributes[];
+  sessions: ResearchSession[];
+}
+
+/**
+ * Research landing with tabbed navigation between starting a new session
+ * and browsing recent sessions — mirrors the tab pattern on session detail.
+ */
+export function ResearchHub({ personas, sessions }: ResearchHubProps) {
+  const [mode, setMode] = useState<ResearchHubMode>("new");
+
+  return (
+    <div className="space-y-6">
+      <div
+        role="tablist"
+        aria-label="Research hub"
+        className="flex gap-1 border-b border-stone-200"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "new"}
+          aria-controls="research-hub-new"
+          id="research-tab-new"
+          onClick={() => setMode("new")}
+          className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
+            mode === "new"
+              ? "border-amber-600 text-amber-800"
+              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+          }`}
+        >
+          New session
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "recent"}
+          aria-controls="research-hub-recent"
+          id="research-tab-recent"
+          onClick={() => setMode("recent")}
+          className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
+            mode === "recent"
+              ? "border-amber-600 text-amber-800"
+              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+          }`}
+        >
+          Recent sessions
+        </button>
+      </div>
+
+      {mode === "new" ? (
+        <div
+          role="tabpanel"
+          id="research-hub-new"
+          aria-labelledby="research-tab-new"
+        >
+          <SessionSetup personas={personas} />
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id="research-hub-recent"
+          aria-labelledby="research-tab-recent"
+          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+        >
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+            Recent sessions
+          </h2>
+          <SessionList sessions={sessions} />
+        </div>
+      )}
+    </div>
+  );
+}

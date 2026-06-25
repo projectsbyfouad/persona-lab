@@ -199,6 +199,25 @@ export async function createPersonasBulk(
 }
 
 /**
+ * Soft-delete a persona by marking it inactive.
+ *
+ * Why: Past session messages may still reference the persona; hard delete would
+ * break history. Inactive personas are excluded from listPersonas().
+ * How: Sets is_active = FALSE when the persona exists and is currently active.
+ */
+export async function deletePersona(personaId: number): Promise<boolean> {
+  const result = await getPool().query<{ id: number }>(
+    `UPDATE personas
+     SET is_active = FALSE, updated_at = NOW()
+     WHERE id = $1 AND is_active = TRUE
+     RETURNING id`,
+    [personaId],
+  );
+
+  return result.rowCount !== null && result.rowCount > 0;
+}
+
+/**
  * Serialize persona context into a prompt block the model can role-play from.
  */
 export function buildPersonaPromptContext(
