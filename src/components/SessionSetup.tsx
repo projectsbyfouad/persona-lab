@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { PersonaDetailModal } from "@/components/PersonaDetailModal";
 import type { PersonaWithAttributes } from "@/lib/types";
 
 interface SessionSetupProps {
@@ -16,6 +17,9 @@ export function SessionSetup({ personas }: SessionSetupProps) {
   const [title, setTitle] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detailPersona, setDetailPersona] = useState<PersonaWithAttributes | null>(
+    null,
+  );
 
   function togglePersona(personaId: number) {
     setSelectedIds((current) =>
@@ -102,31 +106,48 @@ export function SessionSetup({ personas }: SessionSetupProps) {
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {personas.map((persona) => {
             const checked = selectedIds.includes(persona.id);
+            const summary = [persona.age, persona.occupation, persona.location]
+              .filter(Boolean)
+              .join(" · ");
 
             return (
-              <label
+              <div
                 key={persona.id}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition ${
+                className={`flex items-start gap-2 rounded-xl border px-4 py-3 transition ${
                   checked
                     ? "border-amber-300 bg-amber-50"
                     : "border-stone-200 hover:border-stone-300"
                 }`}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => togglePersona(persona.id)}
-                  className="mt-1 size-4 accent-amber-600"
-                />
-                <span>
-                  <span className="block font-medium text-stone-900">
-                    {persona.name}
+                <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => togglePersona(persona.id)}
+                    className="mt-1 size-4 shrink-0 accent-amber-600"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-stone-900">
+                      {persona.name}
+                    </span>
+                    {summary ? (
+                      <span className="block text-sm text-stone-500">{summary}</span>
+                    ) : null}
+                    {persona.tech_savviness ? (
+                      <span className="mt-1 inline-block rounded-full bg-white/80 px-2 py-0.5 text-xs text-amber-800">
+                        {persona.tech_savviness}
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="block text-sm text-stone-500">
-                    {[persona.age, persona.occupation].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-              </label>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setDetailPersona(persona)}
+                  className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-stone-500 transition hover:bg-white/80 hover:text-stone-800"
+                >
+                  Details
+                </button>
+              </div>
             );
           })}
         </div>
@@ -141,6 +162,15 @@ export function SessionSetup({ personas }: SessionSetupProps) {
       >
         {isCreating ? "Creating session..." : "Start research session"}
       </button>
+
+      {detailPersona ? (
+        <PersonaDetailModal
+          persona={detailPersona}
+          isSelected={selectedIds.includes(detailPersona.id)}
+          onToggleSelect={() => togglePersona(detailPersona.id)}
+          onClose={() => setDetailPersona(null)}
+        />
+      ) : null}
     </form>
   );
 }
