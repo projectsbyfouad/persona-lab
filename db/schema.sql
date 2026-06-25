@@ -91,7 +91,7 @@ CREATE INDEX IF NOT EXISTS idx_session_personas_persona ON session_personas (per
 -- ---------------------------------------------------------------------------
 -- Messages
 -- Chat history: user questions, assistant summaries, and per-persona simulated responses.
--- persona_id is set only when role = 'persona'.
+-- persona_id on user messages identifies the target persona thread; on persona messages it is the speaker.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS messages (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -101,8 +101,8 @@ CREATE TABLE IF NOT EXISTS messages (
     content     TEXT        NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK (
-        (role = 'persona' AND persona_id IS NOT NULL)
-        OR (role != 'persona' AND persona_id IS NULL)
+        (role IN ('user', 'persona') AND persona_id IS NOT NULL)
+        OR (role NOT IN ('user', 'persona') AND persona_id IS NULL)
     )
 );
 

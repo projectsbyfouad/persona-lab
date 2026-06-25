@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+
+interface SessionTitleEditorProps {
+  sessionId: number;
+  initialTitle: string | null;
+  fallbackTitle: string;
+}
+
+/**
+ * Inline session title editor with save on blur or Enter.
+ *
+ * Why: Researchers rename sessions as their focus shifts during a study.
+ * How: Toggles between display and input; PATCHes /api/sessions/:id on save.
+ */
+export function SessionTitleEditor({
+  sessionId,
+  initialTitle,
+  fallbackTitle,
+}: SessionTitleEditorProps) {
+  const [title, setTitle] = useState(initialTitle ?? "");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const displayTitle = title.trim() || fallbackTitle;
+
+  async function saveTitle(nextTitle: string) {
+    const trimmed = nextTitle.trim();
+    const previousTitle = title;
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: trimmed || null }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to rename session");
+      }
+
+      setTitle(data.session.title ?? "");
+    } catch (saveError) {
+      setTitle(previousTitle);
+      setError(
+        saveError instanceof Error ? saveError.message : "Something went wrong",
+      );
+    } finally {
+      setIsSaving(false);
+      setIsEditing(false);
+    }
+  }
+
+  if (isEditing) {
+    return (
+      <div>
+        <input
+          type="text"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          onBlur={() => saveTitle(title)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void saveTitle(title);
+            }
+            if (event.key === "Escape") {
+              setIsEditing(false);
+              setTitle(initialTitle ?? "");
+            }
+          }}
+          autoFocus
+          disabled={isSaving}
+          placeholder={fallbackTitle}
+          className="w-full max-w-xl rounded-lg border border-stone-300 px-3 py-1.5 text-3xl font-semibold text-stone-900"
+        />
+        {error ? <p className="mt-1 text-sm text-red-600">{error}</p> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <h1 className="text-3xl font-semibold text-stone-900">{displayTitle}</h1>
+      <button
+        type="button"
+        onClick={() => setIsEditing(true)}
+        className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800"
+      >
+        Rename
+      </button>
+      {error ? <p className="w-full text-sm text-red-600">{error}</p> : null}
+    </div>
+  );
+}

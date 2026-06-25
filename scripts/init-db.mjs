@@ -5,7 +5,7 @@
  * How: Runs db/schema.sql on every start (idempotent via IF NOT EXISTS), then
  *      loads db/seed.sql only when the personas table is empty.
  */
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import pg from "pg";
@@ -52,6 +52,16 @@ async function main() {
   try {
     console.log("[db:init] Applying schema from db/schema.sql");
     await runSqlFile(pool, "db/schema.sql");
+
+    const migrationsDir = join(root, "db/migrations");
+    const migrationFiles = readdirSync(migrationsDir)
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
+
+    for (const file of migrationFiles) {
+      console.log(`[db:init] Applying migration ${file}`);
+      await runSqlFile(pool, join("db/migrations", file));
+    }
 
     const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM personas");
     const personaCount = rows[0]?.count ?? 0;
