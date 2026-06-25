@@ -1,7 +1,31 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
-import { runGroupSynthesis } from "@/lib/research";
-import { listSynthesisReports } from "@/lib/synthesis";
+import { processGroupSynthesis, startGroupSynthesis } from "@/lib/research";
+import {
+  listSynthesisReports,
+  synthesisReportNeedsProcessing,
+} from "@/lib/synthesis";
+
+function schedulePendingSynthesisReports(
+  reports: Awaited<ReturnType<typeof listSynthesisReports>>,
+) {
+  for (const report of reports) {
+    if (!synthesisReportNeedsProcessing(report)) {
+      continue;
+    }
+
+    after(async () => {
+      try {
+        await processGroupSynthesis(report.id);
+      } catch (error) {
+        console.error(
+          `Background group synthesis failed for report ${report.id}:`,
+          error,
+        );
+      }
+    });
+  }
+}
 
 export async function GET(
   _request: Request,
@@ -16,6 +40,7 @@ export async function GET(
     }
 
     const reports = await listSynthesisReports(sessionId);
+    schedulePendingSynthesisReports(reports);
     return NextResponse.json({ reports });
   } catch (error) {
     console.error("Failed to list synthesis reports:", error);
@@ -42,13 +67,26 @@ export async function POST(
     const body = await request.json();
     const question = typeof body.question === "string" ? body.question : "";
 
-    const result = await runGroupSynthesis(sessionId, question);
-    return NextResponse.json(result);
+    const result = await startGroupSynthesis(sessionId, question);
+
+    // Continue OpenAI work after the response so the client can navigate away.
+    after(async () => {
+      try {
+        await processGroupSynthesis(result.report.id);
+      } catch (error) {
+        console.error(
+          `Background group synthesis failed for report ${result.report.id}:`,
+          error,
+        );
+      }
+    });
+
+    return NextResponse.json(result, { status: 202 });
   } catch (error) {
-    console.error("Failed to run group synthesis:", error);
+    console.error("Failed to start group synthesis:", error);
 
     const message =
-      error instanceof Error ? error.message : "Failed to run group synthesis";
+      error instanceof Error ? error.message : "Failed to start group synthesis";
 
     const status = message.includes("not found")
       ? 404

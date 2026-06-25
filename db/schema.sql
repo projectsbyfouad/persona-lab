@@ -116,15 +116,28 @@ CREATE INDEX IF NOT EXISTS idx_messages_persona ON messages (persona_id);
 -- individual responses, and a synthesized report. Not linked to chat messages.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS synthesis_reports (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    session_id  BIGINT      NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
-    question    TEXT        NOT NULL,
-    report      TEXT        NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id    BIGINT      NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
+    question      TEXT        NOT NULL,
+    report        TEXT,
+    status        TEXT        NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+    error_message TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_synthesis_reports_session
     ON synthesis_reports (session_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_synthesis_reports_status
+    ON synthesis_reports (session_id, status);
+
+DROP TRIGGER IF EXISTS trg_synthesis_reports_updated_at ON synthesis_reports;
+CREATE TRIGGER trg_synthesis_reports_updated_at
+    BEFORE UPDATE ON synthesis_reports
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
 
 CREATE TABLE IF NOT EXISTS synthesis_responses (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

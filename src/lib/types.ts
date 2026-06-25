@@ -9,6 +9,12 @@ export type MessageRole = "user" | "assistant" | "system" | "persona";
 
 export type SessionStatus = "active" | "completed" | "archived";
 
+export type SynthesisReportStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "failed";
+
 export type TechSavviness = "low" | "moderate" | "high" | "expert";
 
 export interface Persona {
@@ -96,8 +102,11 @@ export interface SynthesisReport {
   id: number;
   session_id: number;
   question: string;
-  report: string;
+  report: string | null;
+  status: SynthesisReportStatus;
+  error_message: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 export interface SynthesisReportWithResponses extends SynthesisReport {

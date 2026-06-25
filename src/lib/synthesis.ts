@@ -1,9 +1,32 @@
 import { getPool } from "@/lib/db";
 import type {
   SynthesisReport,
+  SynthesisReportStatus,
   SynthesisReportWithResponses,
   SynthesisResponse,
 } from "@/lib/types";
+
+/** Re-run processing if a worker died mid-flight. */
+const STALE_PROCESSING_MS = 10 * 60 * 1000;
+
+function isStaleProcessing(report: SynthesisReport): boolean {
+  if (report.status !== "processing") {
+    return false;
+  }
+
+  return (
+    Date.now() - new Date(report.updated_at).getTime() > STALE_PROCESSING_MS
+  );
+}
+
+/**
+ * Whether a report still needs background OpenAI work.
+ */
+export function synthesisReportNeedsProcessing(
+  report: SynthesisReport,
+): boolean {
+  return report.status === "pending" || isStaleProcessing(report);
+}
 
 /**
  * List synthesis reports for a session, newest first, with per-persona responses.
@@ -46,11 +69,82 @@ export async function listSynthesisReports(
 }
 
 /**
- * Persist a completed group synthesis run and its per-persona responses.
+ * Load a single synthesis report with its per-persona responses.
  */
-export async function createSynthesisReport(input: {
+export async function getSynthesisReportById(
+  reportId: number,
+): Promise<SynthesisReportWithResponses | null> {
+  const reportResult = await getPool().query<SynthesisReport>(
+    `SELECT *
+     FROM synthesis_reports
+     WHERE id = $1`,
+    [reportId],
+  );
+
+  const report = reportResult.rows[0];
+  if (!report) {
+    return null;
+  }
+
+  const responsesResult = await getPool().query<SynthesisResponse>(
+    `SELECT *
+     FROM synthesis_responses
+     WHERE synthesis_report_id = $1
+     ORDER BY persona_id ASC`,
+    [reportId],
+  );
+
+  return {
+    ...report,
+    responses: responsesResult.rows,
+  };
+}
+
+/**
+ * Create a pending synthesis report so background processing can return immediately.
+ *
+ * Why: Group synthesis may outlive the browser tab; the row is the durable job record.
+ * How: Inserts question + pending status; report body is filled when processing completes.
+ */
+export async function createPendingSynthesisReport(input: {
   sessionId: number;
   question: string;
+}): Promise<SynthesisReportWithResponses> {
+  const reportResult = await getPool().query<SynthesisReport>(
+    `INSERT INTO synthesis_reports (session_id, question, status)
+     VALUES ($1, $2, 'pending')
+     RETURNING *`,
+    [input.sessionId, input.question],
+  );
+
+  return {
+    ...reportResult.rows[0],
+    responses: [],
+  };
+}
+
+/**
+ * Advance a synthesis report to a new lifecycle status.
+ */
+export async function updateSynthesisReportStatus(
+  reportId: number,
+  status: SynthesisReportStatus,
+  errorMessage?: string | null,
+): Promise<void> {
+  await getPool().query(
+    `UPDATE synthesis_reports
+     SET status = $2,
+         error_message = $3
+     WHERE id = $1`,
+    [reportId, status, errorMessage ?? null],
+  );
+}
+
+/**
+ * Persist a completed group synthesis run and its per-persona responses.
+ */
+export async function completeSynthesisReport(input: {
+  reportId: number;
   report: string;
   responses: Array<{ personaId: number; content: string }>;
 }): Promise<SynthesisReportWithResponses> {
@@ -60,13 +154,20 @@ export async function createSynthesisReport(input: {
     await client.query("BEGIN");
 
     const reportResult = await client.query<SynthesisReport>(
-      `INSERT INTO synthesis_reports (session_id, question, report)
-       VALUES ($1, $2, $3)
+      `UPDATE synthesis_reports
+       SET report = $2,
+           status = 'completed',
+           error_message = NULL
+       WHERE id = $1
        RETURNING *`,
-      [input.sessionId, input.question, input.report],
+      [input.reportId, input.report],
     );
 
     const report = reportResult.rows[0];
+    if (!report) {
+      throw new Error("Synthesis report not found");
+    }
+
     const responses: SynthesisResponse[] = [];
 
     for (const response of input.responses) {
@@ -91,4 +192,37 @@ export async function createSynthesisReport(input: {
   } finally {
     client.release();
   }
+}
+
+/**
+ * Mark a synthesis report as failed with a user-visible error message.
+ */
+export async function failSynthesisReport(
+  reportId: number,
+  errorMessage: string,
+): Promise<void> {
+  await updateSynthesisReportStatus(reportId, "failed", errorMessage);
+}
+
+/**
+ * Persist a completed group synthesis run and its per-persona responses.
+ *
+ * @deprecated Prefer createPendingSynthesisReport + completeSynthesisReport for background runs.
+ */
+export async function createSynthesisReport(input: {
+  sessionId: number;
+  question: string;
+  report: string;
+  responses: Array<{ personaId: number; content: string }>;
+}): Promise<SynthesisReportWithResponses> {
+  const pendingReport = await createPendingSynthesisReport({
+    sessionId: input.sessionId,
+    question: input.question,
+  });
+
+  return completeSynthesisReport({
+    reportId: pendingReport.id,
+    report: input.report,
+    responses: input.responses,
+  });
 }
