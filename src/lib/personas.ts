@@ -1,5 +1,6 @@
 import { getPool } from "@/lib/db";
 import type {
+  CreatePersonaInput,
   Persona,
   PersonaAttribute,
   PersonaWithAttributes,
@@ -109,6 +110,92 @@ export async function getPersonasByIds(
     ...persona,
     attributes: attributesByPersona.get(persona.id) ?? [],
   }));
+}
+
+/**
+ * Insert one persona and optional attributes in a single transaction.
+ */
+export async function createPersona(
+  input: CreatePersonaInput,
+): Promise<PersonaWithAttributes> {
+  const [persona] = await createPersonasBulk([input]);
+  return persona;
+}
+
+/**
+ * Insert multiple personas atomically — all succeed or none are persisted.
+ *
+ * Why: Bulk generation should not leave partial cohorts in the library on failure.
+ * How: One transaction; parent row then attribute rows per persona.
+ */
+export async function createPersonasBulk(
+  inputs: CreatePersonaInput[],
+): Promise<PersonaWithAttributes[]> {
+  if (inputs.length === 0) {
+    return [];
+  }
+
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const created: PersonaWithAttributes[] = [];
+
+    for (const input of inputs) {
+      const personaResult = await client.query<Persona>(
+        `INSERT INTO personas (
+           name, age, gender, occupation, location, education,
+           income_bracket, marital_status, tech_savviness,
+           backstory, motivations, biases, communication_style
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         RETURNING *`,
+        [
+          input.name,
+          input.age ?? null,
+          input.gender ?? null,
+          input.occupation ?? null,
+          input.location ?? null,
+          input.education ?? null,
+          input.income_bracket ?? null,
+          input.marital_status ?? null,
+          input.tech_savviness ?? null,
+          input.backstory ?? null,
+          input.motivations ?? null,
+          input.biases ?? null,
+          input.communication_style ?? null,
+        ],
+      );
+
+      const persona = personaResult.rows[0];
+      const attributes: PersonaAttribute[] = [];
+
+      for (const attribute of input.attributes ?? []) {
+        const attributeResult = await client.query<PersonaAttribute>(
+          `INSERT INTO persona_attributes (persona_id, category, attribute)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (persona_id, category, attribute) DO NOTHING
+           RETURNING *`,
+          [persona.id, attribute.category, attribute.attribute],
+        );
+
+        if (attributeResult.rows[0]) {
+          attributes.push(attributeResult.rows[0]);
+        }
+      }
+
+      created.push({ ...persona, attributes });
+    }
+
+    await client.query("COMMIT");
+    return created;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**

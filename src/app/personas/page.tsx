@@ -1,3 +1,4 @@
+import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
 import { PersonaCard } from "@/components/PersonaCard";
 import { listPersonas } from "@/lib/personas";
 import type { PersonaWithAttributes } from "@/lib/types";
@@ -26,13 +27,18 @@ export default async function PersonasPage() {
         </p>
       </div>
 
+      <div className="mb-8">
+        <BulkPersonaGenerator />
+      </div>
+
       {error ? (
         <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
           {error}
         </p>
       ) : personas.length === 0 ? (
         <p className="rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600">
-          No personas yet. Run <code className="font-mono">db/seed.sql</code> against your database.
+          No personas yet. Use the form above to generate some, or run{" "}
+          <code className="font-mono">db/seed.sql</code> against your database.
         </p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
