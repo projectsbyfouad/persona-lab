@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AddSessionPersonas } from "@/components/AddSessionPersonas";
 import { ResearchChat } from "@/components/ResearchChat";
+import { SessionDeleteButton } from "@/components/SessionDeleteButton";
 import { SessionTitleEditor } from "@/components/SessionTitleEditor";
-import { getPersonasByIds } from "@/lib/personas";
+import { listPersonas, getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 import { listSynthesisReports } from "@/lib/synthesis";
 
@@ -42,6 +44,9 @@ export default async function ResearchSessionPage({
 
   const personas = await getPersonasByIds(session.persona_ids);
   const synthesisReports = await listSynthesisReports(session.id);
+  const allPersonas = await listPersonas();
+  const sessionTitle = session.title ?? `Session ${session.id}`;
+  const personaKey = session.persona_ids.join(",");
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
@@ -64,9 +69,20 @@ export default async function ResearchSessionPage({
             {session.topic ?? "No topic set for this session."}
           </p>
         </div>
+        <SessionDeleteButton
+          sessionId={session.id}
+          sessionTitle={sessionTitle}
+        />
       </div>
 
+      <AddSessionPersonas
+        sessionId={session.id}
+        allPersonas={allPersonas}
+        existingPersonaIds={session.persona_ids}
+      />
+
       <ResearchChat
+        key={personaKey}
         sessionId={session.id}
         personas={personas}
         initialMessages={session.messages}
