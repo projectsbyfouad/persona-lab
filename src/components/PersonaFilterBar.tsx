@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonaFilterMultiSelect } from "@/components/PersonaFilterMultiSelect";
 import {
   EMPTY_PERSONA_FILTERS,
   getPersonaFilterFieldLabel,
@@ -15,9 +16,6 @@ interface PersonaFilterBarProps {
   onFiltersChange: (filters: PersonaFilters) => void;
   filteredCount: number;
 }
-
-const selectClassName =
-  "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900";
 
 /**
  * Filter controls for narrowing personas by structured fields and free-text keywords.
@@ -80,23 +78,13 @@ export function PersonaFilterBar({
           }
 
           return (
-            <label key={field} className="block text-sm">
-              <span className="font-medium text-stone-700">
-                {getPersonaFilterFieldLabel(field)}
-              </span>
-              <select
-                value={filters[field]}
-                onChange={(event) => updateFilter(field, event.target.value)}
-                className={selectClassName}
-              >
-                <option value="">All</option>
-                {options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PersonaFilterMultiSelect
+              key={field}
+              label={getPersonaFilterFieldLabel(field)}
+              options={options}
+              selected={filters[field]}
+              onChange={(selected) => updateFilter(field, selected)}
+            />
           );
         })}
       </div>
