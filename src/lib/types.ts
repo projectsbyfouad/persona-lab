@@ -88,3 +88,32 @@ export interface SummarizeResult {
   summary: string;
   session: ResearchSession;
 }
+
+export interface CreatePersonaAttributeInput {
+  category: AttributeCategory;
+  attribute: string;
+}
+
+/** Persona fields accepted when inserting into the database (no id/timestamps). */
+export interface CreatePersonaInput {
+  name: string;
+  age?: number | null;
+  gender?: string | null;
+  occupation?: string | null;
+  location?: string | null;
+  education?: string | null;
+  income_bracket?: string | null;
+  marital_status?: string | null;
+  tech_savviness?: TechSavviness | null;
+  backstory?: string | null;
+  motivations?: string | null;
+  biases?: string | null;
+  communication_style?: string | null;
+  attributes?: CreatePersonaAttributeInput[];
+}
+
+/** Request body for AI bulk persona generation from a plain-language brief. */
+export interface GeneratePersonasInput {
+  count: number;
+  description: string;
+}
