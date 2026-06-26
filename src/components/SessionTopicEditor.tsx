@@ -1,0 +1,113 @@
+"use client";
+
+import { useState } from "react";
+
+interface SessionTopicEditorProps {
+  sessionId: number;
+  initialTopic: string | null;
+}
+
+/**
+ * Inline research topic editor with save on blur or Ctrl/Cmd+Enter.
+ *
+ * Why: The topic frames persona conversations and synthesis; researchers refine
+ * it as a study evolves without recreating the session.
+ * How: Toggles between display and textarea; PATCHes /api/sessions/:id on save.
+ */
+export function SessionTopicEditor({
+  sessionId,
+  initialTopic,
+}: SessionTopicEditorProps) {
+  const [topic, setTopic] = useState(initialTopic ?? "");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const displayTopic = topic.trim() || "No topic set for this session.";
+
+  async function saveTopic(nextTopic: string) {
+    const trimmed = nextTopic.trim();
+    const previousTopic = topic;
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: trimmed || null }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to update topic");
+      }
+
+      setTopic(data.session.topic ?? "");
+    } catch (saveError) {
+      setTopic(previousTopic);
+      setError(
+        saveError instanceof Error ? saveError.message : "Something went wrong",
+      );
+    } finally {
+      setIsSaving(false);
+      setIsEditing(false);
+    }
+  }
+
+  if (isEditing) {
+    return (
+      <div className="mt-2">
+        <label htmlFor={`session-topic-${sessionId}`} className="sr-only">
+          Research topic
+        </label>
+        <textarea
+          id={`session-topic-${sessionId}`}
+          value={topic}
+          onChange={(event) => setTopic(event.target.value)}
+          onBlur={() => saveTopic(topic)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              void saveTopic(topic);
+            }
+            if (event.key === "Escape") {
+              setIsEditing(false);
+              setTopic(initialTopic ?? "");
+            }
+          }}
+          autoFocus
+          disabled={isSaving}
+          rows={3}
+          placeholder="Subscription pricing for a productivity app"
+          className="w-full max-w-2xl rounded-xl border border-stone-300 px-4 py-3 text-sm leading-6 text-stone-900"
+        />
+        <p className="mt-1 text-xs text-stone-500">
+          Ctrl+Enter to save · Escape to cancel
+        </p>
+        {error ? <p className="mt-1 text-sm text-red-600">{error}</p> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-start gap-3">
+      <p
+        className={`max-w-2xl text-sm leading-6 ${
+          topic.trim() ? "text-stone-600" : "text-stone-400 italic"
+        }`}
+      >
+        {displayTopic}
+      </p>
+      <button
+        type="button"
+        onClick={() => setIsEditing(true)}
+        className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800"
+      >
+        {topic.trim() ? "Edit topic" : "Add topic"}
+      </button>
+      {error ? <p className="w-full text-sm text-red-600">{error}</p> : null}
+    </div>
+  );
+}

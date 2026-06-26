@@ -5,6 +5,7 @@ import { AddSessionPersonas } from "@/components/AddSessionPersonas";
 import { ResearchChat } from "@/components/ResearchChat";
 import { SessionDeleteButton } from "@/components/SessionDeleteButton";
 import { SessionTitleEditor } from "@/components/SessionTitleEditor";
+import { SessionTopicEditor } from "@/components/SessionTopicEditor";
 import { listPersonas, getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 import { listSynthesisReports } from "@/lib/synthesis";
@@ -65,9 +66,10 @@ export default async function ResearchSessionPage({
               fallbackTitle={`Session ${session.id}`}
             />
           </div>
-          <p className="mt-2 text-stone-600">
-            {session.topic ?? "No topic set for this session."}
-          </p>
+          <SessionTopicEditor
+            sessionId={session.id}
+            initialTopic={session.topic}
+          />
         </div>
         <SessionDeleteButton
           sessionId={session.id}
