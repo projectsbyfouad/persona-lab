@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { MessageContent } from "@/components/MessageContent";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
@@ -33,6 +33,7 @@ export function ResearchChat({
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const threadScrollRef = useRef<HTMLDivElement>(null);
 
   const activePersona = useMemo(
     () => personas.find((persona) => persona.id === activePersonaId),
@@ -51,6 +52,16 @@ export function ResearchChat({
     }
     return counts;
   }, [messages, personas]);
+
+  // Keep the latest message in view when the thread grows or the active persona changes.
+  useEffect(() => {
+    const container = threadScrollRef.current;
+    if (!container) {
+      return;
+    }
+
+    container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+  }, [threadMessages, activePersonaId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -183,6 +194,7 @@ export function ResearchChat({
             </div>
 
             <div
+              ref={threadScrollRef}
               role="tabpanel"
               id={`persona-panel-${activePersonaId}`}
               aria-labelledby={`persona-tab-${activePersonaId}`}
@@ -225,6 +237,13 @@ export function ResearchChat({
                 id="research-question"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter sends; Shift+Enter inserts a newline (default textarea behavior).
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
                 rows={3}
                 placeholder={
                   activePersona
