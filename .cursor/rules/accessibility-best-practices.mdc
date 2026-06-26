@@ -1,0 +1,95 @@
+---
+description: Accessibility best practices for Persona Lab UI (WCAG-oriented)
+globs: **/*.{tsx,css}
+alwaysApply: false
+---
+
+# Accessibility Best Practices
+
+Target **WCAG 2.1 AA** for all user-facing UI. Accessibility is not optional polish — it is part of shipping UI in this project.
+
+## Document & Page Structure
+
+- Root layout sets `<html lang="en">` and `<main id="main-content">`
+- Include a **skip link** as the first focusable element (see `src/app/layout.tsx`)
+- One `<h1>` per page; descend heading levels without skipping
+- Landmark regions: `<header>`, `<nav>`, `<main>`, `<section>` with headings where appropriate
+
+## Keyboard & Focus
+
+Global focus ring lives in `globals.css` for `:focus-visible` on links, buttons, and form controls. Preserve it.
+
+- Every interactive element must be reachable and operable by keyboard
+- Custom widgets (tabs, dropdowns, toggles) need keyboard support — at minimum **Escape** to dismiss and expected arrow/tab behavior
+- Never use `outline-none` without a visible replacement (`focus:ring-*`, `:focus-visible`)
+- Tab order should follow visual reading order; avoid positive `tabIndex` values
+
+## Forms
+
+- Every input needs an associated `<label htmlFor="...">` or an `sr-only` label when the purpose is visually obvious
+- Group related fields; surface validation errors with `role="alert"` so screen readers announce them
+- Use appropriate `type`, `autoComplete`, and `required` attributes
+- Disable submit buttons during async operations; expose loading state in button text
+
+```tsx
+// ✅ GOOD — labeled input + announced error
+<label htmlFor="username" className="block text-sm font-medium text-stone-700">
+  Username
+</label>
+<input id="username" name="username" type="text" autoComplete="username" required />
+{error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
+```
+
+## Tabs & Navigation
+
+Follow the pattern in `ResearchChat.tsx` and `ResearchHub.tsx`:
+
+```tsx
+<div role="tablist" aria-label="Session mode">
+  <button
+    type="button"
+    role="tab"
+    id="session-tab-conversations"
+    aria-selected={isActive}
+    aria-controls="session-mode-conversations"
+  >
+    Conversations
+  </button>
+</div>
+<div role="tabpanel" id="session-mode-conversations" aria-labelledby="session-tab-conversations">
+  …
+</div>
+```
+
+- `<nav>` elements need `aria-label` (e.g. `aria-label="Main navigation"`)
+- Icon-only buttons require `aria-label` describing the action
+
+## Custom Controls
+
+For dropdowns and multi-selects (see `PersonaFilterMultiSelect.tsx`):
+
+- Toggle: `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`
+- List: `role="listbox"`, `aria-multiselectable` when applicable, `aria-label`
+- Options: `role="option"`, `aria-selected`
+- Decorative chevrons: `aria-hidden`
+
+## Color & Content
+
+- Do not rely on color alone for state (pair with text, icons, or borders)
+- Maintain readable contrast: stone-600+ on white for body text; white on stone-900 for primary buttons
+- Links in prose must be distinguishable (underline or clear color shift via `MessageContent` link classes)
+- Support zoom to 200% without horizontal scroll on primary layouts
+
+## Motion & Media
+
+- Respect `prefers-reduced-motion` when adding animations
+- Images need meaningful `alt` text; decorative images use `alt=""`
+
+## Checklist
+
+- [ ] Keyboard-only path works for all interactions
+- [ ] Visible focus indicator on every focusable control
+- [ ] Labels, names, and roles expose purpose to assistive tech
+- [ ] Dynamic errors/status use `role="alert"` or `aria-live` appropriately
+- [ ] Tabs, dialogs, and menus follow ARIA authoring practices
+- [ ] No information conveyed by color alone
