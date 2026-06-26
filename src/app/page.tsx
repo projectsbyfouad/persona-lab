@@ -1,5 +1,22 @@
 import Link from "next/link";
 
+const sections = [
+  {
+    title: "Persona library",
+    href: "/personas",
+    description:
+      "Browse fictional users with distinct backgrounds, values, preferences, and pain points. Add new personas or refine existing ones for your studies.",
+    cta: "Open persona library",
+  },
+  {
+    title: "Research",
+    href: "/research",
+    description:
+      "Start a study with selected personas, ask questions, chat one-on-one, and review grouped summaries of how different viewpoints respond.",
+    cta: "Go to research",
+  },
+];
+
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-16">
@@ -8,53 +25,50 @@ export default function HomePage() {
           Synthetic user research
         </p>
         <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-stone-900 md:text-5xl">
-          Explore ideas through dozens of AI personas
+          Explore ideas through fictional user perspectives
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-stone-600">
-          Persona Lab stores structured fictional users in PostgreSQL, simulates
-          their reactions with OpenAI, and supports both manual chats and grouped
-          synthesis reports within the same research session.
+          Persona Lab helps you stress-test ideas, products, designs, and
+          messaging by collecting reactions from a library of distinct
+          fictional personas. Use it as a creative thinking aid—not a
+          substitute for real user research.
         </p>
+      </section>
 
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            href="/research"
-            className="rounded-full bg-stone-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-700 focus-visible:outline-offset-4"
-          >
-            Start research
-          </Link>
-          <Link
-            href="/personas"
-            className="rounded-full border border-stone-300 px-5 py-3 text-sm font-medium text-stone-800 transition hover:border-stone-400 hover:bg-stone-50 hover:text-stone-900 focus-visible:outline-offset-4"
-          >
-            Browse personas
-          </Link>
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold text-stone-900">Where to go</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {sections.map((section) => (
+            <article
+              key={section.href}
+              className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
+            >
+              <h3 className="text-lg font-semibold text-stone-900">
+                {section.title}
+              </h3>
+              <p className="mt-2 text-sm leading-6 text-stone-600">
+                {section.description}
+              </p>
+              <Link
+                href={section.href}
+                className="mt-4 inline-flex rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 focus-visible:outline-offset-4"
+              >
+                {section.cta}
+              </Link>
+            </article>
+          ))}
         </div>
       </section>
 
-      <section className="mt-10 grid gap-4 md:grid-cols-3">
-        {[
-          {
-            title: "Structured personas",
-            body: "Age, gender, values, preferences, and more — queryable and comparable across experiments.",
-          },
-          {
-            title: "OpenAI simulation",
-            body: "Chat with personas one-on-one, or ask all of them the same question for a grouped synthesis report.",
-          },
-          {
-            title: "Railway deployment",
-            body: "Next.js on Railway with managed Postgres and environment-based configuration.",
-          },
-        ].map((item) => (
-          <article
-            key={item.title}
-            className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
-          >
-            <h2 className="text-lg font-semibold text-stone-900">{item.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-stone-600">{item.body}</p>
-          </article>
-        ))}
+      <section className="mt-10 rounded-2xl border border-stone-200 bg-stone-50 p-6">
+        <h2 className="text-lg font-semibold text-stone-900">
+          How it fits together
+        </h2>
+        <ol className="mt-3 space-y-2 text-sm leading-6 text-stone-600">
+          <li>1. Browse or add personas that represent different viewpoints.</li>
+          <li>2. Start a research session and choose who should respond.</li>
+          <li>3. Ask questions, chat one-on-one, or request a grouped summary.</li>
+        </ol>
       </section>
     </div>
   );

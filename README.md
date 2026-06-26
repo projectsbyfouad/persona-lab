@@ -70,6 +70,9 @@ Copy [`.env.example`](.env.example) to `.env` for local development.
 | `DATABASE_URL` | Railway Postgres plugin (auto-injected) | PostgreSQL connection string |
 | `OPENAI_API_KEY` | [OpenAI dashboard](https://platform.openai.com/api-keys) | AI generation and enrichment |
 | `OPENAI_MODEL` | Optional; set in Railway or `.env` | Model for chat completions (default: `gpt-4o-mini`) |
+| `AUTH_USERNAME` | Set in Railway Variables | Login username (required with password and secret to enable auth) |
+| `AUTH_PASSWORD` | Set in Railway Variables | Login password |
+| `AUTH_SECRET` | Set in Railway Variables | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
 
 Never commit `.env` or API keys to the repository.
 

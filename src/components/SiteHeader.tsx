@@ -1,11 +1,29 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 
+import { LogoutButton } from "@/components/LogoutButton";
+import {
+  AUTH_COOKIE_NAME,
+  isAuthEnabled,
+  verifySessionToken,
+} from "@/lib/auth";
+
 const links = [
+  { href: "/", label: "Home" },
   { href: "/personas", label: "Personas" },
   { href: "/research", label: "Research" },
 ];
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const showLogout = await (async () => {
+    if (!isAuthEnabled()) {
+      return false;
+    }
+    const cookieStore = await cookies();
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+    return Boolean(token && (await verifySessionToken(token)));
+  })();
+
   return (
     <header className="border-b border-stone-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
@@ -28,6 +46,7 @@ export function SiteHeader() {
               {link.label}
             </Link>
           ))}
+          {showLogout ? <LogoutButton /> : null}
         </nav>
       </div>
     </header>
