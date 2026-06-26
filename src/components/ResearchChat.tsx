@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { MessageContent } from "@/components/MessageContent";
+import { PersonaDetailContent } from "@/components/PersonaDetailContent";
 import { ResearchSynthesis } from "@/components/ResearchSynthesis";
 import { getThreadMessages } from "@/lib/thread-messages";
 import type {
@@ -245,39 +246,15 @@ export function ResearchChat({
             </form>
           </section>
 
-          <aside className="space-y-4">
-            <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-                {activePersona ? activePersona.name : "Persona"}
-              </h3>
+          <aside className="lg:sticky lg:top-6 lg:self-start">
+            <section className="max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
               {activePersona ? (
-                <dl className="mt-3 space-y-2 text-sm text-stone-700">
-                  {activePersona.occupation ? (
-                    <div>
-                      <dt className="text-xs uppercase tracking-wide text-stone-400">
-                        Occupation
-                      </dt>
-                      <dd>{activePersona.occupation}</dd>
-                    </div>
-                  ) : null}
-                  {activePersona.location ? (
-                    <div>
-                      <dt className="text-xs uppercase tracking-wide text-stone-400">
-                        Location
-                      </dt>
-                      <dd>{activePersona.location}</dd>
-                    </div>
-                  ) : null}
-                  {activePersona.communication_style ? (
-                    <div>
-                      <dt className="text-xs uppercase tracking-wide text-stone-400">
-                        Style
-                      </dt>
-                      <dd>{activePersona.communication_style}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              ) : null}
+                <PersonaDetailContent persona={activePersona} />
+              ) : (
+                <p className="text-sm text-stone-500">
+                  Select a persona to view their profile.
+                </p>
+              )}
             </section>
           </aside>
         </div>
