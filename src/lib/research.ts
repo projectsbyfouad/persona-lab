@@ -1,4 +1,5 @@
 import {
+  anthropicSamplingParams,
   getAnthropicClient,
   getAnthropicModel,
   getAnthropicResponseText,
@@ -266,7 +267,7 @@ async function simulatePersonaResponse(
   const response = await anthropic.messages.create({
     model,
     max_tokens: 1000,
-    temperature: 0.8,
+    ...anthropicSamplingParams(model, 0.8),
     system: systemPrompt,
     messages: chatMessages,
   });
@@ -303,7 +304,7 @@ async function synthesizePersonaResponses(
   const response = await anthropic.messages.create({
     model,
     max_tokens: 2000,
-    temperature: 0.4,
+    ...anthropicSamplingParams(model, 0.4),
     system: systemPrompt,
     messages: [
       {

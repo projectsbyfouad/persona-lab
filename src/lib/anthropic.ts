@@ -27,6 +27,38 @@ export function getAnthropicModel(): string {
 }
 
 /**
+ * Whether callers may pass a custom `temperature` to messages.create.
+ *
+ * Why: Claude Sonnet 5 and Opus 4.7+ return 400 when temperature is set to a
+ * non-default value; omitting the parameter avoids invalid_request_error.
+ * How: Matches known model id prefixes (case-insensitive).
+ */
+export function modelSupportsTemperature(model: string): boolean {
+  const normalized = model.toLowerCase();
+
+  return !(
+    normalized.includes("claude-sonnet-5") ||
+    normalized.includes("claude-opus-4-7") ||
+    normalized.includes("claude-opus-4-8") ||
+    /^claude-opus-5/.test(normalized)
+  );
+}
+
+/**
+ * Build optional sampling fields for messages.create.
+ *
+ * Why: Newer Claude models reject temperature; older models still accept it for
+ * creative vs. deterministic output. Centralizing here keeps call sites simple.
+ * How: Returns a single-key object safe to spread into the API request body.
+ */
+export function anthropicSamplingParams(
+  model: string,
+  temperature: number,
+): { temperature: number } | Record<string, never> {
+  return modelSupportsTemperature(model) ? { temperature } : {};
+}
+
+/**
  * Extract plain text from an Anthropic Messages API response.
  *
  * Why: Claude responses can contain multiple content blocks; callers in this app

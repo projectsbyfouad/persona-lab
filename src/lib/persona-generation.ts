@@ -1,4 +1,5 @@
 import {
+  anthropicSamplingParams,
   getAnthropicClient,
   getAnthropicModel,
   getAnthropicResponseText,
@@ -99,7 +100,7 @@ export async function generatePersonasFromDescription(
   const completion = await anthropic.messages.create({
     model,
     max_tokens: 4000,
-    temperature: 0.9,
+    ...anthropicSamplingParams(model, 0.9),
     system: systemPrompt,
     messages: [
       { role: "user", content: userPrompt },
