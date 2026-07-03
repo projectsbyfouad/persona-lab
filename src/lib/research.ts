@@ -1,9 +1,8 @@
 import {
-  completionTokenLimit,
-  getOpenAIClient,
-  getOpenAIModel,
-  modelSupportsCustomTemperature,
-} from "@/lib/openai";
+  getAnthropicClient,
+  getAnthropicModel,
+  getAnthropicResponseText,
+} from "@/lib/anthropic";
 import {
   buildPersonaPromptContext,
   getPersonasByIds,
@@ -29,7 +28,7 @@ import type {
  * Simulate a single persona's reply within one chat thread.
  *
  * Why: Each persona has its own conversation tab instead of a shared broadcast thread.
- * How: Stores a user message tagged to the persona, prompts OpenAI with thread history, stores the reply.
+ * How: Stores a user message tagged to the persona, prompts Claude with thread history, stores the reply.
  */
 export async function runResearchTurn(
   sessionId: number,
@@ -60,11 +59,11 @@ export async function runResearchTurn(
     personaId,
   });
 
-  const openai = getOpenAIClient();
-  const model = getOpenAIModel();
+  const anthropic = getAnthropicClient();
+  const model = getAnthropicModel();
 
   const content = await simulatePersonaResponse(
-    openai,
+    anthropic,
     model,
     persona,
     userQuestion,
@@ -94,7 +93,7 @@ export async function runResearchTurn(
 /**
  * Enqueue a group synthesis run and return the pending report immediately.
  *
- * Why: The UI should not block on N+1 OpenAI calls; processing continues server-side.
+ * Why: The UI should not block on N+1 Claude calls; processing continues server-side.
  * How: Creates a pending DB row; callers schedule processGroupSynthesis separately.
  */
 export async function startGroupSynthesis(
@@ -124,7 +123,7 @@ export async function startGroupSynthesis(
 }
 
 /**
- * Run the OpenAI work for a pending synthesis report and persist results.
+ * Run the Claude work for a pending synthesis report and persist results.
  *
  * Why: Long-running synthesis must survive page navigation and HTTP timeouts.
  * How: Loads the pending row, queries each persona, synthesizes, then marks completed.
@@ -156,13 +155,13 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     }
 
     const personas = await getPersonasByIds(session.persona_ids);
-    const openai = getOpenAIClient();
-    const model = getOpenAIModel();
+    const anthropic = getAnthropicClient();
+    const model = getAnthropicModel();
 
     const personaResponses = await Promise.all(
       personas.map(async (persona) => {
         const content = await simulatePersonaResponse(
-          openai,
+          anthropic,
           model,
           persona,
           existingReport.question,
@@ -179,7 +178,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     );
 
     const reportContent = await synthesizePersonaResponses(
-      openai,
+      anthropic,
       model,
       session.topic,
       existingReport.question,
@@ -223,7 +222,7 @@ export async function runGroupSynthesis(
 }
 
 async function simulatePersonaResponse(
-  openai: ReturnType<typeof getOpenAIClient>,
+  anthropic: ReturnType<typeof getAnthropicClient>,
   model: string,
   persona: PersonaWithAttributes,
   question: string,
@@ -247,9 +246,9 @@ async function simulatePersonaResponse(
     .join("\n");
 
   const chatMessages: Array<{
-    role: "system" | "user" | "assistant";
+    role: "user" | "assistant";
     content: string;
-  }> = [{ role: "system", content: systemPrompt }];
+  }> = [];
 
   for (const message of threadHistory) {
     chatMessages.push({
@@ -264,21 +263,22 @@ async function simulatePersonaResponse(
     content: `${topicPrefix}${question}`,
   });
 
-  const response = await openai.chat.completions.create({
+  const response = await anthropic.messages.create({
     model,
-    ...(modelSupportsCustomTemperature(model) ? { temperature: 0.8 } : {}),
-    ...completionTokenLimit(model),
+    max_tokens: 1000,
+    temperature: 0.8,
+    system: systemPrompt,
     messages: chatMessages,
   });
 
   return (
-    response.choices[0]?.message?.content?.trim() ??
+    getAnthropicResponseText(response).trim() ||
     "I don't have a strong opinion on that."
   );
 }
 
 async function synthesizePersonaResponses(
-  openai: ReturnType<typeof getOpenAIClient>,
+  anthropic: ReturnType<typeof getAnthropicClient>,
   model: string,
   topic: string | null,
   question: string,
@@ -292,20 +292,20 @@ async function synthesizePersonaResponses(
     (response) => `## ${response.personaName}\n${response.content}`,
   );
 
-  const response = await openai.chat.completions.create({
+  const systemPrompt = [
+    "You are a user research analyst summarizing simulated persona feedback.",
+    "Each persona answered the same research question independently.",
+    "Synthesize findings across all personas.",
+    "Identify themes, agreements, disagreements, risks, and opportunities.",
+    "Write clearly for a product team. Use short sections and bullet points when helpful.",
+  ].join("\n");
+
+  const response = await anthropic.messages.create({
     model,
-    ...(modelSupportsCustomTemperature(model) ? { temperature: 0.4 } : {}),
+    max_tokens: 2000,
+    temperature: 0.4,
+    system: systemPrompt,
     messages: [
-      {
-        role: "system",
-        content: [
-          "You are a user research analyst summarizing simulated persona feedback.",
-          "Each persona answered the same research question independently.",
-          "Synthesize findings across all personas.",
-          "Identify themes, agreements, disagreements, risks, and opportunities.",
-          "Write clearly for a product team. Use short sections and bullet points when helpful.",
-        ].join("\n"),
-      },
       {
         role: "user",
         content: [
@@ -324,7 +324,7 @@ async function synthesizePersonaResponses(
   });
 
   return (
-    response.choices[0]?.message?.content?.trim() ??
+    getAnthropicResponseText(response).trim() ||
     "No synthesis report could be generated."
   );
 }

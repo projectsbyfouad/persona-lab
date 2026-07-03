@@ -2,7 +2,7 @@
 -- client disconnects.
 --
 -- Why: Group synthesis may take minutes; the HTTP request should return
---      immediately while OpenAI calls finish server-side.
+--      immediately while Claude calls finish server-side.
 -- How: status column drives UI polling; report stays NULL until completed.
 
 ALTER TABLE synthesis_reports

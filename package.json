@@ -10,13 +10,13 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.110.0",
     "@tailwindcss/oxide-linux-x64-gnu": "^4.1.11",
     "@tailwindcss/oxide-linux-x64-musl": "^4.1.11",
     "@tailwindcss/postcss": "^4.1.11",
     "lightningcss-linux-x64-gnu": "^1.32.0",
     "lightningcss-linux-x64-musl": "^1.32.0",
     "next": "^15.5.0",
-    "openai": "^5.12.0",
     "pg": "^8.16.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

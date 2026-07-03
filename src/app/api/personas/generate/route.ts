@@ -9,7 +9,7 @@ const MAX_BULK_COUNT = 20;
  * Generate and persist multiple personas from a plain-language brief.
  *
  * Why: Researchers describe desired cohort qualities instead of hand-authoring each profile.
- * How: OpenAI structured JSON → validate → transactional bulk insert.
+ * How: Claude JSON response → validate → transactional bulk insert.
  */
 export async function POST(request: Request) {
   try {
@@ -53,11 +53,11 @@ export async function POST(request: Request) {
       error instanceof Error ? error.message : "Failed to generate personas";
 
     if (
-      message.includes("OPENAI_API_KEY") ||
+      message.includes("ANTHROPIC_API_KEY") ||
       message.includes("Describe the personas") ||
       message.includes("Count must be") ||
       message.includes("Expected") ||
-      message.includes("OpenAI")
+      message.includes("Anthropic")
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

@@ -1,8 +1,8 @@
 import {
-  getOpenAIClient,
-  getOpenAIModel,
-  modelSupportsCustomTemperature,
-} from "@/lib/openai";
+  getAnthropicClient,
+  getAnthropicModel,
+  getAnthropicResponseText,
+} from "@/lib/anthropic";
 import type {
   AttributeCategory,
   CreatePersonaAttributeInput,
@@ -49,10 +49,10 @@ interface RawGenerationResponse {
 }
 
 /**
- * Generate multiple fictional personas from a plain-language brief via OpenAI.
+ * Generate multiple fictional personas from a plain-language brief via Claude.
  *
  * Why: Researchers need diverse cohorts quickly without hand-authoring each profile.
- * How: Single structured JSON call; validates and normalizes fields before DB insert.
+ * How: Single JSON-only Claude call; validates and normalizes fields before DB insert.
  */
 export async function generatePersonasFromDescription(
   count: number,
@@ -67,8 +67,8 @@ export async function generatePersonasFromDescription(
     throw new Error("Describe the personas you want to create");
   }
 
-  const openai = getOpenAIClient();
-  const model = getOpenAIModel();
+  const anthropic = getAnthropicClient();
+  const model = getAnthropicModel();
 
   const systemPrompt = [
     "You create fictional user personas for synthetic user research.",
@@ -96,30 +96,30 @@ export async function generatePersonasFromDescription(
     trimmedDescription,
   ].join("\n");
 
-  const completion = await openai.chat.completions.create({
+  const completion = await anthropic.messages.create({
     model,
-    ...(modelSupportsCustomTemperature(model) ? { temperature: 0.9 } : {}),
-    response_format: { type: "json_object" },
+    max_tokens: 4000,
+    temperature: 0.9,
+    system: systemPrompt,
     messages: [
-      { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
   });
 
-  const content = completion.choices[0]?.message?.content;
+  const content = getAnthropicResponseText(completion);
   if (!content) {
-    throw new Error("OpenAI returned an empty response");
+    throw new Error("Anthropic returned an empty response");
   }
 
   let parsed: RawGenerationResponse;
   try {
     parsed = JSON.parse(content) as RawGenerationResponse;
   } catch {
-    throw new Error("OpenAI returned invalid JSON");
+    throw new Error("Anthropic returned invalid JSON");
   }
 
   if (!Array.isArray(parsed.personas) || parsed.personas.length === 0) {
-    throw new Error("OpenAI did not return any personas");
+    throw new Error("Anthropic did not return any personas");
   }
 
   const personas = parsed.personas.map(normalizeGeneratedPersona);
@@ -135,7 +135,7 @@ export async function generatePersonasFromDescription(
 
 function normalizeGeneratedPersona(raw: unknown): CreatePersonaInput {
   if (!raw || typeof raw !== "object") {
-    throw new Error("Invalid persona object in OpenAI response");
+    throw new Error("Invalid persona object in Anthropic response");
   }
 
   const persona = raw as RawGeneratedPersona;

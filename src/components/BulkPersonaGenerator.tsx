@@ -74,7 +74,7 @@ export function BulkPersonaGenerator() {
         Generate personas in bulk
       </h2>
       <p className="mt-1 text-sm text-stone-500">
-        Describe the kind of fictional users you want. OpenAI will create distinct
+        Describe the kind of fictional users you want. Claude will create distinct
         profiles and add them to your library.
       </p>
 

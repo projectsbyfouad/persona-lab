@@ -16,14 +16,14 @@ Persona Lab is deployed on **Railway** with three main components:
 
 ```
 Chat UI → App (Railway) → PostgreSQL (Railway-managed)
-                        → OpenAI API
+                        → Anthropic API
 ```
 
 | Component | Role |
 |-----------|------|
 | **Railway** | Hosts the app; provides managed Postgres and environment variable injection |
 | **PostgreSQL** | Stores structured persona attributes, multi-value tags, research sessions, and chat history |
-| **OpenAI API** | Persona generation, enrichment, simulated responses, and research summarization |
+| **Anthropic API** | Persona generation, enrichment, simulated responses, and research summarization |
 | **Chat UI** | Ask research questions; receive per-persona feedback and cross-persona summaries |
 
 ### Database
@@ -54,7 +54,7 @@ psql "$DATABASE_URL" -f db/seed.sql
 ### Local development
 
 ```bash
-cp .env.example .env   # set DATABASE_URL and OPENAI_API_KEY
+cp .env.example .env   # set DATABASE_URL and ANTHROPIC_API_KEY
 npm install
 npm run dev
 ```
@@ -68,8 +68,8 @@ Copy [`.env.example`](.env.example) to `.env` for local development.
 | Variable | Source | Purpose |
 |----------|--------|---------|
 | `DATABASE_URL` | Railway Postgres plugin (auto-injected) | PostgreSQL connection string |
-| `OPENAI_API_KEY` | [OpenAI dashboard](https://platform.openai.com/api-keys) | AI generation and enrichment |
-| `OPENAI_MODEL` | Optional; set in Railway or `.env` | Model for chat completions (default: `gpt-4o-mini`) |
+| `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com/settings/keys) | AI generation and enrichment |
+| `ANTHROPIC_MODEL` | Optional; set in Railway or `.env` | Claude model for messages (default: `claude-sonnet-5`) |
 | `AUTH_USERNAME` | Set in Railway Variables | Login username (required with password and secret to enable auth) |
 | `AUTH_PASSWORD` | Set in Railway Variables | Login password |
 | `AUTH_SECRET` | Set in Railway Variables | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
@@ -81,7 +81,7 @@ Never commit `.env` or API keys to the repository.
 1. Push this repo to GitHub.
 2. Create a new [Railway](https://railway.com) project and connect the repository.
 3. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
-4. Add the app service and set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`) in **Variables**.
+4. Add the app service and set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) in **Variables**.
 5. Deploy — Railway builds the app (`npm run build`), initializes the database (`npm run db:init`), then starts it (`npm run start`).
 
 ### Project structure
@@ -89,7 +89,7 @@ Never commit `.env` or API keys to the repository.
 ```
 src/app/          Next.js App Router pages and API routes
 src/components/   UI components (personas, research chat)
-src/lib/          Database, OpenAI, and research orchestration
+src/lib/          Database, Anthropic, and research orchestration
 db/schema.sql     PostgreSQL schema
 db/seed.sql       Sample personas (12 starter profiles)
 ```

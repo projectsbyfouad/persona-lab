@@ -69,7 +69,7 @@ export async function POST(
 
     const result = await startGroupSynthesis(sessionId, question);
 
-    // Continue OpenAI work after the response so the client can navigate away.
+    // Continue Claude work after the response so the client can navigate away.
     after(async () => {
       try {
         await processGroupSynthesis(result.report.id);

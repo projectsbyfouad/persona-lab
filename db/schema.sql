@@ -8,7 +8,7 @@
 -- ---------------------------------------------------------------------------
 -- Personas
 -- Core demographic and narrative fields. Structured columns are filterable;
--- narrative fields (backstory, motivations, biases) are enriched via OpenAI.
+-- narrative fields (backstory, motivations, biases) are enriched via Claude.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS personas (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
