@@ -8,18 +8,20 @@ import {
 } from "@/lib/auth";
 
 /**
- * Redirect unauthenticated visitors away from app routes and APIs.
+ * Redirect unauthenticated visitors away from all app routes and APIs.
  *
- * Why: Credentials live in Railway env vars; the login page is the only public entry
- * besides the home overview and auth endpoints.
- * How: Matcher covers personas, research, and APIs; auth routes and home stay open.
+ * Why: Credentials live in Railway env vars; only the login page and auth endpoints
+ * are public when auth env vars are configured.
+ * How: Matcher covers every path except static assets; /login and /api/auth stay open.
  */
 export async function middleware(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.next();
   }
 
-  if (request.nextUrl.pathname.startsWith("/api/auth")) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname === "/login" || pathname.startsWith("/api/auth")) {
     return NextResponse.next();
   }
 
@@ -39,5 +41,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/personas/:path*", "/research/:path*", "/api/:path*"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+  ],
 };

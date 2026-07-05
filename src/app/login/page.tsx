@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { LoginForm } from "@/components/LoginForm";
 
@@ -31,12 +30,6 @@ export default function LoginPage() {
             <LoginForm />
           </Suspense>
         </div>
-
-        <p className="mt-6 text-center text-sm text-stone-500">
-          <Link href="/" className="text-stone-700 underline-offset-2 hover:underline">
-            Back to overview
-          </Link>
-        </p>
       </div>
     </div>
   );

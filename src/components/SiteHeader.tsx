@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 
 import { LogoutButton } from "@/components/LogoutButton";
-import { isAuthEnabled } from "@/lib/auth";
+import {
+  AUTH_COOKIE_NAME,
+  isAuthEnabled,
+  verifySessionToken,
+} from "@/lib/auth";
 
 const links = [
   { href: "/", label: "Home" },
@@ -11,6 +16,12 @@ const links = [
 
 export async function SiteHeader() {
   const authEnabled = isAuthEnabled();
+  let isSignedIn = false;
+
+  if (authEnabled) {
+    const token = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+    isSignedIn = Boolean(token && (await verifySessionToken(token)));
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur">
@@ -34,7 +45,7 @@ export async function SiteHeader() {
               {link.label}
             </Link>
           ))}
-          {authEnabled ? (
+          {isSignedIn ? (
             <span className="ml-1 border-l border-stone-200 pl-2">
               <LogoutButton />
             </span>
