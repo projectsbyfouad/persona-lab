@@ -6,6 +6,20 @@ import type {
 } from "@/lib/types";
 
 /**
+ * Coerce BIGINT columns from node-pg into JavaScript numbers for API and UI use.
+ *
+ * Why: pg returns BIGINT as strings; strict integer checks and === comparisons fail otherwise.
+ * How: Number() on id and parent_id after each read (safe for typical folder id magnitudes).
+ */
+function normalizeFolder(folder: PersonaFolder): PersonaFolder {
+  return {
+    ...folder,
+    id: Number(folder.id),
+    parent_id: folder.parent_id != null ? Number(folder.parent_id) : null,
+  };
+}
+
+/**
  * Load all folders ordered for stable tree construction.
  */
 export async function listFolders(): Promise<PersonaFolder[]> {
@@ -15,7 +29,7 @@ export async function listFolders(): Promise<PersonaFolder[]> {
      ORDER BY name ASC`,
   );
 
-  return result.rows;
+  return result.rows.map(normalizeFolder);
 }
 
 /**
@@ -76,7 +90,8 @@ export async function getFolderById(id: number): Promise<PersonaFolder | null> {
     [id],
   );
 
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  return row ? normalizeFolder(row) : null;
 }
 
 /**
@@ -110,7 +125,7 @@ export async function createFolder(
       [name, parentId],
     );
 
-    return result.rows[0];
+    return normalizeFolder(result.rows[0]);
   } catch (error) {
     if (
       error instanceof Error &&

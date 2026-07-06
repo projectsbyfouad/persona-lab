@@ -39,16 +39,16 @@ export async function POST(request: Request) {
       );
     }
 
+    // Coerce parentId — JSON may carry BIGINT folder ids as strings from the client.
     let parentId: number | null = body.parentId ?? null;
     if (parentId != null) {
+      parentId = Number(parentId);
       if (!Number.isInteger(parentId) || parentId < 1) {
         return NextResponse.json(
           { error: "Invalid parent folder id" },
           { status: 400 },
         );
       }
-    } else {
-      parentId = null;
     }
 
     const folder = await createFolder({ name, parent_id: parentId });
