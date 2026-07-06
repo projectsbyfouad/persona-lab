@@ -10,7 +10,7 @@ interface PersonaFilterMultiSelectProps {
 }
 
 const triggerClassName =
-  "mt-1 flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-left text-sm text-stone-900 transition hover:border-stone-400";
+  "mt-1 flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-left text-sm text-stone-900 transition hover:border-stone-400 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100 dark:hover:border-stone-500";
 
 /**
  * Checkbox dropdown for choosing multiple values on one structured persona field.
@@ -77,7 +77,7 @@ export function PersonaFilterMultiSelect({
 
   return (
     <div ref={containerRef} className="relative block text-sm">
-      <span className="font-medium text-stone-700">{label}</span>
+      <span className="font-medium text-stone-700 dark:text-stone-300">{label}</span>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -87,7 +87,7 @@ export function PersonaFilterMultiSelect({
         className={triggerClassName}
       >
         <span className="truncate">{getTriggerLabel()}</span>
-        <span aria-hidden className="shrink-0 text-stone-500">
+        <span aria-hidden className="shrink-0 text-stone-500 dark:text-stone-400">
           {isOpen ? "▴" : "▾"}
         </span>
       </button>
@@ -98,7 +98,7 @@ export function PersonaFilterMultiSelect({
           role="listbox"
           aria-multiselectable="true"
           aria-label={label}
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg dark:border-stone-700 dark:bg-stone-900"
         >
           {options.map((option) => {
             const isSelected = selected.includes(option);
@@ -108,7 +108,7 @@ export function PersonaFilterMultiSelect({
                 key={option}
                 role="option"
                 aria-selected={isSelected}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-stone-800 hover:bg-stone-50"
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-stone-800 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-stone-800"
               >
                 <input
                   type="checkbox"

@@ -32,7 +32,7 @@ export default async function ResearchSessionPage({
     console.error("Failed to load research session:", loadError);
     return (
       <div className="mx-auto max-w-6xl px-6 py-10">
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+        <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400">
           Could not load session. Check DATABASE_URL.
         </p>
       </div>
@@ -55,7 +55,7 @@ export default async function ResearchSessionPage({
         <div>
           <Link
             href="/research"
-            className="text-sm font-medium text-amber-700 hover:text-amber-800"
+            className="text-sm font-medium text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
           >
             ← Back to research
           </Link>

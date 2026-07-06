@@ -40,11 +40,11 @@ export function PersonaFilterBar({
   }
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+    <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800/50">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-stone-700">Filter personas</h3>
-          <p className="mt-1 text-sm text-stone-500">
+          <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">Filter personas</h3>
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             Showing {filteredCount} of {personas.length}
           </p>
         </div>
@@ -52,7 +52,7 @@ export function PersonaFilterBar({
           <button
             type="button"
             onClick={() => onFiltersChange(EMPTY_PERSONA_FILTERS)}
-            className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100"
+            className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:bg-stone-700"
           >
             Clear filters
           </button>
@@ -61,13 +61,13 @@ export function PersonaFilterBar({
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <label className="block text-sm sm:col-span-2 lg:col-span-3 xl:col-span-4">
-          <span className="font-medium text-stone-700">Keywords</span>
+          <span className="font-medium text-stone-700 dark:text-stone-300">Keywords</span>
           <input
             type="search"
             value={filters.keyword}
             onChange={(event) => updateFilter("keyword", event.target.value)}
             placeholder="Search name, backstory, attributes..."
-            className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900"
+            className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
         </label>
 

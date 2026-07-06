@@ -46,13 +46,13 @@ function FolderTreeItem({
         onClick={() => onViewChange({ type: "folder", folderId: node.id })}
         className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
           isSelected
-            ? "bg-sky-100 font-medium text-sky-900"
-            : "text-stone-700 hover:bg-stone-100"
+            ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
+            : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
         }`}
         style={{ paddingLeft: `${8 + depth * 12}px` }}
       >
         <span className="truncate">{node.name}</span>
-        <span className="shrink-0 text-xs text-stone-400">{count}</span>
+        <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{count}</span>
       </button>
       {node.children.length > 0 ? (
         <ul className="mt-0.5 space-y-0.5">
@@ -165,8 +165,8 @@ export function PersonaFolderNav({
     parentIdForCreate != null ? "New subfolder" : "New folder";
 
   return (
-    <nav className="flex flex-col rounded-2xl border border-stone-200 bg-white p-4">
-      <h3 className="text-sm font-medium text-stone-700">Folders</h3>
+    <nav className="flex flex-col rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
+      <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">Folders</h3>
 
       <ul className="mt-3 space-y-0.5">
         <li>
@@ -175,12 +175,12 @@ export function PersonaFolderNav({
             onClick={() => onViewChange({ type: "all" })}
             className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
               view.type === "all"
-                ? "bg-sky-100 font-medium text-sky-900"
-                : "text-stone-700 hover:bg-stone-100"
+                ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
+                : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
             }`}
           >
             <span>All personas</span>
-            <span className="text-xs text-stone-400">{personaCounts.all}</span>
+            <span className="text-xs text-stone-400 dark:text-stone-500">{personaCounts.all}</span>
           </button>
         </li>
         <li>
@@ -189,12 +189,12 @@ export function PersonaFolderNav({
             onClick={() => onViewChange({ type: "unfiled" })}
             className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
               view.type === "unfiled"
-                ? "bg-sky-100 font-medium text-sky-900"
-                : "text-stone-700 hover:bg-stone-100"
+                ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
+                : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
             }`}
           >
             <span>Unfiled</span>
-            <span className="text-xs text-stone-400">
+            <span className="text-xs text-stone-400 dark:text-stone-500">
               {personaCounts.unfiled}
             </span>
           </button>
@@ -202,7 +202,7 @@ export function PersonaFolderNav({
       </ul>
 
       {tree.length > 0 ? (
-        <ul className="mt-2 space-y-0.5 border-t border-stone-100 pt-2">
+        <ul className="mt-2 space-y-0.5 border-t border-stone-100 pt-2 dark:border-stone-800">
           {tree.map((node) => (
             <FolderTreeItem
               key={node.id}
@@ -216,10 +216,10 @@ export function PersonaFolderNav({
         </ul>
       ) : null}
 
-      <div className="mt-4 border-t border-stone-100 pt-4">
+      <div className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800">
         {isCreating ? (
           <form onSubmit={handleCreateFolder} className="space-y-2">
-            <label className="block text-xs font-medium text-stone-600">
+            <label className="block text-xs font-medium text-stone-600 dark:text-stone-400">
               {createLabel}
               <input
                 type="text"
@@ -227,7 +227,7 @@ export function PersonaFolderNav({
                 onChange={(event) => setNewFolderName(event.target.value)}
                 placeholder="Folder name"
                 autoFocus
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900"
+                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
               />
             </label>
             {createError ? (
@@ -237,7 +237,7 @@ export function PersonaFolderNav({
               <button
                 type="submit"
                 disabled={!newFolderName.trim() || isSubmitting}
-                className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+                className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
               >
                 {isSubmitting ? "Creating..." : "Create"}
               </button>
@@ -248,7 +248,7 @@ export function PersonaFolderNav({
                   setNewFolderName("");
                   setCreateError(null);
                 }}
-                className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
               >
                 Cancel
               </button>
@@ -258,7 +258,7 @@ export function PersonaFolderNav({
           <button
             type="button"
             onClick={() => setIsCreating(true)}
-            className="w-full rounded-lg border border-dashed border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:bg-stone-50"
+            className="w-full rounded-lg border border-dashed border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:bg-stone-50 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:bg-stone-800"
           >
             + {createLabel}
           </button>

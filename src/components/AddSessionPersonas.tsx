@@ -96,12 +96,12 @@ export function AddSessionPersonas({
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div className="mb-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
       {!isExpanded ? (
         <button
           type="button"
           onClick={() => setIsExpanded(true)}
-          className="text-sm font-medium text-amber-700 hover:text-amber-800"
+          className="text-sm font-medium text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
         >
           + Add personas to this session
         </button>
@@ -109,10 +109,10 @@ export function AddSessionPersonas({
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-stone-900">
+              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
                 Add personas
               </h2>
-              <p className="mt-1 text-sm text-stone-500">
+              <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
                 Select additional personas to include in this study.
               </p>
             </div>
@@ -123,14 +123,14 @@ export function AddSessionPersonas({
                 setSelectedIds([]);
                 setError(null);
               }}
-              className="text-sm text-stone-500 hover:text-stone-700"
+              className="text-sm text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
             >
               Cancel
             </button>
           </div>
 
           <fieldset className="mt-4">
-            <legend className="text-sm font-medium text-stone-700">
+            <legend className="text-sm font-medium text-stone-700 dark:text-stone-300">
               Available personas ({selectedIds.length} selected
               {filteredPersonas.length !== availablePersonas.length
                 ? ` · ${filteredPersonas.length} shown`
@@ -163,7 +163,7 @@ export function AddSessionPersonas({
             type="button"
             onClick={() => void handleAdd()}
             disabled={selectedIds.length === 0 || isAdding}
-            className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+            className="mt-4 rounded-full bg-stone-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
           >
             {isAdding
               ? "Adding personas..."

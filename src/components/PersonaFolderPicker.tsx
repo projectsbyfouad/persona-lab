@@ -39,7 +39,7 @@ export function PersonaFolderPicker({
 }: PersonaFolderPickerProps) {
   return (
     <label className="block text-sm" htmlFor={id}>
-      <span className="font-medium text-stone-700">Save to folder</span>
+      <span className="font-medium text-stone-700 dark:text-stone-300">Save to folder</span>
       <select
         id={id}
         value={value ?? ""}
@@ -47,7 +47,7 @@ export function PersonaFolderPicker({
           const next = event.target.value;
           onChange(next === "" ? null : Number(next));
         }}
-        className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900"
+        className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
       >
         {allowUnfiled ? <option value="">Unfiled (no folder)</option> : null}
         {renderFolderOptions(tree, 0)}

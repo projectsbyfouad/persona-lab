@@ -16,17 +16,17 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md px-6 py-16">
-      <div className="rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
-        <p className="text-sm font-medium uppercase tracking-[0.2em] text-amber-700">
+      <div className="rounded-2xl border border-stone-200 bg-white p-8 shadow-sm dark:border-stone-700 dark:bg-stone-900">
+        <p className="text-sm font-medium uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400">
           Persona Lab
         </p>
-        <h1 className="mt-3 text-2xl font-semibold text-stone-900">Sign in</h1>
-        <p className="mt-2 text-sm leading-6 text-stone-600">
+        <h1 className="mt-3 text-2xl font-semibold text-stone-900 dark:text-stone-100">Sign in</h1>
+        <p className="mt-2 text-sm leading-6 text-stone-600 dark:text-stone-400">
           Enter the username and password configured for this deployment.
         </p>
 
         <div className="mt-6">
-          <Suspense fallback={<p className="text-sm text-stone-500">Loading…</p>}>
+          <Suspense fallback={<p className="text-sm text-stone-500 dark:text-stone-400">Loading…</p>}>
             <LoginForm />
           </Suspense>
         </div>

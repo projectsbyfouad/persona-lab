@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
+/* Class-based dark mode for next-themes (Tailwind v4). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f5f1ea;
   --foreground: #1c1917;
+  --focus-ring: #d97706;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #1c1917;
+  --foreground: #f5f1ea;
+  --focus-ring: #f59e0b;
+  color-scheme: dark;
 }
 
 body {
@@ -27,7 +39,7 @@ body {
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 2px solid #d97706;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }
