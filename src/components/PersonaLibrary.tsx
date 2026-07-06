@@ -107,6 +107,8 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
           personas={filteredPersonas}
           activePersonaId={activePersonaId}
           onActivePersonaChange={setActivePersonaId}
+          folderTree={folderTree}
+          onPersonaMoved={() => router.refresh()}
           onPersonaDeleted={() => router.refresh()}
           emptyMessage={emptyMessage}
         />

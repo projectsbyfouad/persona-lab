@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { getFolderById } from "@/lib/folders";
 import type {
   CreatePersonaInput,
   Persona,
@@ -219,6 +220,38 @@ export async function deletePersona(personaId: number): Promise<boolean> {
   );
 
   return result.rowCount !== null && result.rowCount > 0;
+}
+
+/**
+ * Move an active persona into a folder or back to unfiled.
+ *
+ * Why: Researchers reorganize cohorts after generation without recreating profiles.
+ * How: Updates folder_id after validating the persona and target folder exist.
+ */
+export async function movePersonaToFolder(
+  personaId: number,
+  folderId: number | null,
+): Promise<PersonaWithAttributes | null> {
+  if (folderId != null) {
+    const folder = await getFolderById(folderId);
+    if (!folder) {
+      throw new Error("Folder not found");
+    }
+  }
+
+  const result = await getPool().query<{ id: number }>(
+    `UPDATE personas
+     SET folder_id = $2, updated_at = NOW()
+     WHERE id = $1 AND is_active = TRUE
+     RETURNING id`,
+    [personaId, folderId],
+  );
+
+  if (result.rowCount === 0) {
+    return null;
+  }
+
+  return getPersonaById(personaId);
 }
 
 /**
