@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS personas (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Upgrade personas created before folder support (migration 004).
+-- Why: CREATE TABLE IF NOT EXISTS skips existing tables; indexes below need folder_id.
+ALTER TABLE personas
+    ADD COLUMN IF NOT EXISTS folder_id BIGINT REFERENCES persona_folders (id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS idx_personas_age ON personas (age);
 CREATE INDEX IF NOT EXISTS idx_personas_gender ON personas (gender);
 CREATE INDEX IF NOT EXISTS idx_personas_occupation ON personas (occupation);
