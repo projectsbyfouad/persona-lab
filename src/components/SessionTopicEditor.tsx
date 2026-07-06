@@ -81,9 +81,9 @@ export function SessionTopicEditor({
           disabled={isSaving}
           rows={3}
           placeholder="Subscription pricing for a productivity app"
-          className="w-full max-w-2xl rounded-xl border border-stone-300 px-4 py-3 text-sm leading-6 text-stone-900"
+          className="w-full max-w-2xl rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm leading-6 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
-        <p className="mt-1 text-xs text-stone-500">
+        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
           Ctrl+Enter to save · Escape to cancel
         </p>
         {error ? <p className="mt-1 text-sm text-red-600">{error}</p> : null}
@@ -95,7 +95,7 @@ export function SessionTopicEditor({
     <div className="mt-2 flex flex-wrap items-start gap-3">
       <p
         className={`max-w-2xl text-sm leading-6 ${
-          topic.trim() ? "text-stone-600" : "text-stone-400 italic"
+          topic.trim() ? "text-stone-600 dark:text-stone-400" : "text-stone-400 italic dark:text-stone-500"
         }`}
       >
         {displayTopic}
@@ -103,7 +103,7 @@ export function SessionTopicEditor({
       <button
         type="button"
         onClick={() => setIsEditing(true)}
-        className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800"
+        className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
       >
         {topic.trim() ? "Edit topic" : "Add topic"}
       </button>

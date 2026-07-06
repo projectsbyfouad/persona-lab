@@ -30,8 +30,8 @@ export default async function PersonasPage() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-3xl font-semibold text-stone-900">Persona library</h1>
-        <p className="mt-2 max-w-2xl text-stone-600">
+        <h1 className="text-3xl font-semibold text-stone-900 dark:text-stone-100">Persona library</h1>
+        <p className="mt-2 max-w-2xl text-stone-600 dark:text-stone-400">
           Reusable fictional users with structured attributes for synthetic research.
           Organize them into folders and subfolders.
         </p>
@@ -42,13 +42,13 @@ export default async function PersonasPage() {
       </div>
 
       {error ? (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+        <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400">
           {error}
         </p>
       ) : (
         <>
           {!hasPersonas && folderTree.length === 0 ? (
-            <p className="mb-6 rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600">
+            <p className="mb-6 rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
               No personas yet. Create a folder below to get organized, generate personas
               above, or run{" "}
               <code className="font-mono">db/seed.sql</code> against your database.

@@ -65,7 +65,7 @@ export function PersonaMasterDetail({
 
   if (personas.length === 0) {
     return (
-      <p className="rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600">
+      <p className="rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
         {emptyMessage}
       </p>
     );
@@ -74,8 +74,8 @@ export function PersonaMasterDetail({
   const selectionEnabled = selectedIds != null && onToggleSelect != null;
 
   return (
-    <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white lg:max-h-[calc(100vh-14rem)] lg:flex-row lg:items-stretch">
-      <div className="flex max-h-72 min-h-0 flex-col overflow-hidden border-b border-stone-200 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
+    <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:max-h-[calc(100vh-14rem)] lg:flex-row lg:items-stretch">
+      <div className="flex max-h-72 min-h-0 flex-col overflow-hidden border-b border-stone-200 dark:border-stone-700 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
         <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {personas.map((persona, index) => {
             const isActive = persona.id === activePersonaId;
@@ -86,8 +86,8 @@ export function PersonaMasterDetail({
               <li key={persona.id}>
                 <div
                   className={`flex items-start gap-3 px-4 py-3 transition ${
-                    isActive ? "bg-sky-50" : "hover:bg-stone-50"
-                  } ${index > 0 ? "border-t border-stone-200" : ""}`}
+                    isActive ? "bg-sky-50 dark:bg-sky-950" : "hover:bg-stone-50 dark:hover:bg-stone-800"
+                  } ${index > 0 ? "border-t border-stone-200 dark:border-stone-700" : ""}`}
                 >
                   {selectionEnabled ? (
                     <input
@@ -105,9 +105,9 @@ export function PersonaMasterDetail({
                     onClick={() => onActivePersonaChange(persona.id)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block font-medium text-stone-900">{persona.name}</span>
+                    <span className="block font-medium text-stone-900 dark:text-stone-100">{persona.name}</span>
                     {listLines.map((line) => (
-                      <span key={line} className="block text-sm text-stone-500">
+                      <span key={line} className="block text-sm text-stone-500 dark:text-stone-400">
                         {line}
                       </span>
                     ))}
@@ -124,19 +124,19 @@ export function PersonaMasterDetail({
           {activePersona ? (
             <PersonaDetailContent persona={activePersona} />
           ) : (
-            <p className="text-sm text-stone-500">Select a persona to view their profile.</p>
+            <p className="text-sm text-stone-500 dark:text-stone-400">Select a persona to view their profile.</p>
           )}
         </div>
 
         {selectionEnabled && activePersona ? (
-          <div className="border-t border-stone-200 px-6 py-4">
+          <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
             <button
               type="button"
               onClick={() => onToggleSelect(activePersona.id)}
               className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
                 selectedIds.includes(activePersona.id)
-                  ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                  : "bg-stone-900 text-white hover:bg-stone-700"
+                  ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900"
+                  : "bg-stone-900 text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200"
               }`}
             >
               {selectedIds.includes(activePersona.id)
@@ -147,8 +147,8 @@ export function PersonaMasterDetail({
         ) : null}
 
         {folderTree && onPersonaMoved && activePersona ? (
-          <div className="border-t border-stone-200 px-6 py-4">
-            <h4 className="mb-3 text-sm font-medium text-stone-700">
+          <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
+            <h4 className="mb-3 text-sm font-medium text-stone-700 dark:text-stone-300">
               Move to folder
             </h4>
             <PersonaMoveFolderControl
@@ -162,7 +162,7 @@ export function PersonaMasterDetail({
         ) : null}
 
         {onPersonaDeleted && activePersona ? (
-          <div className="border-t border-stone-200 px-6 py-4">
+          <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
             <PersonaDeleteButton
               personaId={activePersona.id}
               personaName={activePersona.name}

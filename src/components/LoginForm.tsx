@@ -52,7 +52,7 @@ export function LoginForm() {
       <div>
         <label
           htmlFor="username"
-          className="block text-sm font-medium text-stone-700"
+          className="block text-sm font-medium text-stone-700 dark:text-stone-300"
         >
           Username
         </label>
@@ -64,14 +64,14 @@ export function LoginForm() {
           required
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          className="mt-1 block w-full rounded-xl border border-stone-300 px-3 py-2 text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20"
+          className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
       </div>
 
       <div>
         <label
           htmlFor="password"
-          className="block text-sm font-medium text-stone-700"
+          className="block text-sm font-medium text-stone-700 dark:text-stone-300"
         >
           Password
         </label>
@@ -83,7 +83,7 @@ export function LoginForm() {
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="mt-1 block w-full rounded-xl border border-stone-300 px-3 py-2 text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20"
+          className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
       </div>
 
@@ -94,7 +94,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full rounded-full bg-stone-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-700 disabled:opacity-60"
+        className="w-full rounded-full bg-stone-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-700 disabled:opacity-60 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200"
       >
         {isSubmitting ? "Signing in…" : "Sign in"}
       </button>

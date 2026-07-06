@@ -81,37 +81,37 @@ export function SessionSetup({ personas }: SessionSetupProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
+      className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm dark:border-stone-700 dark:bg-stone-900"
     >
-      <h2 className="text-lg font-semibold text-stone-900">New research session</h2>
-      <p className="mt-1 text-sm text-stone-500">
+      <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">New research session</h2>
+      <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
         Choose personas and optional context before starting the chat.
       </p>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <label className="block text-sm">
-          <span className="font-medium text-stone-700">Session title</span>
+          <span className="font-medium text-stone-700 dark:text-stone-300">Session title</span>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Pricing experiment"
-            className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-stone-900"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
         </label>
 
         <label className="block text-sm">
-          <span className="font-medium text-stone-700">Research topic</span>
+          <span className="font-medium text-stone-700 dark:text-stone-300">Research topic</span>
           <input
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
             placeholder="Subscription pricing for a productivity app"
-            className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-2.5 text-stone-900"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
         </label>
       </div>
 
       <fieldset className="mt-6">
-        <legend className="text-sm font-medium text-stone-700">
+        <legend className="text-sm font-medium text-stone-700 dark:text-stone-300">
           Select personas ({selectedIds.length} selected
           {filteredPersonas.length !== personas.length
             ? ` · ${filteredPersonas.length} shown`
@@ -143,7 +143,7 @@ export function SessionSetup({ personas }: SessionSetupProps) {
       <button
         type="submit"
         disabled={selectedIds.length === 0 || isCreating}
-        className="mt-6 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+        className="mt-6 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
       >
         {isCreating ? "Creating session..." : "Start research session"}
       </button>

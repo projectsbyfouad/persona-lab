@@ -25,7 +25,7 @@ export function ResearchHub({ personas, sessions }: ResearchHubProps) {
       <div
         role="tablist"
         aria-label="Research hub"
-        className="flex gap-1 border-b border-stone-200"
+        className="flex gap-1 border-b border-stone-200 dark:border-stone-700"
       >
         <button
           type="button"
@@ -36,8 +36,8 @@ export function ResearchHub({ personas, sessions }: ResearchHubProps) {
           onClick={() => setMode("new")}
           className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
             mode === "new"
-              ? "border-amber-600 text-amber-800"
-              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
           New session
@@ -51,8 +51,8 @@ export function ResearchHub({ personas, sessions }: ResearchHubProps) {
           onClick={() => setMode("recent")}
           className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
             mode === "recent"
-              ? "border-amber-600 text-amber-800"
-              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
           Recent sessions
@@ -72,9 +72,9 @@ export function ResearchHub({ personas, sessions }: ResearchHubProps) {
           role="tabpanel"
           id="research-hub-recent"
           aria-labelledby="research-tab-recent"
-          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+          className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900"
         >
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Recent sessions
           </h2>
           <SessionList sessions={sessions} />

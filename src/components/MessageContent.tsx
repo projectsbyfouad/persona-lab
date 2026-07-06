@@ -28,12 +28,12 @@ export function MessageContent({
   const linkClass =
     tone === "dark"
       ? "font-medium text-amber-200 underline underline-offset-2 hover:text-white"
-      : "font-medium text-amber-800 underline underline-offset-2 hover:text-amber-900";
+      : "font-medium text-amber-800 underline underline-offset-2 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300";
 
   const inlineCodeClass =
     tone === "dark"
       ? "rounded bg-white/15 px-1 py-0.5 font-mono text-[0.85em]"
-      : "rounded bg-stone-200/70 px-1 py-0.5 font-mono text-[0.85em] text-stone-800";
+      : "rounded bg-stone-200/70 px-1 py-0.5 font-mono text-[0.85em] text-stone-800 dark:bg-stone-700/70 dark:text-stone-200";
 
   const components: Components = {
     h1: ({ children }) => (
@@ -61,7 +61,7 @@ export function MessageContent({
     blockquote: ({ children }) => (
       <blockquote
         className={`mb-2 border-l-2 pl-3 italic last:mb-0 ${
-          tone === "dark" ? "border-white/30" : "border-stone-300 text-stone-600"
+          tone === "dark" ? "border-white/30" : "border-stone-300 text-stone-600 dark:border-stone-600 dark:text-stone-400"
         }`}
       >
         {children}
@@ -78,7 +78,7 @@ export function MessageContent({
         return (
           <code
             className={`block overflow-x-auto rounded-lg p-3 font-mono text-[0.85em] ${
-              tone === "dark" ? "bg-white/10" : "bg-stone-200/60 text-stone-800"
+              tone === "dark" ? "bg-white/10" : "bg-stone-200/60 text-stone-800 dark:bg-stone-700/60 dark:text-stone-200"
             }`}
           >
             {children}
@@ -90,7 +90,7 @@ export function MessageContent({
     },
     pre: ({ children }) => <pre className="mb-2 last:mb-0">{children}</pre>,
     hr: () => (
-      <hr className={`my-3 ${tone === "dark" ? "border-white/20" : "border-stone-200"}`} />
+      <hr className={`my-3 ${tone === "dark" ? "border-white/20" : "border-stone-200 dark:border-stone-700"}`} />
     ),
   };
 

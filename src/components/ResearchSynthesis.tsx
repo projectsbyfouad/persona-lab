@@ -136,20 +136,20 @@ export function ResearchSynthesis({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-      <section className="rounded-2xl border border-amber-200 bg-white shadow-sm">
-        <div className="border-b border-amber-100 px-6 py-5">
-          <h2 className="text-lg font-semibold text-stone-900">
+      <section className="rounded-2xl border border-amber-200 bg-white shadow-sm dark:border-amber-800 dark:bg-stone-900">
+        <div className="border-b border-amber-100 px-6 py-5 dark:border-amber-900">
+          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
             Group synthesis
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-stone-500">
+          <p className="mt-1 max-w-2xl text-sm text-stone-500 dark:text-stone-400">
             Ask all selected personas the same question and get a combined
             analysis. Synthesis runs in the background — you can leave this page
             and return when it is ready.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="border-b border-amber-100 px-6 py-5">
-          <label htmlFor="synthesis-question" className="text-sm font-medium text-stone-700">
+        <form onSubmit={handleSubmit} className="border-b border-amber-100 px-6 py-5 dark:border-amber-900">
+          <label htmlFor="synthesis-question" className="text-sm font-medium text-stone-700 dark:text-stone-300">
             Research question
           </label>
           <textarea
@@ -158,7 +158,7 @@ export function ResearchSynthesis({
             onChange={(event) => setQuestion(event.target.value)}
             rows={3}
             placeholder="e.g. How would you react to a $15/month subscription for this feature?"
-            className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-sm text-stone-900"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
           {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
           <button
@@ -176,20 +176,20 @@ export function ResearchSynthesis({
           {activeReport ? (
             <div className="space-y-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                <p className="text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
                   Question
                 </p>
-                <p className="mt-1 text-sm leading-6 text-stone-800">
+                <p className="mt-1 text-sm leading-6 text-stone-800 dark:text-stone-200">
                   {activeReport.question}
                 </p>
               </div>
 
               {isInProgress(activeReport.status) ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-                  <p className="text-sm font-medium text-amber-900">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/50">
+                  <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
                     Collecting feedback from {personas.length} personas…
                   </p>
-                  <p className="mt-2 text-sm leading-6 text-amber-800/80">
+                  <p className="mt-2 text-sm leading-6 text-amber-800/80 dark:text-amber-300/80">
                     This runs in the background. You can switch tabs or leave
                     this page — the report will appear here when it is ready.
                   </p>
@@ -197,11 +197,11 @@ export function ResearchSynthesis({
               ) : null}
 
               {activeReport.status === "failed" ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-                  <p className="text-sm font-medium text-red-800">
+                <div className="rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950/50">
+                  <p className="text-sm font-medium text-red-800 dark:text-red-300">
                     Synthesis failed
                   </p>
-                  <p className="mt-2 text-sm leading-6 text-red-700">
+                  <p className="mt-2 text-sm leading-6 text-red-700 dark:text-red-400">
                     {activeReport.error_message ??
                       "Something went wrong while generating this report."}
                   </p>
@@ -210,24 +210,24 @@ export function ResearchSynthesis({
 
               {activeReport.status === "completed" && activeReport.report ? (
                 <>
-                  <div className="rounded-xl border border-stone-200 bg-amber-50/40 p-5">
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  <div className="rounded-xl border border-stone-200 bg-amber-50/40 p-5 dark:border-stone-700 dark:bg-amber-950/30">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                       Synthesis report
                     </p>
                     <MessageContent content={activeReport.report} format="markdown" />
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
                       Individual responses
                     </p>
                     <div className="mt-3 space-y-3">
                       {activeReport.responses.map((response) => (
                         <article
                           key={response.id}
-                          className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700"
+                          className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
                         >
-                          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                             {personaNames.get(response.persona_id) ?? "Persona"}
                           </p>
                           <MessageContent content={response.content} format="plain" />
@@ -239,7 +239,7 @@ export function ResearchSynthesis({
               ) : null}
             </div>
           ) : (
-            <p className="text-sm leading-6 text-stone-600">
+            <p className="text-sm leading-6 text-stone-600 dark:text-stone-400">
               Enter a research question above to collect one-shot feedback from
               every persona in this session and generate a grouped synthesis
               report.
@@ -249,13 +249,13 @@ export function ResearchSynthesis({
       </section>
 
       <aside className="space-y-4">
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
             Personas in this session
           </h3>
           <ul className="mt-3 space-y-2">
             {personas.map((persona) => (
-              <li key={persona.id} className="text-sm text-stone-700">
+              <li key={persona.id} className="text-sm text-stone-700 dark:text-stone-300">
                 {persona.name}
               </li>
             ))}
@@ -263,8 +263,8 @@ export function ResearchSynthesis({
         </section>
 
         {reports.length > 0 ? (
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
               Past reports
             </h3>
             <ul className="mt-3 space-y-2">
@@ -279,12 +279,12 @@ export function ResearchSynthesis({
                       onClick={() => setActiveReportId(report.id)}
                       className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
                         isActive
-                          ? "border-amber-300 bg-amber-50 text-amber-900"
-                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                          ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-stone-600"
                       }`}
                     >
                       <span className="line-clamp-2">{report.question}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-stone-400">
+                      <span className="mt-1 flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500">
                         <span>{new Date(report.created_at).toLocaleString()}</span>
                         {label ? (
                           <span

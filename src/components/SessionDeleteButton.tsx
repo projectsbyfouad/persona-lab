@@ -66,7 +66,7 @@ export function SessionDeleteButton({
   if (isConfirming) {
     return (
       <div className={className}>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-stone-600 dark:text-stone-400">
           Delete &ldquo;{sessionTitle}&rdquo;? This cannot be undone.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -85,7 +85,7 @@ export function SessionDeleteButton({
               setError(null);
             }}
             disabled={isDeleting}
-            className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 disabled:cursor-not-allowed"
+            className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 disabled:cursor-not-allowed dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
           >
             Cancel
           </button>
@@ -100,7 +100,7 @@ export function SessionDeleteButton({
       <button
         type="button"
         onClick={() => setIsConfirming(true)}
-        className="rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50"
+        className="rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
       >
         Delete
       </button>

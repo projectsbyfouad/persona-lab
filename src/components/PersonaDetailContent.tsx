@@ -30,8 +30,8 @@ interface DetailFieldProps {
 function DetailField({ label, value }: DetailFieldProps) {
   return (
     <div>
-      <p className="text-xs font-medium text-stone-500">{label}</p>
-      <div className="mt-1 rounded-xl bg-stone-100 px-3 py-2.5 text-sm leading-6 text-stone-900">
+      <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{label}</p>
+      <div className="mt-1 rounded-xl bg-stone-100 px-3 py-2.5 text-sm leading-6 text-stone-900 dark:bg-stone-800 dark:text-stone-100">
         {value}
       </div>
     </div>
@@ -76,15 +76,15 @@ export function PersonaDetailContent({ persona }: PersonaDetailContentProps) {
   return (
     <div className="space-y-6">
       <header>
-        <h3 className="text-2xl font-semibold text-stone-900">{persona.name}</h3>
-        <p className="mt-1 text-sm text-stone-500">
+        <h3 className="text-2xl font-semibold text-stone-900 dark:text-stone-100">{persona.name}</h3>
+        <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
           {[persona.occupation, persona.location].filter(Boolean).join(" · ")}
         </p>
       </header>
 
       {demographics.length > 0 ? (
         <section className="space-y-3">
-          <h4 className="text-sm font-medium text-stone-700">Demographics</h4>
+          <h4 className="text-sm font-medium text-stone-700 dark:text-stone-300">Demographics</h4>
           <div className="grid gap-3 sm:grid-cols-2">
             {demographics.map((field) => (
               <DetailField key={field.label} label={field.label} value={field.value} />
@@ -101,7 +101,7 @@ export function PersonaDetailContent({ persona }: PersonaDetailContentProps) {
 
       {attributesByCategory.size > 0 ? (
         <section className="space-y-4">
-          <h4 className="text-sm font-medium text-stone-700">Attributes</h4>
+          <h4 className="text-sm font-medium text-stone-700 dark:text-stone-300">Attributes</h4>
           {ATTRIBUTE_CATEGORY_ORDER.map((category) => {
             const tags = attributesByCategory.get(category);
             if (!tags || tags.length === 0) {
@@ -110,14 +110,14 @@ export function PersonaDetailContent({ persona }: PersonaDetailContentProps) {
 
             return (
               <div key={category}>
-                <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
+                <p className="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400">
                   {ATTRIBUTE_CATEGORY_LABELS[category]}
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {tags.map((tag) => (
                     <li
                       key={tag}
-                      className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-700"
+                      className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300"
                     >
                       {tag}
                     </li>

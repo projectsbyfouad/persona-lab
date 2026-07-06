@@ -94,7 +94,7 @@ export function PersonaMoveFolderControl({
           type="button"
           onClick={() => void handleMove()}
           disabled={!hasChange || isMoving}
-          className="rounded-full bg-stone-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+          className="rounded-full bg-stone-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
         >
           {isMoving ? "Moving..." : "Move to folder"}
         </button>
@@ -103,7 +103,7 @@ export function PersonaMoveFolderControl({
             type="button"
             onClick={() => setSelectedFolderId(currentFolderId)}
             disabled={isMoving}
-            className="rounded-full border border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 disabled:cursor-not-allowed"
+            className="rounded-full border border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 disabled:cursor-not-allowed dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
           >
             Reset
           </button>
@@ -111,7 +111,7 @@ export function PersonaMoveFolderControl({
       </div>
       {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
       {successMessage ? (
-        <p className="mt-2 text-xs text-emerald-700">{successMessage}</p>
+        <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">{successMessage}</p>
       ) : null}
     </div>
   );

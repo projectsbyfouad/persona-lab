@@ -108,7 +108,7 @@ export function ResearchChat({
       <div
         role="tablist"
         aria-label="Session mode"
-        className="flex gap-1 border-b border-stone-200"
+        className="flex gap-1 border-b border-stone-200 dark:border-stone-700"
       >
         <button
           type="button"
@@ -119,8 +119,8 @@ export function ResearchChat({
           onClick={() => setSessionMode("conversations")}
           className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
             sessionMode === "conversations"
-              ? "border-amber-600 text-amber-800"
-              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
           Conversations
@@ -134,8 +134,8 @@ export function ResearchChat({
           onClick={() => setSessionMode("synthesis")}
           className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
             sessionMode === "synthesis"
-              ? "border-amber-600 text-amber-800"
-              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
           Group synthesis
@@ -149,12 +149,12 @@ export function ResearchChat({
           aria-labelledby="session-tab-conversations"
           className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]"
         >
-          <section className="rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <div className="border-b border-stone-100 px-5 py-4">
-              <h2 className="text-lg font-semibold text-stone-900">
+          <section className="rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
+            <div className="border-b border-stone-100 px-5 py-4 dark:border-stone-800">
+              <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Persona conversations
               </h2>
-              <p className="text-sm text-stone-500">
+              <p className="text-sm text-stone-500 dark:text-stone-400">
                 Chat with each persona in their own thread. Switch tabs to compare
                 perspectives.
               </p>
@@ -163,7 +163,7 @@ export function ResearchChat({
             <div
               role="tablist"
               aria-label="Persona chat threads"
-              className="flex gap-1 overflow-x-auto border-b border-stone-100 px-5"
+              className="flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
             >
               {personas.map((persona) => {
                 const isActive = persona.id === activePersonaId;
@@ -181,7 +181,7 @@ export function ResearchChat({
                     className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition ${
                       isActive
                         ? "border-amber-600 text-amber-800"
-                        : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700"
+                        : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
                     }`}
                   >
                     {persona.name}
@@ -201,7 +201,7 @@ export function ResearchChat({
               className="max-h-[32rem] space-y-4 overflow-y-auto px-5 py-5"
             >
               {threadMessages.length === 0 ? (
-                <p className="text-sm text-stone-500">
+                <p className="text-sm text-stone-500 dark:text-stone-400">
                   Start a conversation with{" "}
                   {activePersona?.name ?? "this persona"}. Ask how they would react
                   to an idea, feature, or message.
@@ -212,8 +212,8 @@ export function ResearchChat({
                     key={message.id}
                     className={`rounded-xl px-4 py-3 text-sm leading-6 ${
                       message.role === "user"
-                        ? "ml-8 bg-stone-900 text-white"
-                        : "mr-8 border border-stone-200 bg-stone-50 text-stone-700"
+                        ? "ml-8 bg-stone-900 text-white dark:bg-amber-800"
+                        : "mr-8 border border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
                     }`}
                   >
                     <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
@@ -229,7 +229,7 @@ export function ResearchChat({
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="border-t border-stone-100 p-5">
+            <form onSubmit={handleSubmit} className="border-t border-stone-100 p-5 dark:border-stone-800">
               <label htmlFor="research-question" className="sr-only">
                 Message for {activePersona?.name ?? "persona"}
               </label>
@@ -250,13 +250,13 @@ export function ResearchChat({
                     ? `Message ${activePersona.name}…`
                     : "Type your message…"
                 }
-                className="w-full rounded-xl border border-stone-300 px-4 py-3 text-sm text-stone-900"
+                className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
               />
               {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
               <button
                 type="submit"
                 disabled={isSending || !input.trim()}
-                className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400"
+                className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
               >
                 {isSending
                   ? "Waiting for reply…"
@@ -266,11 +266,11 @@ export function ResearchChat({
           </section>
 
           <aside className="lg:sticky lg:top-6 lg:self-start">
-            <section className="max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+            <section className="max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
               {activePersona ? (
                 <PersonaDetailContent persona={activePersona} />
               ) : (
-                <p className="text-sm text-stone-500">
+                <p className="text-sm text-stone-500 dark:text-stone-400">
                   Select a persona to view their profile.
                 </p>
               )}
