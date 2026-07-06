@@ -130,6 +130,7 @@ export async function createPersona(
  */
 export async function createPersonasBulk(
   inputs: CreatePersonaInput[],
+  options?: { folderId?: number | null },
 ): Promise<PersonaWithAttributes[]> {
   if (inputs.length === 0) {
     return [];
@@ -143,13 +144,15 @@ export async function createPersonasBulk(
     const created: PersonaWithAttributes[] = [];
 
     for (const input of inputs) {
+      const folderId = input.folder_id ?? options?.folderId ?? null;
+
       const personaResult = await client.query<Persona>(
         `INSERT INTO personas (
            name, age, gender, occupation, location, education,
            income_bracket, marital_status, tech_savviness,
-           backstory, motivations, biases, communication_style
+           backstory, motivations, biases, communication_style, folder_id
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          RETURNING *`,
         [
           input.name,
@@ -165,6 +168,7 @@ export async function createPersonasBulk(
           input.motivations ?? null,
           input.biases ?? null,
           input.communication_style ?? null,
+          folderId,
         ],
       );
 
