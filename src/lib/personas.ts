@@ -40,6 +40,8 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
 
   return personasResult.rows.map((persona) => ({
     ...persona,
+    folder_id:
+      persona.folder_id != null ? Number(persona.folder_id) : null,
     attributes: attributesByPersona.get(persona.id) ?? [],
   }));
 }
