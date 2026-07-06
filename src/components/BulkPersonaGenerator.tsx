@@ -3,18 +3,31 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { PersonaFolderPicker } from "@/components/PersonaFolderPicker";
+import type { PersonaFolderTreeNode } from "@/lib/types";
+
 const MAX_BULK_COUNT = 20;
+
+interface BulkPersonaGeneratorProps {
+  folderTree: PersonaFolderTreeNode[];
+  /** Pre-select folder when user is browsing a specific folder. */
+  defaultFolderId?: number | null;
+}
 
 /**
  * Form for bulk AI persona creation on the browse personas page.
  *
  * Why: Researchers need cohorts described in plain language, not manual SQL or forms per persona.
- * How: POSTs count + description to /api/personas/generate, then refreshes the server-rendered grid.
+ * How: POSTs count + description + optional folder to /api/personas/generate, then refreshes the grid.
  */
-export function BulkPersonaGenerator() {
+export function BulkPersonaGenerator({
+  folderTree,
+  defaultFolderId = null,
+}: BulkPersonaGeneratorProps) {
   const router = useRouter();
   const [count, setCount] = useState(3);
   const [description, setDescription] = useState("");
+  const [folderId, setFolderId] = useState<number | null>(defaultFolderId);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -37,6 +50,7 @@ export function BulkPersonaGenerator() {
         body: JSON.stringify({
           count,
           description: description.trim(),
+          folderId,
         }),
       });
 
@@ -104,6 +118,14 @@ export function BulkPersonaGenerator() {
             className="mt-2 w-full resize-y rounded-xl border border-stone-300 px-4 py-2.5 text-stone-900"
           />
         </label>
+      </div>
+
+      <div className="mt-4 max-w-md">
+        <PersonaFolderPicker
+          tree={folderTree}
+          value={folderId}
+          onChange={setFolderId}
+        />
       </div>
 
       {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}

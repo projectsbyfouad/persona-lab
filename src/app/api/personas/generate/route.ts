@@ -16,10 +16,12 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       count?: number;
       description?: string;
+      folderId?: number | null;
     };
 
     const count = body.count;
     const description = body.description?.trim() ?? "";
+    const folderId = body.folderId ?? null;
 
     if (
       count == null ||
@@ -42,8 +44,18 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      folderId != null &&
+      (!Number.isInteger(folderId) || folderId < 1)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid folder id" },
+        { status: 400 },
+      );
+    }
+
     const generated = await generatePersonasFromDescription(count, description);
-    const personas = await createPersonasBulk(generated);
+    const personas = await createPersonasBulk(generated, { folderId });
 
     return NextResponse.json({ personas }, { status: 201 });
   } catch (error) {

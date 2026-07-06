@@ -6,6 +6,30 @@
 --      psql "$DATABASE_URL" -f db/schema.sql
 
 -- ---------------------------------------------------------------------------
+-- Persona folders
+-- Hierarchical library organization (folders and subfolders).
+-- Defined before personas so folder_id can reference this table on fresh installs.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS persona_folders (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name        TEXT        NOT NULL,
+    parent_id   BIGINT      REFERENCES persona_folders (id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_persona_folders_root_name
+    ON persona_folders (name)
+    WHERE parent_id IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_persona_folders_child_name
+    ON persona_folders (parent_id, name)
+    WHERE parent_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_persona_folders_parent
+    ON persona_folders (parent_id);
+
+-- ---------------------------------------------------------------------------
 -- Personas
 -- Core demographic and narrative fields. Structured columns are filterable;
 -- narrative fields (backstory, motivations, biases) are enriched via Claude.
@@ -28,6 +52,7 @@ CREATE TABLE IF NOT EXISTS personas (
     biases              TEXT,
     communication_style TEXT,
     is_active           BOOLEAN     NOT NULL DEFAULT TRUE,
+    folder_id           BIGINT      REFERENCES persona_folders (id) ON DELETE SET NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -36,6 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_personas_age ON personas (age);
 CREATE INDEX IF NOT EXISTS idx_personas_gender ON personas (gender);
 CREATE INDEX IF NOT EXISTS idx_personas_occupation ON personas (occupation);
 CREATE INDEX IF NOT EXISTS idx_personas_active ON personas (is_active);
+CREATE INDEX IF NOT EXISTS idx_personas_folder ON personas (folder_id);
 
 -- ---------------------------------------------------------------------------
 -- Persona attributes
@@ -179,6 +205,12 @@ CREATE TABLE IF NOT EXISTS synthesis_responses (
 
 CREATE INDEX IF NOT EXISTS idx_synthesis_responses_report
     ON synthesis_responses (synthesis_report_id);
+
+DROP TRIGGER IF EXISTS trg_persona_folders_updated_at ON persona_folders;
+CREATE TRIGGER trg_persona_folders_updated_at
+    BEFORE UPDATE ON persona_folders
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
 
 DROP TRIGGER IF EXISTS trg_personas_updated_at ON personas;
 CREATE TRIGGER trg_personas_updated_at

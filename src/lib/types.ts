@@ -33,6 +33,7 @@ export interface Persona {
   biases: string | null;
   communication_style: string | null;
   is_active: boolean;
+  folder_id: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -142,10 +143,30 @@ export interface CreatePersonaInput {
   biases?: string | null;
   communication_style?: string | null;
   attributes?: CreatePersonaAttributeInput[];
+  folder_id?: number | null;
+}
+
+export interface PersonaFolder {
+  id: number;
+  name: string;
+  parent_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Folder node with nested children for tree navigation UI. */
+export interface PersonaFolderTreeNode extends PersonaFolder {
+  children: PersonaFolderTreeNode[];
+}
+
+export interface CreatePersonaFolderInput {
+  name: string;
+  parent_id?: number | null;
 }
 
 /** Request body for AI bulk persona generation from a plain-language brief. */
 export interface GeneratePersonasInput {
   count: number;
   description: string;
+  folderId?: number | null;
 }
