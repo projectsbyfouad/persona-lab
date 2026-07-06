@@ -4,7 +4,8 @@ import { useEffect, useMemo } from "react";
 
 import { PersonaDeleteButton } from "@/components/PersonaDeleteButton";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
-import type { PersonaWithAttributes } from "@/lib/types";
+import { PersonaMoveFolderControl } from "@/components/PersonaMoveFolderControl";
+import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
 
 interface PersonaMasterDetailProps {
   personas: PersonaWithAttributes[];
@@ -15,6 +16,9 @@ interface PersonaMasterDetailProps {
   onToggleSelect?: (personaId: number) => void;
   /** When provided, shows a delete action for the active persona (personas library). */
   onPersonaDeleted?: () => void;
+  /** When provided with folderTree, shows move-to-folder for the active persona. */
+  folderTree?: PersonaFolderTreeNode[];
+  onPersonaMoved?: () => void;
   emptyMessage?: string;
 }
 
@@ -38,6 +42,8 @@ export function PersonaMasterDetail({
   selectedIds,
   onToggleSelect,
   onPersonaDeleted,
+  folderTree,
+  onPersonaMoved,
   emptyMessage = "No personas match your filters.",
 }: PersonaMasterDetailProps) {
   const activePersona = useMemo(
@@ -137,6 +143,21 @@ export function PersonaMasterDetail({
                 ? "Deselect persona"
                 : "Select persona"}
             </button>
+          </div>
+        ) : null}
+
+        {folderTree && onPersonaMoved && activePersona ? (
+          <div className="border-t border-stone-200 px-6 py-4">
+            <h4 className="mb-3 text-sm font-medium text-stone-700">
+              Move to folder
+            </h4>
+            <PersonaMoveFolderControl
+              personaId={activePersona.id}
+              personaName={activePersona.name}
+              currentFolderId={activePersona.folder_id}
+              folderTree={folderTree}
+              onMoved={onPersonaMoved}
+            />
           </div>
         ) : null}
 
