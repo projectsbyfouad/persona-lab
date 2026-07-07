@@ -164,6 +164,15 @@ export interface CreatePersonaFolderInput {
   parent_id?: number | null;
 }
 
+export interface UpdatePersonaFolderInput {
+  name: string;
+}
+
+/** Controls whether personas in a deleted folder subtree are removed or reparented. */
+export interface DeletePersonaFolderOptions {
+  deletePersonas: boolean;
+}
+
 /** Request body for AI bulk persona generation from a plain-language brief. */
 export interface GeneratePersonasInput {
   count: number;
