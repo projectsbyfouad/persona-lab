@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { MessageContent } from "@/components/MessageContent";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
@@ -34,6 +34,7 @@ export function ResearchChat({
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const threadScrollRef = useRef<HTMLDivElement>(null);
+  const previousPersonaIdRef = useRef<number | null>(null);
 
   const activePersona = useMemo(
     () => personas.find((persona) => persona.id === activePersonaId),
@@ -54,13 +55,21 @@ export function ResearchChat({
   }, [messages, personas]);
 
   // Keep the latest message in view when the thread grows or the active persona changes.
-  useEffect(() => {
+  // Layout effect + instant scroll on persona switch avoids painting the thread at the
+  // previous scroll position before animating to the bottom.
+  useLayoutEffect(() => {
     const container = threadScrollRef.current;
     if (!container) {
       return;
     }
 
-    container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+    const personaChanged = previousPersonaIdRef.current !== activePersonaId;
+    previousPersonaIdRef.current = activePersonaId;
+
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: personaChanged ? "instant" : "smooth",
+    });
   }, [threadMessages, activePersonaId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
