@@ -1,8 +1,10 @@
 import { getPool } from "@/lib/db";
 import type {
   CreatePersonaFolderInput,
+  DeletePersonaFolderOptions,
   PersonaFolder,
   PersonaFolderTreeNode,
+  UpdatePersonaFolderInput,
 } from "@/lib/types";
 
 /**
@@ -139,15 +141,126 @@ export async function createFolder(
 }
 
 /**
- * Delete a folder and its subfolders (CASCADE). Personas in deleted folders become unfiled.
+ * Rename a folder while keeping its place in the hierarchy.
+ *
+ * Why: Researchers refine cohort labels as studies evolve.
+ * How: Updates name only; sibling unique indexes enforce collisions.
  */
-export async function deleteFolder(folderId: number): Promise<boolean> {
+export async function updateFolder(
+  folderId: number,
+  input: UpdatePersonaFolderInput,
+): Promise<PersonaFolder | null> {
+  const name = input.name.trim();
+  if (!name) {
+    throw new Error("Folder name is required");
+  }
+
+  const existing = await getFolderById(folderId);
+  if (!existing) {
+    return null;
+  }
+
+  try {
+    const result = await getPool().query<PersonaFolder>(
+      `UPDATE persona_folders
+       SET name = $2, updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [folderId, name],
+    );
+
+    return normalizeFolder(result.rows[0]);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error as { code: string }).code === "23505"
+    ) {
+      throw new Error("A folder with this name already exists here");
+    }
+    throw error;
+  }
+}
+
+/**
+ * Collect folder ids for a folder and all of its descendants.
+ *
+ * Why: Delete and persona moves operate on the whole subtree, not one row.
+ * How: Recursive CTE walks parent_id links downward from the target folder.
+ */
+async function getFolderSubtreeIds(folderId: number): Promise<number[]> {
   const result = await getPool().query<{ id: number }>(
-    `DELETE FROM persona_folders WHERE id = $1 RETURNING id`,
+    `WITH RECURSIVE subtree AS (
+       SELECT id
+       FROM persona_folders
+       WHERE id = $1
+       UNION ALL
+       SELECT child.id
+       FROM persona_folders child
+       INNER JOIN subtree parent ON child.parent_id = parent.id
+     )
+     SELECT id FROM subtree`,
     [folderId],
   );
 
-  return result.rowCount !== null && result.rowCount > 0;
+  return result.rows.map((row) => Number(row.id));
+}
+
+/**
+ * Delete a folder and its subfolders (CASCADE).
+ *
+ * Why: Folder removal should optionally remove or preserve personas filed inside.
+ * How: In one transaction, either soft-deletes personas in the subtree or moves
+ * them to the deleted folder's parent (unfiled when already at the root), then
+ * deletes the folder row so child folders cascade away.
+ */
+export async function deleteFolder(
+  folderId: number,
+  options: DeletePersonaFolderOptions = { deletePersonas: false },
+): Promise<boolean> {
+  const folder = await getFolderById(folderId);
+  if (!folder) {
+    return false;
+  }
+
+  const subtreeIds = await getFolderSubtreeIds(folderId);
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+
+    if (options.deletePersonas) {
+      await client.query(
+        `UPDATE personas
+         SET is_active = FALSE, updated_at = NOW()
+         WHERE is_active = TRUE
+           AND folder_id = ANY($1::bigint[])`,
+        [subtreeIds],
+      );
+    } else {
+      await client.query(
+        `UPDATE personas
+         SET folder_id = $2, updated_at = NOW()
+         WHERE is_active = TRUE
+           AND folder_id = ANY($1::bigint[])`,
+        [subtreeIds, folder.parent_id],
+      );
+    }
+
+    const deleteResult = await client.query<{ id: number }>(
+      `DELETE FROM persona_folders WHERE id = $1 RETURNING id`,
+      [folderId],
+    );
+
+    await client.query("COMMIT");
+
+    return deleteResult.rowCount !== null && deleteResult.rowCount > 0;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**
