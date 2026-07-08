@@ -6,6 +6,7 @@ import { ResearchChat } from "@/components/ResearchChat";
 import { SessionDeleteButton } from "@/components/SessionDeleteButton";
 import { SessionTitleEditor } from "@/components/SessionTitleEditor";
 import { SessionTopicEditor } from "@/components/SessionTopicEditor";
+import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas, getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 import { listSynthesisReports } from "@/lib/synthesis";
@@ -45,7 +46,11 @@ export default async function ResearchSessionPage({
 
   const personas = await getPersonasByIds(session.persona_ids);
   const synthesisReports = await listSynthesisReports(session.id);
-  const allPersonas = await listPersonas();
+  const [allPersonas, folders] = await Promise.all([
+    listPersonas(),
+    listFolders(),
+  ]);
+  const folderTree = buildFolderTree(folders);
   const sessionTitle = session.title ?? `Session ${session.id}`;
   const personaKey = session.persona_ids.join(",");
 
@@ -81,6 +86,7 @@ export default async function ResearchSessionPage({
         sessionId={session.id}
         allPersonas={allPersonas}
         existingPersonaIds={session.persona_ids}
+        folderTree={folderTree}
       />
 
       <ResearchChat

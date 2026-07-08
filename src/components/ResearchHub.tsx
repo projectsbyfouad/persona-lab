@@ -4,12 +4,13 @@ import { useState } from "react";
 
 import { SessionList } from "@/components/SessionList";
 import { SessionSetup } from "@/components/SessionSetup";
-import type { PersonaWithAttributes, ResearchSession } from "@/lib/types";
+import type { PersonaFolderTreeNode, PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
 type ResearchHubMode = "new" | "recent";
 
 interface ResearchHubProps {
   personas: PersonaWithAttributes[];
+  folderTree: PersonaFolderTreeNode[];
   sessions: ResearchSession[];
 }
 
@@ -17,7 +18,7 @@ interface ResearchHubProps {
  * Research landing with tabbed navigation between starting a new session
  * and browsing recent sessions — mirrors the tab pattern on session detail.
  */
-export function ResearchHub({ personas, sessions }: ResearchHubProps) {
+export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps) {
   const [mode, setMode] = useState<ResearchHubMode>("new");
 
   return (
@@ -65,7 +66,7 @@ export function ResearchHub({ personas, sessions }: ResearchHubProps) {
           id="research-hub-new"
           aria-labelledby="research-tab-new"
         >
-          <SessionSetup personas={personas} />
+          <SessionSetup personas={personas} folderTree={folderTree} />
         </div>
       ) : (
         <div

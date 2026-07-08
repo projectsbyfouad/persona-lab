@@ -3,19 +3,26 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
+import {
+  buildPersonaCounts,
+  filterByFolderView,
+  type FolderView,
+} from "@/lib/persona-folder-view";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
-import type { PersonaWithAttributes } from "@/lib/types";
+import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
 
 interface AddSessionPersonasProps {
   sessionId: number;
   allPersonas: PersonaWithAttributes[];
   existingPersonaIds: number[];
+  folderTree: PersonaFolderTreeNode[];
 }
 
 /**
@@ -29,12 +36,14 @@ export function AddSessionPersonas({
   sessionId,
   allPersonas,
   existingPersonaIds,
+  folderTree,
 }: AddSessionPersonasProps) {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [folderView, setFolderView] = useState<FolderView>({ type: "all" });
   const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
 
   const availablePersonas = useMemo(
@@ -42,9 +51,19 @@ export function AddSessionPersonas({
     [allPersonas, existingPersonaIds],
   );
 
+  const personaCounts = useMemo(
+    () => buildPersonaCounts(availablePersonas),
+    [availablePersonas],
+  );
+
+  const folderScopedPersonas = useMemo(
+    () => filterByFolderView(availablePersonas, folderView),
+    [availablePersonas, folderView],
+  );
+
   const filteredPersonas = useMemo(
-    () => filterPersonas(availablePersonas, filters),
-    [availablePersonas, filters],
+    () => filterPersonas(folderScopedPersonas, filters),
+    [folderScopedPersonas, filters],
   );
 
   const [activePersonaId, setActivePersonaId] = useState<number | null>(
@@ -95,6 +114,13 @@ export function AddSessionPersonas({
     return null;
   }
 
+  const emptyMessage =
+    folderView.type === "folder"
+      ? "No available personas in this folder."
+      : folderView.type === "unfiled"
+        ? "No available unfiled personas."
+        : "No available personas match your filters.";
+
   return (
     <div className="mb-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
       {!isExpanded ? (
@@ -138,22 +164,34 @@ export function AddSessionPersonas({
               )
             </legend>
 
-            <div className="mt-3 space-y-3">
-              <PersonaFilterBar
-                personas={availablePersonas}
-                filters={filters}
-                onFiltersChange={setFilters}
-                filteredCount={filteredPersonas.length}
-              />
+            <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
+              <div className="w-full shrink-0 lg:w-56">
+                <PersonaFolderNav
+                  tree={folderTree}
+                  view={folderView}
+                  onViewChange={setFolderView}
+                  personaCounts={personaCounts}
+                  readOnly
+                />
+              </div>
 
-              <PersonaMasterDetail
-                personas={filteredPersonas}
-                activePersonaId={activePersonaId}
-                onActivePersonaChange={setActivePersonaId}
-                selectedIds={selectedIds}
-                onToggleSelect={togglePersona}
-                emptyMessage="No available personas match your filters."
-              />
+              <div className="min-w-0 flex-1 space-y-3">
+                <PersonaFilterBar
+                  personas={folderScopedPersonas}
+                  filters={filters}
+                  onFiltersChange={setFilters}
+                  filteredCount={filteredPersonas.length}
+                />
+
+                <PersonaMasterDetail
+                  personas={filteredPersonas}
+                  activePersonaId={activePersonaId}
+                  onActivePersonaChange={setActivePersonaId}
+                  selectedIds={selectedIds}
+                  onToggleSelect={togglePersona}
+                  emptyMessage={emptyMessage}
+                />
+              </div>
             </div>
           </fieldset>
 

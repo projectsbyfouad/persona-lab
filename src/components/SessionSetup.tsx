@@ -3,33 +3,53 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
+import {
+  buildPersonaCounts,
+  filterByFolderView,
+  folderViewEmptyMessage,
+  type FolderView,
+} from "@/lib/persona-folder-view";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
-import type { PersonaWithAttributes } from "@/lib/types";
+import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
 
 interface SessionSetupProps {
   personas: PersonaWithAttributes[];
+  folderTree: PersonaFolderTreeNode[];
 }
 
-export function SessionSetup({ personas }: SessionSetupProps) {
+export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [folderView, setFolderView] = useState<FolderView>({ type: "all" });
   const [activePersonaId, setActivePersonaId] = useState<number | null>(
     personas[0]?.id ?? null,
   );
   const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
+
+  const personaCounts = useMemo(
+    () => buildPersonaCounts(personas),
+    [personas],
+  );
+
+  const folderScopedPersonas = useMemo(
+    () => filterByFolderView(personas, folderView),
+    [personas, folderView],
+  );
+
   const filteredPersonas = useMemo(
-    () => filterPersonas(personas, filters),
-    [personas, filters],
+    () => filterPersonas(folderScopedPersonas, filters),
+    [folderScopedPersonas, filters],
   );
 
   function togglePersona(personaId: number) {
@@ -78,6 +98,13 @@ export function SessionSetup({ personas }: SessionSetupProps) {
     }
   }
 
+  const emptyMessage =
+    folderView.type === "folder"
+      ? "No personas in this folder."
+      : folderView.type === "unfiled"
+        ? "No unfiled personas."
+        : folderViewEmptyMessage(folderView);
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -119,22 +146,34 @@ export function SessionSetup({ personas }: SessionSetupProps) {
           )
         </legend>
 
-        <div className="mt-3 space-y-3">
-          <PersonaFilterBar
-            personas={personas}
-            filters={filters}
-            onFiltersChange={setFilters}
-            filteredCount={filteredPersonas.length}
-          />
+        <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
+          <div className="w-full shrink-0 lg:w-56">
+            <PersonaFolderNav
+              tree={folderTree}
+              view={folderView}
+              onViewChange={setFolderView}
+              personaCounts={personaCounts}
+              readOnly
+            />
+          </div>
 
-          <PersonaMasterDetail
-            personas={filteredPersonas}
-            activePersonaId={activePersonaId}
-            onActivePersonaChange={setActivePersonaId}
-            selectedIds={selectedIds}
-            onToggleSelect={togglePersona}
-            emptyMessage="No personas match your filters. Try different keywords or clear the filters."
-          />
+          <div className="min-w-0 flex-1 space-y-3">
+            <PersonaFilterBar
+              personas={folderScopedPersonas}
+              filters={filters}
+              onFiltersChange={setFilters}
+              filteredCount={filteredPersonas.length}
+            />
+
+            <PersonaMasterDetail
+              personas={filteredPersonas}
+              activePersonaId={activePersonaId}
+              onActivePersonaChange={setActivePersonaId}
+              selectedIds={selectedIds}
+              onToggleSelect={togglePersona}
+              emptyMessage={emptyMessage}
+            />
+          </div>
         </div>
       </fieldset>
 

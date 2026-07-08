@@ -3,12 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import {
-  PersonaFolderNav,
-  type FolderView,
-} from "@/components/PersonaFolderNav";
+import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
+import {
+  buildPersonaCounts,
+  filterByFolderView,
+  folderViewEmptyMessage,
+  type FolderView,
+} from "@/lib/persona-folder-view";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
@@ -19,36 +22,6 @@ import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
 interface PersonaLibraryProps {
   personas: PersonaWithAttributes[];
   folderTree: PersonaFolderTreeNode[];
-}
-
-function filterByFolderView(
-  personas: PersonaWithAttributes[],
-  view: FolderView,
-): PersonaWithAttributes[] {
-  switch (view.type) {
-    case "all":
-      return personas;
-    case "unfiled":
-      return personas.filter((persona) => persona.folder_id == null);
-    case "folder":
-      return personas.filter((persona) => persona.folder_id === view.folderId);
-  }
-}
-
-function buildPersonaCounts(personas: PersonaWithAttributes[]) {
-  const byFolder: Record<number, number> = {};
-
-  for (const persona of personas) {
-    if (persona.folder_id != null) {
-      byFolder[persona.folder_id] = (byFolder[persona.folder_id] ?? 0) + 1;
-    }
-  }
-
-  return {
-    all: personas.length,
-    unfiled: personas.filter((persona) => persona.folder_id == null).length,
-    byFolder,
-  };
 }
 
 /**
@@ -82,7 +55,7 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
       ? "No personas in this folder yet. Generate some above and choose this folder, or move personas here later."
       : folderView.type === "unfiled"
         ? "No unfiled personas. Everything is organized into folders."
-        : "No personas match your filters. Try different keywords or clear the filters.";
+        : folderViewEmptyMessage(folderView);
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
