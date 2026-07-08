@@ -3,23 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import type { FolderView, PersonaFolderCounts } from "@/lib/persona-folder-view";
 import type { PersonaFolderTreeNode } from "@/lib/types";
 
-/** Which slice of the library the user is browsing. */
-export type FolderView =
-  | { type: "all" }
-  | { type: "unfiled" }
-  | { type: "folder"; folderId: number };
+export type { FolderView } from "@/lib/persona-folder-view";
 
 interface PersonaFolderNavProps {
   tree: PersonaFolderTreeNode[];
   view: FolderView;
   onViewChange: (view: FolderView) => void;
-  personaCounts: {
-    all: number;
-    unfiled: number;
-    byFolder: Record<number, number>;
-  };
+  personaCounts: PersonaFolderCounts;
+  /** When true, hide folder create/rename/delete — browse-only for session selection. */
+  readOnly?: boolean;
 }
 
 function findFolderNode(
@@ -120,6 +115,7 @@ export function PersonaFolderNav({
   view,
   onViewChange,
   personaCounts,
+  readOnly = false,
 }: PersonaFolderNavProps) {
   const router = useRouter();
   const [isCreating, setIsCreating] = useState(false);
@@ -360,6 +356,7 @@ export function PersonaFolderNav({
         </ul>
       ) : null}
 
+      {!readOnly ? (
       <div className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800">
         {isCreating ? (
           <form onSubmit={handleCreateFolder} className="space-y-2">
@@ -408,8 +405,9 @@ export function PersonaFolderNav({
           </button>
         )}
       </div>
+      ) : null}
 
-      {view.type === "folder" && selectedFolder ? (
+      {!readOnly && view.type === "folder" && selectedFolder ? (
         <div className="mt-4 space-y-3 border-t border-stone-100 pt-4 dark:border-stone-800">
           {isRenaming ? (
             <form onSubmit={handleRename} className="space-y-2">
