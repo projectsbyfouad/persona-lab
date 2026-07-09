@@ -76,7 +76,7 @@ export function PersonaMasterDetail({
   return (
     <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:max-h-[calc(100vh-14rem)] lg:flex-row lg:items-stretch">
       <div className="flex max-h-72 min-h-0 flex-col overflow-hidden border-b border-stone-200 dark:border-stone-700 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
-        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <ul className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {personas.map((persona, index) => {
             const isActive = persona.id === activePersonaId;
             const isSelected = selectedIds?.includes(persona.id) ?? false;
@@ -120,7 +120,7 @@ export function PersonaMasterDetail({
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
+        <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
           {activePersona ? (
             <PersonaDetailContent persona={activePersona} />
           ) : (

@@ -172,7 +172,7 @@ export function ResearchChat({
             <div
               role="tablist"
               aria-label="Persona chat threads"
-              className="flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
+              className="scrollbar-subtle flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
             >
               {personas.map((persona) => {
                 const isActive = persona.id === activePersonaId;
@@ -207,7 +207,7 @@ export function ResearchChat({
               role="tabpanel"
               id={`persona-panel-${activePersonaId}`}
               aria-labelledby={`persona-tab-${activePersonaId}`}
-              className="max-h-[32rem] space-y-4 overflow-y-auto px-5 py-5"
+              className="scrollbar-subtle max-h-[32rem] space-y-4 overflow-y-auto px-5 py-5"
             >
               {threadMessages.length === 0 ? (
                 <p className="text-sm text-stone-500 dark:text-stone-400">
@@ -275,7 +275,7 @@ export function ResearchChat({
           </section>
 
           <aside className="lg:sticky lg:top-6 lg:self-start">
-            <section className="max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
+            <section className="scrollbar-subtle max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
               {activePersona ? (
                 <PersonaDetailContent persona={activePersona} />
               ) : (

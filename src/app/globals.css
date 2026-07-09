@@ -7,6 +7,9 @@
   --background: #f5f1ea;
   --foreground: #1c1917;
   --focus-ring: #d97706;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #d6d3d1;
+  --scrollbar-thumb-hover: #a8a29e;
   color-scheme: light;
 }
 
@@ -14,6 +17,8 @@
   --background: #1c1917;
   --foreground: #f5f1ea;
   --focus-ring: #f59e0b;
+  --scrollbar-thumb: #57534e;
+  --scrollbar-thumb-hover: #78716c;
   color-scheme: dark;
 }
 
@@ -31,6 +36,45 @@ body {
 @layer base {
   a {
     text-decoration: none;
+  }
+
+  /*
+   * Thin, rounded scrollbars that match stone surfaces and pill-shaped controls.
+   * Applied to the viewport (html), textareas, and .scrollbar-subtle scroll regions.
+   */
+  html,
+  textarea,
+  .scrollbar-subtle {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  html::-webkit-scrollbar,
+  textarea::-webkit-scrollbar,
+  .scrollbar-subtle::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  html::-webkit-scrollbar-track,
+  textarea::-webkit-scrollbar-track,
+  .scrollbar-subtle::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  html::-webkit-scrollbar-thumb,
+  textarea::-webkit-scrollbar-thumb,
+  .scrollbar-subtle::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+
+  html::-webkit-scrollbar-thumb:hover,
+  textarea::-webkit-scrollbar-thumb:hover,
+  .scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
   }
 
   /* Visible keyboard focus for interactive controls (WCAG 2.4.7). */

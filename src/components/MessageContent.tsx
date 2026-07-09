@@ -77,7 +77,7 @@ export function MessageContent({
       if (isBlock) {
         return (
           <code
-            className={`block overflow-x-auto rounded-lg p-3 font-mono text-[0.85em] ${
+            className={`scrollbar-subtle block overflow-x-auto rounded-lg p-3 font-mono text-[0.85em] ${
               tone === "dark" ? "bg-white/10" : "bg-stone-200/60 text-stone-800 dark:bg-stone-700/60 dark:text-stone-200"
             }`}
           >
