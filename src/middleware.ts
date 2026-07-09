@@ -13,6 +13,7 @@ import {
  * Why: Credentials live in Railway env vars; only the login page and auth endpoints
  * are public when auth env vars are configured.
  * How: Matcher covers every path except static assets; /login and /api/auth stay open.
+ * Icons and manifest are public so bookmarks and favicons work before login.
  */
 export async function middleware(request: NextRequest) {
   if (!isAuthEnabled()) {
@@ -42,6 +43,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sitemap.xml|robots.txt).*)",
   ],
 };
