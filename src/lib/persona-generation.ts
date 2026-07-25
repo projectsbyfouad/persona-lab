@@ -1,9 +1,4 @@
-import {
-  anthropicSamplingParams,
-  getAnthropicClient,
-  getAnthropicModel,
-  getAnthropicResponseText,
-} from "@/lib/anthropic";
+import { generateText } from "@/lib/gemini";
 import type {
   AttributeCategory,
   CreatePersonaAttributeInput,
@@ -50,10 +45,10 @@ interface RawGenerationResponse {
 }
 
 /**
- * Generate multiple fictional personas from a plain-language brief via Claude.
+ * Generate multiple fictional personas from a plain-language brief via Gemini.
  *
  * Why: Researchers need diverse cohorts quickly without hand-authoring each profile.
- * How: Single JSON-only Claude call; validates and normalizes fields before DB insert.
+ * How: Single JSON-mode Gemini call; validates and normalizes fields before DB insert.
  */
 export async function generatePersonasFromDescription(
   count: number,
@@ -67,9 +62,6 @@ export async function generatePersonasFromDescription(
   if (!trimmedDescription) {
     throw new Error("Describe the personas you want to create");
   }
-
-  const anthropic = getAnthropicClient();
-  const model = getAnthropicModel();
 
   const systemPrompt = [
     "You create fictional user personas for synthetic user research.",
@@ -97,30 +89,27 @@ export async function generatePersonasFromDescription(
     trimmedDescription,
   ].join("\n");
 
-  const completion = await anthropic.messages.create({
-    model,
-    max_tokens: 4000,
-    ...anthropicSamplingParams(model, 0.9),
+  const content = await generateText({
     system: systemPrompt,
-    messages: [
-      { role: "user", content: userPrompt },
-    ],
+    messages: [{ role: "user", content: userPrompt }],
+    maxTokens: 4000,
+    temperature: 0.9,
+    json: true,
   });
 
-  const content = getAnthropicResponseText(completion);
   if (!content) {
-    throw new Error("Anthropic returned an empty response");
+    throw new Error("Gemini returned an empty response");
   }
 
   let parsed: RawGenerationResponse;
   try {
     parsed = JSON.parse(content) as RawGenerationResponse;
   } catch {
-    throw new Error("Anthropic returned invalid JSON");
+    throw new Error("Gemini returned invalid JSON");
   }
 
   if (!Array.isArray(parsed.personas) || parsed.personas.length === 0) {
-    throw new Error("Anthropic did not return any personas");
+    throw new Error("Gemini did not return any personas");
   }
 
   const personas = parsed.personas.map(normalizeGeneratedPersona);
@@ -136,7 +125,7 @@ export async function generatePersonasFromDescription(
 
 function normalizeGeneratedPersona(raw: unknown): CreatePersonaInput {
   if (!raw || typeof raw !== "object") {
-    throw new Error("Invalid persona object in Anthropic response");
+    throw new Error("Invalid persona object in Gemini response");
   }
 
   const persona = raw as RawGeneratedPersona;

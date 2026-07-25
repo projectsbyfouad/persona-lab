@@ -32,7 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_persona_folders_parent
 -- ---------------------------------------------------------------------------
 -- Personas
 -- Core demographic and narrative fields. Structured columns are filterable;
--- narrative fields (backstory, motivations, biases) are enriched via Claude.
+-- narrative fields (backstory, motivations, biases) are enriched via Gemini.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS personas (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

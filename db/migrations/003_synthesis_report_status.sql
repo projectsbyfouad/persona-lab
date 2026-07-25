@@ -2,7 +2,7 @@
 -- client disconnects.
 --
 -- Why: Group synthesis may take minutes; the HTTP request should return
---      immediately while Claude calls finish server-side.
+--      immediately while Gemini calls finish server-side.
 -- How: status column drives UI polling; report stays NULL until completed.
 
 ALTER TABLE synthesis_reports
