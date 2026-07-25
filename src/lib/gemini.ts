@@ -1,29 +1,35 @@
 import { GoogleGenAI } from "@google/genai";
 
 /**
- * Gemini client for persona simulation and research summarization.
+ * Vertex AI Gemini client for persona simulation and research summarization.
  *
- * Why: Persona Lab uses Gemini for fictional persona generation, simulated
- * feedback, and cross-persona synthesis in Railway-hosted environments.
- * How: Reads GEMINI_API_KEY and optional GEMINI_MODEL from the environment.
+ * Why: Persona Lab uses Gemini on GCP Vertex AI for fictional persona
+ * generation, simulated feedback, and cross-persona synthesis.
+ * How: Authenticates with a Vertex API key (express mode) via VERTEX_API_KEY
+ * and optional GEMINI_MODEL from the environment.
  */
 export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.VERTEX_API_KEY;
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not set");
+    throw new Error("VERTEX_API_KEY is not set");
   }
 
-  return new GoogleGenAI({ apiKey });
+  // vertexai: true routes requests to Vertex AI express mode with an API key
+  // instead of the consumer Gemini API (Google AI Studio).
+  return new GoogleGenAI({
+    vertexai: true,
+    apiKey,
+  });
 }
 
 /**
  * Resolve the Gemini model used for all generation calls.
  *
  * Why: Keeping the model in one place makes Railway/local configuration simple
- * while defaulting new installs to a capable Flash model for latency and cost.
+ * while defaulting to Gemini 3.5 Flash on Vertex AI.
  */
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+  return process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
 }
 
 export type GeminiChatRole = "user" | "assistant";

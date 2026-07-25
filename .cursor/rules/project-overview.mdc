@@ -12,19 +12,19 @@ Personal AI experimentation app for **synthetic user research**. Fictional perso
 ## Core Features
 
 1. **Persona database** — dozens (or more) reusable personas with structured attributes (age, gender, values, preferences, pain points, etc.)
-2. **Gemini integration** — persona generation, enrichment, simulated responses, and research summarization via the Gemini API
+2. **Vertex AI Gemini integration** — persona generation, enrichment, simulated responses, and research summarization via GCP Vertex AI
 3. **Chat interface** — ask research questions; app queries relevant personas and returns synthesized summaries of simulated feedback
 
 ## Architecture
 
 ```
 Chat UI (Next.js) → App (Railway) → PostgreSQL (Railway-managed)
-                                  → Gemini API
+                                  → GCP Vertex AI (Gemini)
 ```
 
 - **Deployment**: Railway — Next.js app service + managed Postgres plugin
 - **Database**: PostgreSQL — schema in `db/schema.sql`; connect via `DATABASE_URL` (Railway-injected)
-- **AI**: Gemini API — use `GEMINI_API_KEY`; optional `GEMINI_MODEL` (default `gemini-2.5-flash`)
+- **AI**: Vertex AI Gemini — use `VERTEX_API_KEY`; optional `GEMINI_MODEL` (default `gemini-3.5-flash`)
 
 ### PostgreSQL schema
 
@@ -43,7 +43,7 @@ Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
 ### Required environment variables
 
 - `DATABASE_URL` — from Railway Postgres (do not hardcode)
-- `GEMINI_API_KEY` — from Google AI Studio (set in Railway Variables or local `.env`)
+- `VERTEX_API_KEY` — Vertex AI API key / express mode key (set in Railway Variables or local `.env`)
 
 ## Design Priorities
 

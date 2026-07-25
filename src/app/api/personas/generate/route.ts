@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       error instanceof Error ? error.message : "Failed to generate personas";
 
     if (
-      message.includes("GEMINI_API_KEY") ||
+      message.includes("VERTEX_API_KEY") ||
       message.includes("Describe the personas") ||
       message.includes("Count must be") ||
       message.includes("Expected") ||
