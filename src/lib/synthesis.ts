@@ -20,7 +20,7 @@ function isStaleProcessing(report: SynthesisReport): boolean {
 }
 
 /**
- * Whether a report still needs background Claude work.
+ * Whether a report still needs background Gemini work.
  */
 export function synthesisReportNeedsProcessing(
   report: SynthesisReport,

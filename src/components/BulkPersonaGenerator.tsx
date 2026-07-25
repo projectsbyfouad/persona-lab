@@ -88,7 +88,7 @@ export function BulkPersonaGenerator({
         Generate personas in bulk
       </h2>
       <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-        Describe the kind of fictional users you want. Claude will create distinct
+        Describe the kind of fictional users you want. Gemini will create distinct
         profiles and add them to your library.
       </p>
 

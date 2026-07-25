@@ -10,7 +10,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.110.0",
+    "@google/genai": "^2.13.0",
     "@tailwindcss/oxide-linux-x64-gnu": "^4.1.11",
     "@tailwindcss/oxide-linux-x64-musl": "^4.1.11",
     "@tailwindcss/postcss": "^4.1.11",

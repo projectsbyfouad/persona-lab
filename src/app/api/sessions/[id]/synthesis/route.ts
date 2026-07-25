@@ -69,7 +69,7 @@ export async function POST(
 
     const result = await startGroupSynthesis(sessionId, question);
 
-    // Continue Claude work after the response so the client can navigate away.
+    // Continue Gemini work after the response so the client can navigate away.
     after(async () => {
       try {
         await processGroupSynthesis(result.report.id);

@@ -1,9 +1,4 @@
-import {
-  anthropicSamplingParams,
-  getAnthropicClient,
-  getAnthropicModel,
-  getAnthropicResponseText,
-} from "@/lib/anthropic";
+import { generateText } from "@/lib/gemini";
 import {
   buildPersonaPromptContext,
   getPersonasByIds,
@@ -29,7 +24,7 @@ import type {
  * Simulate a single persona's reply within one chat thread.
  *
  * Why: Each persona has its own conversation tab instead of a shared broadcast thread.
- * How: Stores a user message tagged to the persona, prompts Claude with thread history, stores the reply.
+ * How: Stores a user message tagged to the persona, prompts Gemini with thread history, stores the reply.
  */
 export async function runResearchTurn(
   sessionId: number,
@@ -60,12 +55,7 @@ export async function runResearchTurn(
     personaId,
   });
 
-  const anthropic = getAnthropicClient();
-  const model = getAnthropicModel();
-
   const content = await simulatePersonaResponse(
-    anthropic,
-    model,
     persona,
     userQuestion,
     session.topic,
@@ -94,7 +84,7 @@ export async function runResearchTurn(
 /**
  * Enqueue a group synthesis run and return the pending report immediately.
  *
- * Why: The UI should not block on N+1 Claude calls; processing continues server-side.
+ * Why: The UI should not block on N+1 Gemini calls; processing continues server-side.
  * How: Creates a pending DB row; callers schedule processGroupSynthesis separately.
  */
 export async function startGroupSynthesis(
@@ -124,7 +114,7 @@ export async function startGroupSynthesis(
 }
 
 /**
- * Run the Claude work for a pending synthesis report and persist results.
+ * Run the Gemini work for a pending synthesis report and persist results.
  *
  * Why: Long-running synthesis must survive page navigation and HTTP timeouts.
  * How: Loads the pending row, queries each persona, synthesizes, then marks completed.
@@ -156,14 +146,10 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     }
 
     const personas = await getPersonasByIds(session.persona_ids);
-    const anthropic = getAnthropicClient();
-    const model = getAnthropicModel();
 
     const personaResponses = await Promise.all(
       personas.map(async (persona) => {
         const content = await simulatePersonaResponse(
-          anthropic,
-          model,
           persona,
           existingReport.question,
           session.topic,
@@ -179,8 +165,6 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     );
 
     const reportContent = await synthesizePersonaResponses(
-      anthropic,
-      model,
       session.topic,
       existingReport.question,
       personaResponses,
@@ -223,8 +207,6 @@ export async function runGroupSynthesis(
 }
 
 async function simulatePersonaResponse(
-  anthropic: ReturnType<typeof getAnthropicClient>,
-  model: string,
   persona: PersonaWithAttributes,
   question: string,
   topic: string | null,
@@ -264,23 +246,17 @@ async function simulatePersonaResponse(
     content: `${topicPrefix}${question}`,
   });
 
-  const response = await anthropic.messages.create({
-    model,
-    max_tokens: 1000,
-    ...anthropicSamplingParams(model, 0.8),
+  const content = await generateText({
     system: systemPrompt,
     messages: chatMessages,
+    maxTokens: 1000,
+    temperature: 0.8,
   });
 
-  return (
-    getAnthropicResponseText(response).trim() ||
-    "I don't have a strong opinion on that."
-  );
+  return content || "I don't have a strong opinion on that.";
 }
 
 async function synthesizePersonaResponses(
-  anthropic: ReturnType<typeof getAnthropicClient>,
-  model: string,
   topic: string | null,
   question: string,
   personaResponses: Array<{
@@ -301,10 +277,7 @@ async function synthesizePersonaResponses(
     "Write clearly for a product team. Use short sections and bullet points when helpful.",
   ].join("\n");
 
-  const response = await anthropic.messages.create({
-    model,
-    max_tokens: 2000,
-    ...anthropicSamplingParams(model, 0.4),
+  const content = await generateText({
     system: systemPrompt,
     messages: [
       {
@@ -322,10 +295,9 @@ async function synthesizePersonaResponses(
           .join("\n"),
       },
     ],
+    maxTokens: 2000,
+    temperature: 0.4,
   });
 
-  return (
-    getAnthropicResponseText(response).trim() ||
-    "No synthesis report could be generated."
-  );
+  return content || "No synthesis report could be generated.";
 }

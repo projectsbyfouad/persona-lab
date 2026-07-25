@@ -2,7 +2,7 @@
 
 End-to-end guide to deploy Persona Lab entirely on **Railway** — no local install, `.env` file, or localhost testing required. Everything happens in GitHub, the Railway dashboard, and your production URL.
 
-**Stack:** Next.js · PostgreSQL (Railway) · Anthropic API · Railway deployment
+**Stack:** Next.js · PostgreSQL (Railway) · Gemini API · Railway deployment
 
 ---
 
@@ -14,19 +14,19 @@ You need three accounts and a copy of this repository on GitHub.
 |-------------|---------|
 | [GitHub](https://github.com/) account | Source repo Railway deploys from |
 | [Railway](https://railway.com/) account | Hosts the app and managed Postgres |
-| [Anthropic](https://console.anthropic.com/) account | Persona simulation and summarization |
+| [Google AI Studio](https://aistudio.google.com/) account | Persona simulation and summarization |
 
 **Repository:** Use [projectsbyfouad/persona-lab](https://github.com/projectsbyfouad/persona-lab) or fork it to your own GitHub account. Railway connects directly to GitHub — you do not need to clone or run the project on your machine.
 
 ---
 
-## Step 2 — Create an Anthropic API key
+## Step 2 — Create a Gemini API key
 
-1. Go to [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys).
-2. Create a new secret key.
+1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+2. Create a new API key.
 3. Copy it somewhere safe temporarily — you will paste it into Railway Variables in Step 5.
 
-Optional: decide which Claude model to use. The app defaults to `claude-sonnet-5` when `ANTHROPIC_MODEL` is unset. Set `ANTHROPIC_MODEL` in Railway if you need a versioned model id.
+Optional: decide which Gemini model to use. The app defaults to `gemini-2.5-flash` when `GEMINI_MODEL` is unset. Set `GEMINI_MODEL` in Railway if you need a different model id.
 
 ---
 
@@ -67,14 +67,14 @@ Reference the Postgres `DATABASE_URL` so Railway injects it into the app:
 
 Alternatively: Postgres service → **Connect** → follow Railway’s steps to expose `DATABASE_URL` to the app service.
 
-### Set Anthropic variables
+### Set Gemini variables
 
 In the same **Variables** panel, add:
 
 | Variable | Required | Value |
 |----------|----------|-------|
-| `ANTHROPIC_API_KEY` | Yes | Your Anthropic secret key from Step 2 |
-| `ANTHROPIC_MODEL` | No | e.g. `claude-sonnet-5` (default if omitted) |
+| `GEMINI_API_KEY` | Yes | Your Gemini API key from Step 2 |
+| `GEMINI_MODEL` | No | e.g. `gemini-2.5-flash` (default if omitted) |
 
 Do not commit API keys to Git. Railway Variables are the only place secrets belong for this deployment path.
 
@@ -111,7 +111,7 @@ After variables are set and the database is initialized:
 1. Open the **app service** → **Deployments**.
 2. Click **Redeploy** on the latest deployment (or push a trivial commit to trigger a new build).
 
-This ensures the running app has `DATABASE_URL`, `ANTHROPIC_API_KEY`, and a populated database.
+This ensures the running app has `DATABASE_URL`, `GEMINI_API_KEY`, and a populated database.
 
 ---
 
@@ -143,7 +143,7 @@ Use only your Railway URL — not `localhost`.
 4. Ask a question (e.g. “Would you pay $15/month for this app?”).
 5. Confirm persona responses appear, followed by a synthesized summary.
 
-If personas fail to load, confirm Step 6 completed and `DATABASE_URL` is linked (Step 5). If chat fails, confirm `ANTHROPIC_API_KEY` is set and redeploy.
+If personas fail to load, confirm Step 6 completed and `DATABASE_URL` is linked (Step 5). If chat fails, confirm `GEMINI_API_KEY` is set and redeploy.
 
 ---
 
@@ -151,11 +151,11 @@ If personas fail to load, confirm Step 6 completed and `DATABASE_URL` is linked 
 
 - [ ] App service and Postgres are in the same Railway project
 - [ ] `DATABASE_URL` is referenced from the linked Postgres service
-- [ ] `ANTHROPIC_API_KEY` is set in Railway Variables
+- [ ] `GEMINI_API_KEY` is set in Railway Variables
 - [ ] `db/schema.sql` and `db/seed.sql` have been run against production Postgres
 - [ ] `/personas` shows 12 personas on the public Railway URL
 - [ ] Research session creates successfully on the public URL
-- [ ] Claude responses return without 500 errors
+- [ ] Gemini responses return without 500 errors
 - [ ] Summary appears in the chat and sidebar
 - [ ] No secrets appear in the browser, deploy logs, or Git history
 
@@ -173,7 +173,7 @@ persona-lab/
 ├── src/
 │   ├── app/                # Pages and API routes
 │   ├── components/         # UI components
-│   └── lib/                # DB, Anthropic, research logic
+│   └── lib/                # DB, Gemini, research logic
 ├── railway.toml            # Railway deploy config (Nixpacks, start command)
 └── package.json
 ```
@@ -183,17 +183,17 @@ persona-lab/
 | Problem | Likely cause | Fix |
 |---------|--------------|-----|
 | “DATABASE_URL is not set” | Postgres not linked to app | Add `${{Postgres.DATABASE_URL}}` (or equivalent) in app Variables; redeploy |
-| “ANTHROPIC_API_KEY is not set” | Missing API key | Set in app service **Variables**; redeploy |
+| “GEMINI_API_KEY is not set” | Missing API key | Set in app service **Variables**; redeploy |
 | Empty persona library | Schema/seed not run | Re-run `db/schema.sql` and `db/seed.sql` in Railway Postgres **Data** / Query |
 | Build fails on Railway | Node or dependency issue | Check deploy logs; Railway/Nixpacks uses Node 20+ for Next.js |
-| 500 errors on `/research` | Invalid Anthropic key or quota | Verify key in Railway Variables; check Anthropic Console usage |
+| 500 errors on `/research` | Invalid Gemini key or quota | Verify key in Railway Variables; check Google AI Studio usage |
 | App deploys but pages error | DB init before redeploy | Complete Step 6, then redeploy (Step 7) |
 
 ## Next steps
 
 - Add more personas in `db/seed.sql` (edit on GitHub, re-run seed SQL in Railway) or via a future admin UI
-- Enrich persona backstories with Claude batch jobs
-- Experiment with different `ANTHROPIC_MODEL` values in Railway Variables
+- Enrich persona backstories with Gemini batch jobs
+- Experiment with different `GEMINI_MODEL` values in Railway Variables
 - Compare persona reactions across multiple research sessions
 
 ---
