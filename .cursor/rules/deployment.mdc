@@ -1,0 +1,65 @@
+---
+description: Railway deployment, managed Postgres, env vars, and database initialization
+alwaysApply: true
+---
+
+# Deployment — Railway
+
+Persona Lab runs entirely on **Railway**: a Next.js app service plus a **managed PostgreSQL** plugin in the same project.
+
+```
+GitHub push → Railway (Nixpacks build) → Next.js app → PostgreSQL (Railway-managed)
+                                                    → GCP Vertex AI (Gemini)
+```
+
+## Railway Services
+
+| Service | Role |
+|---------|------|
+| **App** | Next.js — built via Nixpacks (`railway.toml`), started with `npm run db:init && npm run start` |
+| **Postgres** | Managed PostgreSQL — schema in `db/schema.sql`, seed in `db/seed.sql` |
+
+Keep both services in the **same Railway project** so `DATABASE_URL` can be referenced across services.
+
+## Environment Variables
+
+Set in Railway Variables — never commit secrets.
+
+| Variable | Required | Source / notes |
+|----------|----------|----------------|
+| `DATABASE_URL` | Yes | Reference from Postgres service, e.g. `${{Postgres.DATABASE_URL}}` |
+| `VERTEX_API_KEY` | Yes | GCP Vertex AI express-mode API key |
+| `GEMINI_MODEL` | No | Defaults to `gemini-3.5-flash` |
+| `AUTH_USERNAME` | Prod | Login username (all three auth vars required to enable auth) |
+| `AUTH_PASSWORD` | Prod | Login password |
+| `AUTH_SECRET` | Prod | Cookie signing secret (e.g. `openssl rand -hex 32`) |
+
+Local dev: copy vars into `.env` (gitignored). Auth is skipped when auth env vars are unset.
+
+## Database
+
+- **Schema**: `db/schema.sql` — personas, attributes, sessions, messages, synthesis tables
+- **Seed**: `db/seed.sql` — initial persona data
+- **Init on deploy**: `scripts/init-db.mjs` runs via `npm run db:init` before `next start`
+- **Connection**: `src/lib/db.ts` — lazy pool; SSL auto-detected from connection string (public Railway URLs need TLS; `*.railway.internal` and localhost do not)
+
+Manual init (Railway dashboard SQL editor or local `psql`):
+
+```bash
+psql "$DATABASE_URL" -f db/schema.sql
+psql "$DATABASE_URL" -f db/seed.sql
+```
+
+## Deploy Flow
+
+1. Push to the GitHub branch Railway watches (typically `main`)
+2. Railway runs `npm install` → `npm run build` → `npm run db:init && npm run start`
+3. Verify at the Railway-generated URL
+
+Full walkthrough: `docs/build-guide.md`
+
+## When Implementing
+
+- Use `DATABASE_URL` for all DB access — no hardcoded connection strings
+- Schema changes belong in `db/schema.sql`; update `scripts/init-db.mjs` if init logic changes
+- Test SSL behavior when changing connection handling (`resolvePgSsl` in `src/lib/db.ts`)

@@ -1,0 +1,56 @@
+---
+description: Vertex AI Gemini integration, model config, and AI-powered features
+alwaysApply: true
+---
+
+# AI Integrations — Vertex AI Gemini
+
+All LLM calls go through **GCP Vertex AI** (express mode) via the `@google/genai` SDK. There is no OpenAI or Google AI Studio path.
+
+## Client & Configuration
+
+| Item | Location | Details |
+|------|----------|---------|
+| Client | `src/lib/gemini.ts` | `GoogleGenAI({ vertexai: true, apiKey })` |
+| API key | `VERTEX_API_KEY` env var | Required — throws if unset |
+| Model | `GEMINI_MODEL` env var | Default: `gemini-3.5-flash` |
+| Shared helper | `generateText()` | Single completion path for all features |
+
+`generateText()` accepts `system`, `messages`, `maxTokens`, `temperature`, and optional `json: true` for structured JSON output (`responseMimeType: application/json`).
+
+## AI-Powered Features
+
+### 1. Bulk persona generation
+
+- **Module**: `src/lib/persona-generation.ts`
+- **API**: `POST /api/personas/generate`
+- **UI**: `BulkPersonaGenerator`
+- **Behavior**: One JSON-mode Gemini call from a plain-language brief; returns 1–20 distinct personas with structured fields and attributes; validates and normalizes before DB insert
+
+### 2. Per-persona chat simulation
+
+- **Module**: `src/lib/research.ts` → `runResearchTurn()`
+- **API**: `POST /api/sessions/[id]/chat`
+- **UI**: `ResearchChat`
+- **Behavior**: Each persona has its own thread. Gemini stays in character (first person, 2–4 sentences, no markdown). Uses persona profile + thread history + session topic. Temperature 0.8, max 1000 tokens
+
+### 3. Group synthesis
+
+- **Module**: `src/lib/research.ts` → `startGroupSynthesis()` / `processGroupSynthesis()`
+- **API**: `POST /api/sessions/[id]/synthesis`
+- **UI**: `ResearchSynthesis`
+- **Behavior**: Background job — queries each session persona independently, then a second Gemini call synthesizes themes/agreements/disagreements across responses. Temperature 0.4, max 2000 tokens. Status tracked in `synthesis_reports` / `synthesis_responses` tables
+
+## Prompt Conventions
+
+- **Persona simulation**: system prompt includes `buildPersonaPromptContext()` output; never break character or mention being AI
+- **Synthesis**: analyst persona — structured report with themes, risks, opportunities
+- **Generation**: JSON-only output with explicit schema in system prompt; no markdown fences
+
+## When Implementing
+
+- Route all new LLM calls through `generateText()` in `src/lib/gemini.ts` — do not instantiate separate clients
+- Keep model selection in env vars, not hardcoded in feature modules
+- Long-running multi-persona work should use the async pattern (pending DB row + background processing), not block HTTP responses
+- Document non-obvious prompt decisions per code-documentation-standards rule
+- Handle missing `VERTEX_API_KEY` gracefully in API routes (return 503 with clear message)

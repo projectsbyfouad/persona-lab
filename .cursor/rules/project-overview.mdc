@@ -12,7 +12,7 @@ Personal AI experimentation app for **synthetic user research**. Fictional perso
 ## Core Features
 
 1. **Persona database** — dozens (or more) reusable personas with structured attributes (age, gender, values, preferences, pain points, etc.)
-2. **Vertex AI Gemini integration** — persona generation, enrichment, simulated responses, and research summarization via GCP Vertex AI
+2. **Vertex AI Gemini integration** — persona generation, simulated responses, and research summarization (see `ai-integrations` rule)
 3. **Chat interface** — ask research questions; app queries relevant personas and returns synthesized summaries of simulated feedback
 
 ## Architecture
@@ -22,9 +22,7 @@ Chat UI (Next.js) → App (Railway) → PostgreSQL (Railway-managed)
                                   → GCP Vertex AI (Gemini)
 ```
 
-- **Deployment**: Railway — Next.js app service + managed Postgres plugin
-- **Database**: PostgreSQL — schema in `db/schema.sql`; connect via `DATABASE_URL` (Railway-injected)
-- **AI**: Vertex AI Gemini — use `VERTEX_API_KEY`; optional `GEMINI_MODEL` (default `gemini-3.5-flash`)
+See also: `git-workflow`, `deployment`, and `ai-integrations` rules for workflow, hosting, and LLM details.
 
 ### PostgreSQL schema
 
@@ -40,11 +38,6 @@ Structured columns on `personas` are for filtering; `persona_attributes` handles
 
 Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
 
-### Required environment variables
-
-- `DATABASE_URL` — from Railway Postgres (do not hardcode)
-- `VERTEX_API_KEY` — Vertex AI API key / express mode key (set in Railway Variables or local `.env`)
-
 ## Design Priorities
 
 - Structured persona data over free-form blobs — attributes should be queryable and comparable
@@ -54,7 +47,7 @@ Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
 
 ## When Implementing
 
-- Seed personas from structured attributes; use Gemini to enrich narrative fields (backstory, voice) without losing structured columns
+- Follow `git-workflow` for all code changes (branch first, ask before commit/merge/push)
+- Seed personas from structured attributes; use Gemini to enrich narrative fields without losing structured columns
 - Chat flows: select personas → prompt with persona context → collect responses → summarize across personas
-- Use Railway's `DATABASE_URL` for all database connections; support local dev via `.env`
 - Document non-obvious prompt or schema decisions per code-documentation-standards rule
