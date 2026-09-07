@@ -87,8 +87,13 @@ export function PersonaFilterMultiSelect({
         className={triggerClassName}
       >
         <span className="truncate">{getTriggerLabel()}</span>
-        <span aria-hidden className="shrink-0 text-stone-500 dark:text-stone-400">
-          {isOpen ? "▴" : "▾"}
+        <span
+          aria-hidden
+          className={`shrink-0 text-stone-500 transition-transform duration-200 dark:text-stone-400 ${
+            isOpen ? "rotate-180" : "rotate-0"
+          }`}
+        >
+          ▾
         </span>
       </button>
 
@@ -98,7 +103,7 @@ export function PersonaFilterMultiSelect({
           role="listbox"
           aria-multiselectable="true"
           aria-label={label}
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg dark:border-stone-700 dark:bg-stone-900"
+          className="custom-scrollbar absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg transition dark:border-stone-700 dark:bg-stone-900"
         >
           {options.map((option) => {
             const isSelected = selected.includes(option);

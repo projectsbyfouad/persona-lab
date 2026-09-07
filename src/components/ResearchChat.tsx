@@ -1,16 +1,22 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
+import { CharacterCounter } from "@/components/CharacterCounter";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { MessageContent } from "@/components/MessageContent";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
 import { ResearchSynthesis } from "@/components/ResearchSynthesis";
+import { useToast } from "@/components/ToastProvider";
 import { getThreadMessages } from "@/lib/thread-messages";
 import type {
   Message,
   PersonaWithAttributes,
   SynthesisReportWithResponses,
 } from "@/lib/types";
+
+const MAX_MESSAGE_LENGTH = 4000;
 
 type SessionMode = "conversations" | "synthesis";
 
@@ -27,12 +33,18 @@ export function ResearchChat({
   initialMessages,
   initialSynthesisReports,
 }: ResearchChatProps) {
+  const router = useRouter();
+  const { showToast } = useToast();
   const [messages, setMessages] = useState(initialMessages);
   const [sessionMode, setSessionMode] = useState<SessionMode>("conversations");
   const [activePersonaId, setActivePersonaId] = useState(personas[0]?.id ?? 0);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [personaToRemove, setPersonaToRemove] = useState<PersonaWithAttributes | null>(
+    null,
+  );
+  const [isRemovingPersona, setIsRemovingPersona] = useState(false);
   const threadScrollRef = useRef<HTMLDivElement>(null);
   const previousPersonaIdRef = useRef<number | null>(null);
 
@@ -54,9 +66,6 @@ export function ResearchChat({
     return counts;
   }, [messages, personas]);
 
-  // Keep the latest message in view when the thread grows or the active persona changes.
-  // Layout effect + instant scroll on persona switch avoids painting the thread at the
-  // previous scroll position before animating to the bottom.
   useLayoutEffect(() => {
     const container = threadScrollRef.current;
     if (!container) {
@@ -109,6 +118,40 @@ export function ResearchChat({
       );
     } finally {
       setIsSending(false);
+    }
+  }
+
+  async function handleRemovePersona() {
+    if (!personaToRemove || isRemovingPersona) {
+      return;
+    }
+
+    setIsRemovingPersona(true);
+
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/personas`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ personaIds: [personaToRemove.id] }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to remove persona from session");
+      }
+
+      showToast(`Removed ${personaToRemove.name} from this session.`, "success");
+      setPersonaToRemove(null);
+      router.refresh();
+    } catch (removeError) {
+      showToast(
+        removeError instanceof Error
+          ? removeError.message
+          : "Failed to remove persona",
+        "error",
+      );
+    } finally {
+      setIsRemovingPersona(false);
     }
   }
 
@@ -172,7 +215,7 @@ export function ResearchChat({
             <div
               role="tablist"
               aria-label="Persona chat threads"
-              className="flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
+              className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
             >
               {personas.map((persona) => {
                 const isActive = persona.id === activePersonaId;
@@ -189,7 +232,7 @@ export function ResearchChat({
                     onClick={() => setActivePersonaId(persona.id)}
                     className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition ${
                       isActive
-                        ? "border-amber-600 text-amber-800"
+                        ? "border-amber-600 text-amber-800 dark:text-amber-300"
                         : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
                     }`}
                   >
@@ -207,7 +250,7 @@ export function ResearchChat({
               role="tabpanel"
               id={`persona-panel-${activePersonaId}`}
               aria-labelledby={`persona-tab-${activePersonaId}`}
-              className="max-h-[32rem] space-y-4 overflow-y-auto px-5 py-5"
+              className="custom-scrollbar max-h-[32rem] space-y-4 overflow-y-auto px-5 py-5"
             >
               {threadMessages.length === 0 ? (
                 <p className="text-sm text-stone-500 dark:text-stone-400">
@@ -247,25 +290,27 @@ export function ResearchChat({
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
-                  // Enter sends; Shift+Enter inserts a newline (default textarea behavior).
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
                     event.currentTarget.form?.requestSubmit();
                   }
                 }}
                 rows={3}
+                maxLength={MAX_MESSAGE_LENGTH}
                 placeholder={
                   activePersona
                     ? `Message ${activePersona.name}…`
                     : "Type your message…"
                 }
-                className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+                disabled={isSending}
+                className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
               />
-              {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+              <CharacterCounter value={input} maxLength={MAX_MESSAGE_LENGTH} />
+              {error ? <p className="mt-2 text-sm text-red-600" role="alert">{error}</p> : null}
               <button
                 type="submit"
                 disabled={isSending || !input.trim()}
-                className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
+                className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 active:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
               >
                 {isSending
                   ? "Waiting for reply…"
@@ -274,10 +319,23 @@ export function ResearchChat({
             </form>
           </section>
 
-          <aside className="lg:sticky lg:top-6 lg:self-start">
-            <section className="max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <section className="custom-scrollbar max-h-[calc(100vh-8rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
               {activePersona ? (
-                <PersonaDetailContent persona={activePersona} />
+                <>
+                  <PersonaDetailContent persona={activePersona} />
+                  {personas.length > 1 ? (
+                    <div className="mt-6 border-t border-stone-200 pt-4 dark:border-stone-700">
+                      <button
+                        type="button"
+                        onClick={() => setPersonaToRemove(activePersona)}
+                        className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 active:bg-red-100 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
+                      >
+                        Remove from session
+                      </button>
+                    </div>
+                  ) : null}
+                </>
               ) : (
                 <p className="text-sm text-stone-500 dark:text-stone-400">
                   Select a persona to view their profile.
@@ -299,6 +357,24 @@ export function ResearchChat({
           />
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={personaToRemove != null}
+        title="Remove persona from session?"
+        description={
+          personaToRemove
+            ? `Remove ${personaToRemove.name} from this study? Their past messages in this session will remain, but you will no longer chat with them here.`
+            : ""
+        }
+        confirmLabel="Remove persona"
+        isConfirming={isRemovingPersona}
+        onConfirm={() => void handleRemovePersona()}
+        onCancel={() => {
+          if (!isRemovingPersona) {
+            setPersonaToRemove(null);
+          }
+        }}
+      />
     </div>
   );
 }

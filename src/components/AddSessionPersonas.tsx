@@ -127,7 +127,7 @@ export function AddSessionPersonas({
         <button
           type="button"
           onClick={() => setIsExpanded(true)}
-          className="text-sm font-medium text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+          className="text-sm font-medium text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
         >
           + Add personas to this session
         </button>
@@ -149,7 +149,7 @@ export function AddSessionPersonas({
                 setSelectedIds([]);
                 setError(null);
               }}
-              className="text-sm text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
+              className="text-sm text-stone-500 transition hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
             >
               Cancel
             </button>

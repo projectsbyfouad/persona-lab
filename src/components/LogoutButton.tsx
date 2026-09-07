@@ -5,31 +5,51 @@ import { useState } from "react";
 
 /**
  * Clears the auth cookie and returns the user to the login page.
+ *
+ * Why: Sign-out is a session-ending action and must be visually distinct from nav links.
+ * How: POSTs to /api/auth/logout, then redirects; shows loading and error states.
  */
-export function LogoutButton() {
+export function LogoutButton({ className = "" }: { className?: string }) {
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleLogout() {
     setIsLoggingOut(true);
+    setError(null);
+
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) {
+        throw new Error("Could not sign out. Please try again.");
+      }
+
       router.push("/login");
       router.refresh();
-    } catch {
+    } catch (logoutError) {
+      setError(
+        logoutError instanceof Error ? logoutError.message : "Could not sign out.",
+      );
       setIsLoggingOut(false);
     }
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleLogout}
-      disabled={isLoggingOut}
-      aria-label="Sign out of Persona Lab"
-      className="rounded-full px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 hover:text-stone-900 disabled:opacity-60 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100"
-    >
-      {isLoggingOut ? "Signing out…" : "Sign out"}
-    </button>
+    <div className={className}>
+      <button
+        type="button"
+        onClick={() => void handleLogout()}
+        disabled={isLoggingOut}
+        aria-label="Sign out of Persona Lab"
+        className="inline-flex min-h-12 items-center justify-center rounded-full px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 hover:text-red-700 active:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/50 dark:hover:text-red-300 md:min-h-0"
+      >
+        {isLoggingOut ? "Signing out…" : "Sign out"}
+      </button>
+      {error ? (
+        <p className="mt-1 text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }

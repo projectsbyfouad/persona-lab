@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
+
 import { ResearchHub } from "@/components/ResearchHub";
 import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas } from "@/lib/personas";
 import { listSessions } from "@/lib/sessions";
 import type { PersonaFolderTreeNode, PersonaWithAttributes, ResearchSession } from "@/lib/types";
+
+export const metadata: Metadata = {
+  title: "Research — Persona Lab",
+  description: "Start research sessions and chat with synthetic personas",
+};
 
 // Always load research data at request time — the DB is not reachable during `next build`.
 export const dynamic = "force-dynamic";

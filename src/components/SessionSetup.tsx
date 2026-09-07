@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
+import { CharacterCounter } from "@/components/CharacterCounter";
 import {
   buildPersonaCounts,
   filterByFolderView,
@@ -18,6 +19,9 @@ import {
   type PersonaFilters,
 } from "@/lib/persona-filters";
 import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+
+const MAX_TITLE_LENGTH = 200;
+const MAX_TOPIC_LENGTH = 2000;
 
 interface SessionSetupProps {
   personas: PersonaWithAttributes[];
@@ -121,9 +125,12 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
+            maxLength={MAX_TITLE_LENGTH}
+            disabled={isCreating}
             placeholder="Pricing experiment"
-            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
+          <CharacterCounter value={title} maxLength={MAX_TITLE_LENGTH} />
         </label>
 
         <label className="block text-sm">
@@ -131,9 +138,12 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
           <input
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
+            maxLength={MAX_TOPIC_LENGTH}
+            disabled={isCreating}
             placeholder="Subscription pricing for a productivity app"
-            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
+          <CharacterCounter value={topic} maxLength={MAX_TOPIC_LENGTH} />
         </label>
       </div>
 

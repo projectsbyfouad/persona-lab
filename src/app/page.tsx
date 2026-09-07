@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Home — Persona Lab",
+  description: "Synthetic user research with AI personas",
+};
 
 const sections = [
   {

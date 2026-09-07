@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
+
 import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
 import { PersonaLibrary } from "@/components/PersonaLibrary";
 import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas } from "@/lib/personas";
 import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+
+export const metadata: Metadata = {
+  title: "Personas — Persona Lab",
+  description: "Browse and generate synthetic user personas for research studies",
+};
 
 // Always load personas at request time — the DB is not reachable during `next build`.
 export const dynamic = "force-dynamic";

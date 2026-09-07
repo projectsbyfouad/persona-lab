@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
+
 interface PersonaDeleteButtonProps {
   personaId: number;
   personaName: string;
@@ -12,7 +15,7 @@ interface PersonaDeleteButtonProps {
 }
 
 /**
- * Delete a persona from the library with a confirmation step.
+ * Delete a persona from the library with a confirmation modal.
  *
  * Why: Persona removal is destructive for future research; confirm before hiding
  * the profile from the library (soft delete via is_active).
@@ -25,7 +28,8 @@ export function PersonaDeleteButton({
   className,
 }: PersonaDeleteButtonProps) {
   const router = useRouter();
-  const [isConfirming, setIsConfirming] = useState(false);
+  const { showToast } = useToast();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,65 +47,55 @@ export function PersonaDeleteButton({
         throw new Error(data.error ?? "Failed to delete persona");
       }
 
+      setIsDialogOpen(false);
+      showToast(`Deleted "${personaName}" from the library.`, "success");
+
       if (onDeleted) {
         onDeleted();
       } else {
         router.refresh();
       }
     } catch (deleteError) {
-      setError(
+      const message =
         deleteError instanceof Error
           ? deleteError.message
-          : "Something went wrong",
-      );
-      setIsConfirming(false);
+          : "Something went wrong";
+      setError(message);
+      showToast(message, "error");
     } finally {
       setIsDeleting(false);
     }
-  }
-
-  if (isConfirming) {
-    return (
-      <div className={className}>
-        <p className="text-sm text-stone-600 dark:text-stone-400">
-          Delete &ldquo;{personaName}&rdquo;? They will be removed from the
-          library but past session history is preserved.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void handleDelete()}
-            disabled={isDeleting}
-            className="rounded-full bg-red-600 px-3 py-1 text-xs font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-red-400"
-          >
-            {isDeleting ? "Deleting..." : "Confirm delete"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIsConfirming(false);
-              setError(null);
-            }}
-            disabled={isDeleting}
-            className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 disabled:cursor-not-allowed dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
-          >
-            Cancel
-          </button>
-        </div>
-        {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
-      </div>
-    );
   }
 
   return (
     <div className={className}>
       <button
         type="button"
-        onClick={() => setIsConfirming(true)}
-        className="rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
+        onClick={() => setIsDialogOpen(true)}
+        className="rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 active:bg-red-100 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
       >
         Delete persona
       </button>
+      {error && !isDialogOpen ? (
+        <p className="mt-1 text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <ConfirmDialog
+        isOpen={isDialogOpen}
+        title="Delete persona?"
+        description={`Delete "${personaName}"? They will be removed from the library but past session history is preserved.`}
+        confirmLabel="Delete persona"
+        isConfirming={isDeleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => {
+          if (!isDeleting) {
+            setIsDialogOpen(false);
+            setError(null);
+          }
+        }}
+      />
     </div>
   );
 }

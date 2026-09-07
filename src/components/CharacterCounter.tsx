@@ -1,0 +1,21 @@
+interface CharacterCounterProps {
+  value: string;
+  maxLength: number;
+}
+
+/** Live character count for inputs and textareas with a maxLength constraint. */
+export function CharacterCounter({ value, maxLength }: CharacterCounterProps) {
+  const remaining = maxLength - value.length;
+  const isNearLimit = remaining <= 20;
+
+  return (
+    <p
+      className={`mt-1 text-xs ${
+        isNearLimit ? "text-amber-700 dark:text-amber-400" : "text-stone-400 dark:text-stone-500"
+      }`}
+      aria-live="polite"
+    >
+      {value.length}/{maxLength}
+    </p>
+  );
+}

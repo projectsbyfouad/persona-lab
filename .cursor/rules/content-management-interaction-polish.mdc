@@ -1,0 +1,43 @@
+---
+description: Content management, CRUD, modals, toasts, and interaction polish mandates
+globs: **/*.{tsx,css}
+alwaysApply: false
+---
+
+# Content Management & Interaction Polish Mandates
+
+## 1. Full CRUD Lifecycle Required
+
+Whenever a "Create" or "Add" feature is built for any data type, the following counterparts MUST be scaffolded in the same pass unless explicitly told otherwise:
+
+- **Edit/Update**: An accessible edit icon/button on every list item and detail view.
+- **Delete/Remove**: A delete icon/button on every list item and detail view. Do not omit this even for MVP/prototype code.
+- **Bulk Actions**: If a list/table view is being built, include checkboxes for multi-select delete/archive if the dataset implies multiple items will exist.
+
+## 2. NO Native Browser Dialogs
+
+Strictly forbidden: `window.confirm()`, `window.alert()`, and `window.prompt()`.
+
+- **Destructive actions** (delete, remove, revoke, sign out) MUST trigger a custom-styled confirmation Modal/Dialog component matching the app's design system.
+- **Notifications** (success, error, warning) MUST use an in-app Toast/Snackbar component, not `alert()`.
+- If no Modal or Toast component exists yet in the codebase, create a reusable one as part of the task rather than reaching for the native browser API as a shortcut.
+
+## 3. Destructive & Sensitive Action Styling
+
+Any button or menu item that performs a destructive, irreversible, or session-ending action must be visually distinct from primary/neutral actions:
+
+- **Delete/Remove/Revoke**: Red text or red background (e.g., `text-red-600` or a `variant="destructive"` button style).
+- **Sign Out/Log Out**: Should be visually separated from other menu items (e.g., a divider line above it) and use a muted or warning color—never styled identically to a primary navigation link.
+- **Irreversible actions** (e.g., "Delete Account", "Clear All Data") require a heavier confirmation step: either a modal requiring the user to type the item's name, or a double-confirmation click.
+
+## 4. Custom Scrollbar Styling
+
+Any scrollable container (modals, sidebars, chat windows, dropdown menus, long lists) must include custom scrollbar styling consistent with the app's theme (e.g., via `scrollbar-width`, `::-webkit-scrollbar`, or a Tailwind scrollbar plugin) rather than shipping with default OS/browser scrollbars.
+
+## 5. Other Commonly Skipped Details (Check by Default)
+
+- **Empty inputs/textareas**: Always include a `placeholder` with helpful example text, not just a label.
+- **Character limits**: If a field has a max length, show a live character counter.
+- **Copy-to-clipboard actions**: Include a brief visual confirmation (icon swap or tooltip "Copied!") rather than a silent copy.
+- **Favicons & Page Titles**: Dynamic page titles should update based on context (e.g., "Editing: [Item Name]"), not stay static.
+- **Focus trapping**: Modals must trap focus and close on `Escape` key press or backdrop click.

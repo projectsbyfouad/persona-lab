@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { CharacterCounter } from "@/components/CharacterCounter";
 import { MessageContent } from "@/components/MessageContent";
 import type {
   PersonaWithAttributes,
   SynthesisReportStatus,
   SynthesisReportWithResponses,
 } from "@/lib/types";
+
+const MAX_SYNTHESIS_QUESTION_LENGTH = 2000;
 
 interface ResearchSynthesisProps {
   sessionId: number;
@@ -157,14 +160,17 @@ export function ResearchSynthesis({
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             rows={3}
+            maxLength={MAX_SYNTHESIS_QUESTION_LENGTH}
+            disabled={isSubmitting}
             placeholder="e.g. How would you react to a $15/month subscription for this feature?"
-            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
-          {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+          <CharacterCounter value={question} maxLength={MAX_SYNTHESIS_QUESTION_LENGTH} />
+          {error ? <p className="mt-2 text-sm text-red-600" role="alert">{error}</p> : null}
           <button
             type="submit"
             disabled={isSubmitting || !question.trim()}
-            className="mt-3 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 disabled:cursor-not-allowed disabled:bg-amber-400"
+            className="mt-3 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 active:bg-amber-950 disabled:cursor-not-allowed disabled:bg-amber-400 dark:disabled:bg-amber-900/50"
           >
             {isSubmitting
               ? "Starting synthesis…"

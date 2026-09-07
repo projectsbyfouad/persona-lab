@@ -43,3 +43,39 @@ body {
     outline-offset: 2px;
   }
 }
+
+/* Themed scrollbars for sidebars, chat threads, dropdowns, and modals. */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #a8a29e transparent;
+}
+
+.dark .custom-scrollbar {
+  scrollbar-color: #57534e transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #d6d3d1;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #a8a29e;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #57534e;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #78716c;
+}

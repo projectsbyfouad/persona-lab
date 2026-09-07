@@ -3,10 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { CharacterCounter } from "@/components/CharacterCounter";
 import { PersonaFolderPicker } from "@/components/PersonaFolderPicker";
+import { useToast } from "@/components/ToastProvider";
 import type { PersonaFolderTreeNode } from "@/lib/types";
 
 const MAX_BULK_COUNT = 20;
+const MAX_DESCRIPTION_LENGTH = 2000;
 
 interface BulkPersonaGeneratorProps {
   folderTree: PersonaFolderTreeNode[];
@@ -25,12 +28,12 @@ export function BulkPersonaGenerator({
   defaultFolderId = null,
 }: BulkPersonaGeneratorProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [count, setCount] = useState(3);
   const [description, setDescription] = useState("");
   const [folderId, setFolderId] = useState<number | null>(defaultFolderId);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,7 +44,6 @@ export function BulkPersonaGenerator({
 
     setIsGenerating(true);
     setError(null);
-    setSuccessMessage(null);
 
     try {
       const response = await fetch("/api/personas/generate", {
@@ -63,17 +65,19 @@ export function BulkPersonaGenerator({
         ? data.personas.length
         : count;
 
-      setSuccessMessage(
+      showToast(
         `Created ${createdCount} persona${createdCount === 1 ? "" : "s"}.`,
+        "success",
       );
       setDescription("");
       router.refresh();
     } catch (submitError) {
-      setError(
+      const message =
         submitError instanceof Error
           ? submitError.message
-          : "Something went wrong",
-      );
+          : "Something went wrong";
+      setError(message);
+      showToast(message, "error");
     } finally {
       setIsGenerating(false);
     }
@@ -101,7 +105,9 @@ export function BulkPersonaGenerator({
             max={MAX_BULK_COUNT}
             value={count}
             onChange={(event) => setCount(Number(event.target.value))}
-            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            placeholder="3"
+            disabled={isGenerating}
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
           <span className="mt-1 block text-xs text-stone-400 dark:text-stone-500">
             Up to {MAX_BULK_COUNT}
@@ -114,9 +120,12 @@ export function BulkPersonaGenerator({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={4}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            disabled={isGenerating}
             placeholder="e.g. Five suburban parents in their 30s–40s who are skeptical of subscription apps but care about family budgeting and privacy."
-            className="mt-2 w-full resize-y rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            className="mt-2 w-full resize-y rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
+          <CharacterCounter value={description} maxLength={MAX_DESCRIPTION_LENGTH} />
         </label>
       </div>
 
@@ -128,15 +137,12 @@ export function BulkPersonaGenerator({
         />
       </div>
 
-      {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
-      {successMessage ? (
-        <p className="mt-4 text-sm text-emerald-700 dark:text-emerald-400">{successMessage}</p>
-      ) : null}
+      {error ? <p className="mt-4 text-sm text-red-600" role="alert">{error}</p> : null}
 
       <button
         type="submit"
         disabled={!description.trim() || isGenerating}
-        className="mt-6 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
+        className="mt-6 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 active:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
       >
         {isGenerating ? "Generating personas..." : "Generate personas"}
       </button>

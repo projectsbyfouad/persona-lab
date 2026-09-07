@@ -1,0 +1,39 @@
+---
+description: UI/UX and code quality mandates for interactive elements and async flows
+globs: **/*.{tsx,css}
+alwaysApply: false
+---
+
+# UI/UX & Code Quality Mandates
+
+## 1. No Shortcuts or Placeholders
+
+- NEVER write placeholder comments (e.g., `// TODO`, `// ... rest of your code ...`, `// implement later`).
+- Always output the complete, fully functional code block. If modifying a file, rewrite the entire relevant section to prevent broken imports or missing brackets.
+
+## 2. Interactive States & Micro-interactions
+
+Every interactive element (buttons, cards, links, inputs) MUST have defined:
+
+- **Hover states**: Subtle scale-up, background color shift, or shadow increase.
+- **Focus states**: High-visibility focus rings for keyboard navigation.
+- **Active/Pressed states**: Brief visual compression or color deepen.
+- **Disabled states**: Reduced opacity, `cursor: not-allowed`, and prevented click actions (crucial for submit buttons during loading).
+
+## 3. State Transitions & Motion
+
+- Elements must not abruptly "pop" in or out of existence. Use smooth CSS transitions (e.g., `transition: all 0.2s ease-in-out`) or lightweight animation utilities for layout shifts and conditional rendering.
+- Ensure all modal triggers, dropdowns, and collapsible sections glide smoothly open and closed.
+
+## 4. Async & Loading States
+
+For any asynchronous action (API call, form submission, page load):
+
+- Provide immediate visual feedback (e.g., a spinner, skeleton loader, or a "saving..." state on the button).
+- Disable buttons to prevent double-submissions.
+- Handle success and failure explicitly (e.g., toast notifications, inline error messages, or clear success checkmarks).
+
+## 5. Responsive Design & Touch Targets
+
+- Ensure designs are mobile-first and responsive without horizontal scrolling.
+- Touch/click targets must be a minimum of 48x48px on mobile layouts.

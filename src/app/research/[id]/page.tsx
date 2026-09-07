@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -12,6 +13,34 @@ import { getSessionById } from "@/lib/sessions";
 import { listSynthesisReports } from "@/lib/synthesis";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const sessionId = Number(id);
+
+  if (Number.isNaN(sessionId)) {
+    return { title: "Session — Persona Lab" };
+  }
+
+  try {
+    const session = await getSessionById(sessionId);
+    if (!session) {
+      return { title: "Session — Persona Lab" };
+    }
+
+    const title = session.title ?? `Session ${session.id}`;
+    return {
+      title: `${title} — Persona Lab`,
+      description: session.topic ?? "Research session with synthetic personas",
+    };
+  } catch {
+    return { title: "Session — Persona Lab" };
+  }
+}
 
 export default async function ResearchSessionPage({
   params,

@@ -222,3 +222,54 @@ export async function addSessionPersonas(
 
   return getSessionById(sessionId);
 }
+
+/**
+ * Unlink personas from an existing research session.
+ *
+ * Why: Studies may shrink — researchers may remove a perspective mid-session.
+ * How: Deletes from session_personas; requires at least one persona remain.
+ */
+export async function removeSessionPersonas(
+  sessionId: number,
+  personaIds: number[],
+): Promise<SessionWithDetails | null> {
+  const session = await getSessionById(sessionId);
+  if (!session) {
+    return null;
+  }
+
+  if (personaIds.length === 0) {
+    return session;
+  }
+
+  const remainingCount = session.persona_ids.filter(
+    (id) => !personaIds.includes(id),
+  ).length;
+
+  if (remainingCount === 0) {
+    throw new Error("A session must include at least one persona");
+  }
+
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+
+    for (const personaId of personaIds) {
+      await client.query(
+        `DELETE FROM session_personas
+         WHERE session_id = $1 AND persona_id = $2`,
+        [sessionId, personaId],
+      );
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return getSessionById(sessionId);
+}
