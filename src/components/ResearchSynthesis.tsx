@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
 import { MessageContent } from "@/components/MessageContent";
+import { useToast } from "@/components/ToastProvider";
+import {
+  downloadTextFile,
+  formatSynthesisReportAsCsv,
+  formatSynthesisReportAsMarkdown,
+} from "@/lib/synthesis-export";
 import type {
   PersonaWithAttributes,
   SynthesisReportStatus,
@@ -19,6 +25,7 @@ interface ResearchSynthesisProps {
 }
 
 const POLL_INTERVAL_MS = 3000;
+const SECONDS_PER_PERSONA_ESTIMATE = 4;
 
 function isInProgress(status: SynthesisReportStatus): boolean {
   return status === "pending" || status === "processing";
@@ -42,6 +49,7 @@ export function ResearchSynthesis({
   personas,
   initialReports,
 }: ResearchSynthesisProps) {
+  const { showToast } = useToast();
   const [reports, setReports] = useState(initialReports);
   const [activeReportId, setActiveReportId] = useState<number | null>(
     initialReports[0]?.id ?? null,
@@ -49,6 +57,9 @@ export function ResearchSynthesis({
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previousStatusByIdRef = useRef<Map<number, SynthesisReportStatus>>(
+    new Map(initialReports.map((report) => [report.id, report.status])),
+  );
 
   const hasInProgressReports = useMemo(
     () => reports.some((report) => isInProgress(report.status)),
@@ -64,6 +75,30 @@ export function ResearchSynthesis({
     () => reports.find((report) => report.id === activeReportId) ?? null,
     [reports, activeReportId],
   );
+
+  const estimatedSeconds = Math.max(
+    10,
+    personas.length * SECONDS_PER_PERSONA_ESTIMATE + 5,
+  );
+
+  useEffect(() => {
+    const previousStatuses = previousStatusByIdRef.current;
+
+    for (const report of reports) {
+      const previous = previousStatuses.get(report.id);
+      if (previous && isInProgress(previous) && !isInProgress(report.status)) {
+        if (report.status === "completed") {
+          showToast("Group synthesis report is ready.", "success");
+        } else if (report.status === "failed") {
+          showToast(
+            report.error_message ?? "Group synthesis failed.",
+            "error",
+          );
+        }
+      }
+      previousStatuses.set(report.id, report.status);
+    }
+  }, [reports, showToast]);
 
   useEffect(() => {
     if (!hasInProgressReports) {
@@ -123,9 +158,14 @@ export function ResearchSynthesis({
       }
 
       const newReport = data.report as SynthesisReportWithResponses;
+      previousStatusByIdRef.current.set(newReport.id, newReport.status);
       setReports((current) => [newReport, ...current]);
       setActiveReportId(newReport.id);
       setQuestion("");
+      showToast(
+        `Started synthesis across ${personas.length} personas (about ${estimatedSeconds}s).`,
+        "info",
+      );
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -165,7 +205,13 @@ export function ResearchSynthesis({
             placeholder="e.g. How would you react to a $15/month subscription for this feature?"
             className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
-          <CharacterCounter value={question} maxLength={MAX_SYNTHESIS_QUESTION_LENGTH} />
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-stone-400 dark:text-stone-500">
+              Estimated time: ~{estimatedSeconds} seconds for {personas.length}{" "}
+              {personas.length === 1 ? "persona" : "personas"}
+            </p>
+            <CharacterCounter value={question} maxLength={MAX_SYNTHESIS_QUESTION_LENGTH} />
+          </div>
           {error ? <p className="mt-2 text-sm text-red-600" role="alert">{error}</p> : null}
           <button
             type="submit"
@@ -178,7 +224,7 @@ export function ResearchSynthesis({
           </button>
         </form>
 
-        <div className="px-6 py-5">
+        <div className="px-6 py-5" aria-live="polite">
           {activeReport ? (
             <div className="space-y-6">
               <div>
@@ -191,13 +237,17 @@ export function ResearchSynthesis({
               </div>
 
               {isInProgress(activeReport.status) ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/50">
+                <div
+                  role="status"
+                  className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/50"
+                >
                   <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-                    Collecting feedback from {personas.length} personas…
+                    Collecting feedback from {personas.length} personas (usually ~{estimatedSeconds} seconds)…
                   </p>
                   <p className="mt-2 text-sm leading-6 text-amber-800/80 dark:text-amber-300/80">
-                    This runs in the background. You can switch tabs or leave
-                    this page — the report will appear here when it is ready.
+                    Each persona answers independently (~{SECONDS_PER_PERSONA_ESTIMATE}s per persona) before
+                    responses are synthesized. You can switch tabs or leave this
+                    page — you will get a notification here when the report is ready.
                   </p>
                 </div>
               ) : null}
@@ -217,9 +267,47 @@ export function ResearchSynthesis({
               {activeReport.status === "completed" && activeReport.report ? (
                 <>
                   <div className="rounded-xl border border-stone-200 bg-amber-50/40 p-5 dark:border-stone-700 dark:bg-amber-950/30">
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                      Synthesis report
-                    </p>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                        Synthesis report
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const markdown = formatSynthesisReportAsMarkdown(
+                              activeReport,
+                              personaNames,
+                            );
+                            downloadTextFile(
+                              `synthesis-report-${activeReport.id}.md`,
+                              markdown,
+                              "text/markdown;charset=utf-8",
+                            );
+                          }}
+                          className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+                        >
+                          Export Markdown
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const csv = formatSynthesisReportAsCsv(
+                              activeReport,
+                              personaNames,
+                            );
+                            downloadTextFile(
+                              `synthesis-report-${activeReport.id}.csv`,
+                              csv,
+                              "text/csv;charset=utf-8",
+                            );
+                          }}
+                          className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+                        >
+                          Export CSV
+                        </button>
+                      </div>
+                    </div>
                     <MessageContent content={activeReport.report} format="markdown" />
                   </div>
 

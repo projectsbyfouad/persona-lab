@@ -3,12 +3,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { CharacterCounter } from "@/components/CharacterCounter";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { MessageContent } from "@/components/MessageContent";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
+import { ResearchChatComposer } from "@/components/ResearchChatComposer";
 import { ResearchSynthesis } from "@/components/ResearchSynthesis";
+import { ResearchThreadMessageList } from "@/components/ResearchThreadMessageList";
 import { useToast } from "@/components/ToastProvider";
+import { handleTabListKeyDown } from "@/lib/tab-keyboard";
 import { getThreadMessages } from "@/lib/thread-messages";
 import type {
   Message,
@@ -16,9 +17,9 @@ import type {
   SynthesisReportWithResponses,
 } from "@/lib/types";
 
-const MAX_MESSAGE_LENGTH = 4000;
-
 type SessionMode = "conversations" | "synthesis";
+
+const SESSION_MODES: readonly SessionMode[] = ["conversations", "synthesis"];
 
 interface ResearchChatProps {
   sessionId: number;
@@ -40,6 +41,7 @@ export function ResearchChat({
   const [activePersonaId, setActivePersonaId] = useState(personas[0]?.id ?? 0);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [pendingPersonaIds, setPendingPersonaIds] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [personaToRemove, setPersonaToRemove] = useState<PersonaWithAttributes | null>(
     null,
@@ -52,6 +54,13 @@ export function ResearchChat({
     () => personas.find((persona) => persona.id === activePersonaId),
     [personas, activePersonaId],
   );
+
+  const activePersonaIndex = useMemo(
+    () => Math.max(0, personas.findIndex((persona) => persona.id === activePersonaId)),
+    [personas, activePersonaId],
+  );
+
+  const activeModeIndex = SESSION_MODES.indexOf(sessionMode);
 
   const threadMessages = useMemo(
     () => getThreadMessages(messages, activePersonaId),
@@ -66,6 +75,9 @@ export function ResearchChat({
     return counts;
   }, [messages, personas]);
 
+  const isWaitingInActiveThread =
+    isSending && pendingPersonaIds.includes(activePersonaId);
+
   useLayoutEffect(() => {
     const container = threadScrollRef.current;
     if (!container) {
@@ -79,24 +91,41 @@ export function ResearchChat({
       top: container.scrollHeight,
       behavior: personaChanged ? "instant" : "smooth",
     });
-  }, [threadMessages, activePersonaId]);
+  }, [threadMessages, activePersonaId, isWaitingInActiveThread]);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
+  async function handleSend(targetPersonaIds: number[]) {
     const question = input.trim();
-    if (!question || isSending || !activePersonaId) {
+    if (!question || isSending || targetPersonaIds.length === 0) {
       return;
     }
 
+    const baseOptimisticId = -Date.now();
+    const optimisticMessages: Message[] = targetPersonaIds.map(
+      (personaId, index) => ({
+        id: baseOptimisticId - index,
+        session_id: sessionId,
+        role: "user",
+        persona_id: personaId,
+        content: question,
+        created_at: new Date().toISOString(),
+      }),
+    );
+    const optimisticIds = new Set(optimisticMessages.map((msg) => msg.id));
+
     setIsSending(true);
+    setPendingPersonaIds(targetPersonaIds);
     setError(null);
+    setInput("");
+    setMessages((current) => [...current, ...optimisticMessages]);
 
     try {
       const response = await fetch(`/api/sessions/${sessionId}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: question, personaId: activePersonaId }),
+        body: JSON.stringify({
+          message: question,
+          personaIds: targetPersonaIds,
+        }),
       });
 
       const data = await response.json();
@@ -104,13 +133,34 @@ export function ResearchChat({
         throw new Error(data.error ?? "Failed to send message");
       }
 
+      const persistedUserMessages: Message[] = Array.isArray(data.userMessages)
+        ? data.userMessages
+        : data.userMessage
+          ? [data.userMessage]
+          : [];
+      const persistedPersonaMessages: Message[] = Array.isArray(
+        data.personaMessages,
+      )
+        ? data.personaMessages
+        : [];
+
       setMessages((current) => [
-        ...current,
-        data.userMessage,
-        ...data.personaMessages,
+        ...current.filter((message) => !optimisticIds.has(message.id)),
+        ...persistedUserMessages,
+        ...persistedPersonaMessages,
       ]);
-      setInput("");
+
+      if (targetPersonaIds.length > 1) {
+        showToast(
+          `Received replies from ${persistedPersonaMessages.length} personas.`,
+          "success",
+        );
+      }
     } catch (submitError) {
+      setMessages((current) =>
+        current.filter((message) => !optimisticIds.has(message.id)),
+      );
+      setInput((current) => (current ? current : question));
       setError(
         submitError instanceof Error
           ? submitError.message
@@ -118,6 +168,7 @@ export function ResearchChat({
       );
     } finally {
       setIsSending(false);
+      setPendingPersonaIds([]);
     }
   }
 
@@ -160,11 +211,15 @@ export function ResearchChat({
       <div
         role="tablist"
         aria-label="Session mode"
+        onKeyDown={(event) =>
+          handleTabListKeyDown(event, SESSION_MODES, activeModeIndex, setSessionMode)
+        }
         className="flex gap-1 border-b border-stone-200 dark:border-stone-700"
       >
         <button
           type="button"
           role="tab"
+          tabIndex={sessionMode === "conversations" ? 0 : -1}
           aria-selected={sessionMode === "conversations"}
           aria-controls="session-mode-conversations"
           id="session-tab-conversations"
@@ -180,6 +235,7 @@ export function ResearchChat({
         <button
           type="button"
           role="tab"
+          tabIndex={sessionMode === "synthesis" ? 0 : -1}
           aria-selected={sessionMode === "synthesis"}
           aria-controls="session-mode-synthesis"
           id="session-tab-synthesis"
@@ -201,20 +257,28 @@ export function ResearchChat({
           aria-labelledby="session-tab-conversations"
           className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]"
         >
-          <section className="rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
+          <section className="flex flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
             <div className="border-b border-stone-100 px-5 py-4 dark:border-stone-800">
               <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Persona conversations
               </h2>
               <p className="text-sm text-stone-500 dark:text-stone-400">
-                Chat with each persona in their own thread. Switch tabs to compare
-                perspectives.
+                Chat with each persona in their own thread, or send a message to
+                multiple selected personas at once.
               </p>
             </div>
 
             <div
               role="tablist"
               aria-label="Persona chat threads"
+              onKeyDown={(event) =>
+                handleTabListKeyDown(
+                  event,
+                  personas,
+                  activePersonaIndex,
+                  (persona) => setActivePersonaId(persona.id),
+                )
+              }
               className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
             >
               {personas.map((persona) => {
@@ -226,6 +290,7 @@ export function ResearchChat({
                     key={persona.id}
                     type="button"
                     role="tab"
+                    tabIndex={isActive ? 0 : -1}
                     aria-selected={isActive}
                     aria-controls={`persona-panel-${persona.id}`}
                     id={`persona-tab-${persona.id}`}
@@ -245,82 +310,27 @@ export function ResearchChat({
               })}
             </div>
 
-            <div
-              ref={threadScrollRef}
-              role="tabpanel"
-              id={`persona-panel-${activePersonaId}`}
-              aria-labelledby={`persona-tab-${activePersonaId}`}
-              className="custom-scrollbar max-h-[32rem] space-y-4 overflow-y-auto px-5 py-5"
-            >
-              {threadMessages.length === 0 ? (
-                <p className="text-sm text-stone-500 dark:text-stone-400">
-                  Start a conversation with{" "}
-                  {activePersona?.name ?? "this persona"}. Ask how they would react
-                  to an idea, feature, or message.
-                </p>
-              ) : (
-                threadMessages.map((message) => (
-                  <article
-                    key={message.id}
-                    className={`rounded-xl px-4 py-3 text-sm leading-6 ${
-                      message.role === "user"
-                        ? "ml-8 bg-stone-900 text-white dark:bg-amber-800"
-                        : "mr-8 border border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
-                    }`}
-                  >
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
-                      {message.role === "user" ? "You" : activePersona?.name}
-                    </p>
-                    <MessageContent
-                      content={message.content}
-                      format="plain"
-                      tone={message.role === "user" ? "dark" : "light"}
-                    />
-                  </article>
-                ))
-              )}
-            </div>
+            <ResearchThreadMessageList
+              threadScrollRef={threadScrollRef}
+              activePersonaId={activePersonaId}
+              activePersona={activePersona}
+              threadMessages={threadMessages}
+              isWaitingInActiveThread={isWaitingInActiveThread}
+            />
 
-            <form onSubmit={handleSubmit} className="border-t border-stone-100 p-5 dark:border-stone-800">
-              <label htmlFor="research-question" className="sr-only">
-                Message for {activePersona?.name ?? "persona"}
-              </label>
-              <textarea
-                id="research-question"
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-                rows={3}
-                maxLength={MAX_MESSAGE_LENGTH}
-                placeholder={
-                  activePersona
-                    ? `Message ${activePersona.name}…`
-                    : "Type your message…"
-                }
-                disabled={isSending}
-                className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
-              />
-              <CharacterCounter value={input} maxLength={MAX_MESSAGE_LENGTH} />
-              {error ? <p className="mt-2 text-sm text-red-600" role="alert">{error}</p> : null}
-              <button
-                type="submit"
-                disabled={isSending || !input.trim()}
-                className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 active:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
-              >
-                {isSending
-                  ? "Waiting for reply…"
-                  : `Send to ${activePersona?.name ?? "persona"}`}
-              </button>
-            </form>
+            <ResearchChatComposer
+              personas={personas}
+              activePersona={activePersona}
+              input={input}
+              onInputChange={setInput}
+              isSending={isSending}
+              error={error}
+              onSend={(targetIds) => void handleSend(targetIds)}
+            />
           </section>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <section className="custom-scrollbar max-h-[calc(100vh-8rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
+            <section className="custom-scrollbar max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
               {activePersona ? (
                 <>
                   <PersonaDetailContent persona={activePersona} />

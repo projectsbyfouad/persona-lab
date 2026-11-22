@@ -7,7 +7,8 @@
     "build": "next build",
     "db:init": "node scripts/init-db.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --import ./scripts/ts-alias-loader.mjs --test src/lib/__tests__/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
@@ -16,7 +17,7 @@
     "@tailwindcss/postcss": "^4.1.11",
     "lightningcss-linux-x64-gnu": "^1.32.0",
     "lightningcss-linux-x64-musl": "^1.32.0",
-    "next": "^15.5.0",
+    "next": "^15.5.29",
     "next-themes": "^0.4.6",
     "pg": "^8.16.3",
     "react": "^19.1.0",
@@ -24,6 +25,11 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "tailwindcss": "^4.1.11"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.33"
+    }
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",

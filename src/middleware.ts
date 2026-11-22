@@ -14,9 +14,18 @@ import {
  * are public when auth env vars are configured.
  * How: Matcher covers every path except static assets; /login and /api/auth stay open.
  * Icons and manifest are public so bookmarks and favicons work before login.
+ * Fails closed in production: if auth env vars are missing, every route returns 503
+ * instead of silently exposing personas and research data.
  */
 export async function middleware(request: NextRequest) {
   if (!isAuthEnabled()) {
+    if (process.env.NODE_ENV === "production") {
+      return new NextResponse("Authentication is not configured for this deployment.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+
     return NextResponse.next();
   }
 

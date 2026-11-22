@@ -21,12 +21,14 @@ function normalizeFolder(folder: PersonaFolder): PersonaFolder {
   };
 }
 
+const FOLDER_COLUMNS = `id, name, parent_id, created_at, updated_at`;
+
 /**
  * Load all folders ordered for stable tree construction.
  */
 export async function listFolders(): Promise<PersonaFolder[]> {
   const result = await getPool().query<PersonaFolder>(
-    `SELECT *
+    `SELECT ${FOLDER_COLUMNS}
      FROM persona_folders
      ORDER BY name ASC`,
   );
@@ -88,7 +90,7 @@ export function buildFolderTree(folders: PersonaFolder[]): PersonaFolderTreeNode
  */
 export async function getFolderById(id: number): Promise<PersonaFolder | null> {
   const result = await getPool().query<PersonaFolder>(
-    `SELECT * FROM persona_folders WHERE id = $1`,
+    `SELECT ${FOLDER_COLUMNS} FROM persona_folders WHERE id = $1`,
     [id],
   );
 

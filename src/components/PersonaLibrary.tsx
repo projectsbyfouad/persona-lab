@@ -1,8 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
 import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
@@ -13,10 +14,13 @@ import {
   type FolderView,
 } from "@/lib/persona-folder-view";
 import {
-  EMPTY_PERSONA_FILTERS,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
+import {
+  buildPersonaLibrarySearchParams,
+  parsePersonaLibrarySearchParams,
+} from "@/lib/persona-url-state";
 import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
 
 interface PersonaLibraryProps {
@@ -25,14 +29,94 @@ interface PersonaLibraryProps {
 }
 
 /**
- * Client-side persona browser with folder navigation, filtering, and master-detail layout.
+ * Client-side persona browser with folder navigation, filtering, URL-synced state,
+ * and master-detail layout.
  */
 export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
   const router = useRouter();
-  const [folderView, setFolderView] = useState<FolderView>({ type: "all" });
-  const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
-  const [activePersonaId, setActivePersonaId] = useState<number | null>(
-    personas[0]?.id ?? null,
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const initialUrlState = useMemo(
+    () => parsePersonaLibrarySearchParams(searchParams, personas[0]?.id ?? null),
+    [searchParams, personas],
+  );
+
+  const [folderView, setFolderViewState] = useState<FolderView>(
+    initialUrlState.folderView,
+  );
+  const [filters, setFiltersState] = useState<PersonaFilters>(
+    initialUrlState.filters,
+  );
+  const [activePersonaId, setActivePersonaIdState] = useState<number | null>(
+    initialUrlState.activePersonaId,
+  );
+
+  // Sync local state when the user navigates via browser Back/Forward.
+  useEffect(() => {
+    const parsed = parsePersonaLibrarySearchParams(
+      searchParams,
+      personas[0]?.id ?? null,
+    );
+    setFolderViewState(parsed.folderView);
+    setFiltersState(parsed.filters);
+    setActivePersonaIdState(parsed.activePersonaId);
+  }, [searchParams, personas]);
+
+  const syncUrl = useCallback(
+    (nextState: {
+      folderView: FolderView;
+      filters: PersonaFilters;
+      activePersonaId: number | null;
+    }) => {
+      const nextParams = buildPersonaLibrarySearchParams(nextState);
+      const queryString = nextParams.toString();
+      const currentQueryString = searchParams.toString();
+
+      if (queryString === currentQueryString) {
+        return;
+      }
+
+      const nextHref = queryString ? `${pathname}?${queryString}` : pathname;
+      router.replace(nextHref, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
+  const handleFolderViewChange = useCallback(
+    (nextFolderView: FolderView) => {
+      setFolderViewState(nextFolderView);
+      syncUrl({
+        folderView: nextFolderView,
+        filters,
+        activePersonaId,
+      });
+    },
+    [activePersonaId, filters, syncUrl],
+  );
+
+  const handleFiltersChange = useCallback(
+    (nextFilters: PersonaFilters) => {
+      setFiltersState(nextFilters);
+      syncUrl({
+        folderView,
+        filters: nextFilters,
+        activePersonaId,
+      });
+    },
+    [activePersonaId, folderView, syncUrl],
+  );
+
+  const handleActivePersonaChange = useCallback(
+    (nextPersonaId: number) => {
+      setActivePersonaIdState(nextPersonaId);
+      syncUrl({
+        folderView,
+        filters,
+        activePersonaId: nextPersonaId,
+      });
+    },
+    [filters, folderView, syncUrl],
   );
 
   const folderScopedPersonas = useMemo(
@@ -50,6 +134,9 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
     [personas],
   );
 
+  const activeFolderId =
+    folderView.type === "folder" ? folderView.folderId : null;
+
   const emptyMessage =
     folderView.type === "folder"
       ? "No personas in this folder yet. Generate some above and choose this folder, or move personas here later."
@@ -58,33 +145,41 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
         : folderViewEmptyMessage(folderView);
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <div className="w-full shrink-0 lg:w-56">
-        <PersonaFolderNav
-          tree={folderTree}
-          view={folderView}
-          onViewChange={setFolderView}
-          personaCounts={personaCounts}
-        />
-      </div>
+    <div className="space-y-6">
+      <BulkPersonaGenerator
+        folderTree={folderTree}
+        defaultFolderId={activeFolderId}
+        defaultOpen={personas.length === 0}
+      />
 
-      <div className="min-w-0 flex-1 space-y-4">
-        <PersonaFilterBar
-          personas={folderScopedPersonas}
-          filters={filters}
-          onFiltersChange={setFilters}
-          filteredCount={filteredPersonas.length}
-        />
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="w-full shrink-0 lg:w-56">
+          <PersonaFolderNav
+            tree={folderTree}
+            view={folderView}
+            onViewChange={handleFolderViewChange}
+            personaCounts={personaCounts}
+          />
+        </div>
 
-        <PersonaMasterDetail
-          personas={filteredPersonas}
-          activePersonaId={activePersonaId}
-          onActivePersonaChange={setActivePersonaId}
-          folderTree={folderTree}
-          onPersonaMoved={() => router.refresh()}
-          onPersonaDeleted={() => router.refresh()}
-          emptyMessage={emptyMessage}
-        />
+        <div className="min-w-0 flex-1 space-y-4">
+          <PersonaFilterBar
+            personas={folderScopedPersonas}
+            filters={filters}
+            onFiltersChange={handleFiltersChange}
+            filteredCount={filteredPersonas.length}
+          />
+
+          <PersonaMasterDetail
+            personas={filteredPersonas}
+            activePersonaId={activePersonaId}
+            onActivePersonaChange={handleActivePersonaChange}
+            folderTree={folderTree}
+            onPersonaMoved={() => router.refresh()}
+            onPersonaDeleted={() => router.refresh()}
+            emptyMessage={emptyMessage}
+          />
+        </div>
       </div>
     </div>
   );

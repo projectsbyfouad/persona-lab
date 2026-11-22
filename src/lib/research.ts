@@ -1,9 +1,17 @@
-import { generateText } from "@/lib/gemini";
+import {
+  generateText,
+  generateTextWithMetadata,
+  mapWithConcurrency,
+} from "@/lib/gemini";
 import {
   buildPersonaPromptContext,
   getPersonasByIds,
 } from "@/lib/personas";
-import { getSessionById, insertMessage } from "@/lib/sessions";
+import {
+  getSessionById,
+  getSessionTurnContext,
+  insertChatTurnPair,
+} from "@/lib/sessions";
 import {
   completeSynthesisReport,
   createPendingSynthesisReport,
@@ -12,7 +20,6 @@ import {
   synthesisReportNeedsProcessing,
   updateSynthesisReportStatus,
 } from "@/lib/synthesis";
-import { getThreadMessages } from "@/lib/thread-messages";
 import type {
   ChatResult,
   GroupSynthesisResult,
@@ -20,64 +27,98 @@ import type {
   PersonaWithAttributes,
 } from "@/lib/types";
 
+export const PERSONA_CHAT_PROMPT_VERSION = "persona-chat-v2";
+const GEMINI_CONCURRENCY_LIMIT = 3;
+
 /**
  * Simulate a single persona's reply within one chat thread.
  *
  * Why: Each persona has its own conversation tab instead of a shared broadcast thread.
- * How: Stores a user message tagged to the persona, prompts Gemini with thread history, stores the reply.
+ * How: Loads lightweight session context + recent thread messages once, prompts Gemini,
+ *      and atomically stores the user question, persona reply, and generation metadata.
  */
 export async function runResearchTurn(
   sessionId: number,
   userQuestion: string,
   personaId: number,
 ): Promise<ChatResult> {
-  const session = await getSessionById(sessionId);
-  if (!session) {
+  return runMultiPersonaResearchTurn(sessionId, userQuestion, [personaId]);
+}
+
+/**
+ * Simulate replies from one or more selected personas in parallel (bounded concurrency).
+ *
+ * Why: Researchers often want to pose the same question to a subset of session personas
+ *      without running a full group synthesis report.
+ * How: Validates membership once, loads each target persona's recent thread history,
+ *      queries Gemini with concurrency limit 3, and persists each (user, persona) pair.
+ */
+export async function runMultiPersonaResearchTurn(
+  sessionId: number,
+  userQuestion: string,
+  personaIds: number[],
+): Promise<ChatResult> {
+  const uniquePersonaIds = Array.from(new Set(personaIds));
+  if (uniquePersonaIds.length === 0) {
+    throw new Error("Select at least one persona");
+  }
+
+  const context = await getSessionTurnContext(sessionId, uniquePersonaIds);
+  if (!context) {
     throw new Error("Session not found");
   }
 
-  if (!session.persona_ids.includes(personaId)) {
-    throw new Error("Persona is not part of this session");
+  for (const personaId of uniquePersonaIds) {
+    if (!context.sessionPersonaIds.includes(personaId)) {
+      throw new Error("Persona is not part of this session");
+    }
   }
 
-  const personas = await getPersonasByIds([personaId]);
-  const persona = personas[0];
-  if (!persona) {
-    throw new Error("Persona not found");
+  const personas = await getPersonasByIds(uniquePersonaIds);
+  const personaById = new Map(personas.map((persona) => [persona.id, persona]));
+
+  for (const personaId of uniquePersonaIds) {
+    if (!personaById.has(personaId)) {
+      throw new Error("Persona not found");
+    }
   }
 
-  const threadHistory = getThreadMessages(session.messages, personaId);
+  const turnPairs = await mapWithConcurrency(
+    uniquePersonaIds,
+    GEMINI_CONCURRENCY_LIMIT,
+    async (personaId) => {
+      const persona = personaById.get(personaId)!;
+      const threadHistory = context.historyByPersonaId.get(personaId) ?? [];
 
-  const userMessage = await insertMessage({
-    sessionId,
-    role: "user",
-    content: userQuestion,
-    personaId,
-  });
+      const simulated = await simulatePersonaResponseWithMetadata(
+        persona,
+        userQuestion,
+        context.session.topic,
+        threadHistory,
+      );
 
-  const content = await simulatePersonaResponse(
-    persona,
-    userQuestion,
-    session.topic,
-    threadHistory,
+      return insertChatTurnPair({
+        sessionId,
+        personaId: persona.id,
+        userContent: userQuestion,
+        personaContent: simulated.content,
+        model: simulated.model,
+        temperature: simulated.temperature,
+        promptVersion: PERSONA_CHAT_PROMPT_VERSION,
+        inputTokens: simulated.inputTokens,
+        outputTokens: simulated.outputTokens,
+      });
+    },
   );
 
-  const personaMessage = await insertMessage({
-    sessionId,
-    role: "persona",
-    personaId: persona.id,
-    content,
-  });
-
-  const refreshedSession = await getSessionById(sessionId);
-  if (!refreshedSession) {
-    throw new Error("Session not found");
-  }
+  const userMessages = turnPairs.map((pair) => pair.userMessage);
+  const personaMessages = turnPairs.map((pair) => pair.personaMessage);
 
   return {
-    userMessage,
-    personaMessages: [personaMessage],
-    session: refreshedSession,
+    userMessage: userMessages[0],
+    userMessages,
+    personaMessages,
+    session: context.session,
   };
 }
 
@@ -96,12 +137,12 @@ export async function startGroupSynthesis(
     throw new Error("Question is required");
   }
 
-  const session = await getSessionById(sessionId);
-  if (!session) {
+  const context = await getSessionTurnContext(sessionId, [], 0);
+  if (!context) {
     throw new Error("Session not found");
   }
 
-  if (session.persona_ids.length === 0) {
+  if (context.sessionPersonaIds.length === 0) {
     throw new Error("No personas in this session");
   }
 
@@ -117,7 +158,8 @@ export async function startGroupSynthesis(
  * Run the Gemini work for a pending synthesis report and persist results.
  *
  * Why: Long-running synthesis must survive page navigation and HTTP timeouts.
- * How: Loads the pending row, queries each persona, synthesizes, then marks completed.
+ * How: Loads the pending row, queries each persona with bounded concurrency,
+ *      synthesizes, then marks completed.
  */
 export async function processGroupSynthesis(reportId: number): Promise<void> {
   const existingReport = await getSynthesisReportById(reportId);
@@ -127,8 +169,10 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
 
   if (
     existingReport.status !== "pending" &&
-    !(existingReport.status === "processing" &&
-      synthesisReportNeedsProcessing(existingReport))
+    !(
+      existingReport.status === "processing" &&
+      synthesisReportNeedsProcessing(existingReport)
+    )
   ) {
     return;
   }
@@ -147,9 +191,11 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
 
     const personas = await getPersonasByIds(session.persona_ids);
 
-    const personaResponses = await Promise.all(
-      personas.map(async (persona) => {
-        const content = await simulatePersonaResponse(
+    const personaResponses = await mapWithConcurrency(
+      personas,
+      GEMINI_CONCURRENCY_LIMIT,
+      async (persona) => {
+        const simulated = await simulatePersonaResponseWithMetadata(
           persona,
           existingReport.question,
           session.topic,
@@ -159,9 +205,9 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
         return {
           personaId: persona.id,
           personaName: persona.name,
-          content,
+          content: simulated.content,
         };
-      }),
+      },
     );
 
     const reportContent = await synthesizePersonaResponses(
@@ -206,12 +252,18 @@ export async function runGroupSynthesis(
   return { report: completedReport };
 }
 
-async function simulatePersonaResponse(
+async function simulatePersonaResponseWithMetadata(
   persona: PersonaWithAttributes,
   question: string,
   topic: string | null,
   threadHistory: Message[],
-): Promise<string> {
+): Promise<{
+  content: string;
+  model: string;
+  temperature: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+}> {
   const systemPrompt = [
     "You are simulating a fictional user persona for synthetic user research.",
     "Stay in character. Answer in first person. Be specific and opinionated.",
@@ -246,14 +298,20 @@ async function simulatePersonaResponse(
     content: `${topicPrefix}${question}`,
   });
 
-  const content = await generateText({
+  const result = await generateTextWithMetadata({
     system: systemPrompt,
     messages: chatMessages,
     maxTokens: 1000,
     temperature: 0.8,
   });
 
-  return content || "I don't have a strong opinion on that.";
+  return {
+    content: result.text || "I don't have a strong opinion on that.",
+    model: result.model,
+    temperature: result.temperature,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
+  };
 }
 
 async function synthesizePersonaResponses(

@@ -3,7 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import type { FolderView, PersonaFolderCounts } from "@/lib/persona-folder-view";
+import { PersonaFolderTree } from "@/components/PersonaFolderTree";
+import {
+  countPersonasInSubtree,
+  findFolderNode,
+  type FolderView,
+  type PersonaFolderCounts,
+} from "@/lib/persona-folder-view";
 import type { PersonaFolderTreeNode } from "@/lib/types";
 
 export type { FolderView } from "@/lib/persona-folder-view";
@@ -15,96 +21,6 @@ interface PersonaFolderNavProps {
   personaCounts: PersonaFolderCounts;
   /** When true, hide folder create/rename/delete — browse-only for session selection. */
   readOnly?: boolean;
-}
-
-function findFolderNode(
-  nodes: PersonaFolderTreeNode[],
-  folderId: number,
-): PersonaFolderTreeNode | null {
-  for (const node of nodes) {
-    if (node.id === folderId) {
-      return node;
-    }
-
-    const childMatch = findFolderNode(node.children, folderId);
-    if (childMatch) {
-      return childMatch;
-    }
-  }
-
-  return null;
-}
-
-/** Collect ids for a folder and every descendant in the in-memory tree. */
-function collectSubtreeFolderIds(
-  nodes: PersonaFolderTreeNode[],
-  folderId: number,
-): number[] {
-  function collectAllIds(node: PersonaFolderTreeNode): number[] {
-    return [node.id, ...node.children.flatMap(collectAllIds)];
-  }
-
-  const target = findFolderNode(nodes, folderId);
-  return target ? collectAllIds(target) : [folderId];
-}
-
-function countPersonasInSubtree(
-  folderId: number,
-  tree: PersonaFolderTreeNode[],
-  byFolder: Record<number, number>,
-): number {
-  const folderIds = collectSubtreeFolderIds(tree, folderId);
-  return folderIds.reduce((total, id) => total + (byFolder[id] ?? 0), 0);
-}
-
-function FolderTreeItem({
-  node,
-  depth,
-  view,
-  onViewChange,
-  personaCounts,
-}: {
-  node: PersonaFolderTreeNode;
-  depth: number;
-  view: FolderView;
-  onViewChange: (view: FolderView) => void;
-  personaCounts: PersonaFolderNavProps["personaCounts"];
-}) {
-  const isSelected =
-    view.type === "folder" && view.folderId === node.id;
-  const count = personaCounts.byFolder[node.id] ?? 0;
-
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onViewChange({ type: "folder", folderId: node.id })}
-        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
-          isSelected
-            ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
-            : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-        }`}
-        style={{ paddingLeft: `${8 + depth * 12}px` }}
-      >
-        <span className="truncate">{node.name}</span>
-        <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{count}</span>
-      </button>
-      {node.children.length > 0 ? (
-        <ul className="mt-0.5 space-y-0.5">
-          {node.children.map((child) => (
-            <FolderTreeItem
-              key={child.id}
-              node={child}
-              depth={depth + 1}
-              view={view}
-              onViewChange={onViewChange}
-              personaCounts={personaCounts}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
 }
 
 /**
@@ -134,8 +50,7 @@ export function PersonaFolderNav({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const parentIdForCreate =
-    view.type === "folder" ? view.folderId : null;
+  const parentIdForCreate = view.type === "folder" ? view.folderId : null;
 
   const selectedFolder =
     view.type === "folder" ? findFolderNode(tree, view.folderId) : null;
@@ -306,105 +221,66 @@ export function PersonaFolderNav({
 
   return (
     <nav className="flex flex-col rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
-      <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">Folders</h3>
+      <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">
+        Folders
+      </h3>
 
-      <ul className="mt-3 space-y-0.5">
-        <li>
-          <button
-            type="button"
-            onClick={() => onViewChange({ type: "all" })}
-            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
-              view.type === "all"
-                ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
-                : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-            }`}
-          >
-            <span>All personas</span>
-            <span className="text-xs text-stone-400 dark:text-stone-500">{personaCounts.all}</span>
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            onClick={() => onViewChange({ type: "unfiled" })}
-            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
-              view.type === "unfiled"
-                ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
-                : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
-            }`}
-          >
-            <span>Unfiled</span>
-            <span className="text-xs text-stone-400 dark:text-stone-500">
-              {personaCounts.unfiled}
-            </span>
-          </button>
-        </li>
-      </ul>
-
-      {tree.length > 0 ? (
-        <ul className="mt-2 space-y-0.5 border-t border-stone-100 pt-2 dark:border-stone-800">
-          {tree.map((node) => (
-            <FolderTreeItem
-              key={node.id}
-              node={node}
-              depth={0}
-              view={view}
-              onViewChange={onViewChange}
-              personaCounts={personaCounts}
-            />
-          ))}
-        </ul>
-      ) : null}
+      <PersonaFolderTree
+        tree={tree}
+        view={view}
+        onViewChange={onViewChange}
+        personaCounts={personaCounts}
+      />
 
       {!readOnly ? (
-      <div className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800">
-        {isCreating ? (
-          <form onSubmit={handleCreateFolder} className="space-y-2">
-            <label className="block text-xs font-medium text-stone-600 dark:text-stone-400">
-              {createLabel}
-              <input
-                type="text"
-                value={newFolderName}
-                onChange={(event) => setNewFolderName(event.target.value)}
-                placeholder="Folder name"
-                autoFocus
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
-              />
-            </label>
-            {createError ? (
-              <p className="text-xs text-red-600">{createError}</p>
-            ) : null}
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={!newFolderName.trim() || isSubmitting}
-                className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
-              >
-                {isSubmitting ? "Creating..." : "Create"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsCreating(false);
-                  setNewFolderName("");
-                  setCreateError(null);
-                }}
-                className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsCreating(true)}
-            className="w-full rounded-lg border border-dashed border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:bg-stone-50 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:bg-stone-800"
-          >
-            + {createLabel}
-          </button>
-        )}
-      </div>
+        <div className="mt-4 border-t border-stone-100 pt-4 dark:border-stone-800">
+          {isCreating ? (
+            <form onSubmit={handleCreateFolder} className="space-y-2">
+              <label className="block text-xs font-medium text-stone-600 dark:text-stone-400">
+                {createLabel}
+                <input
+                  type="text"
+                  value={newFolderName}
+                  onChange={(event) => setNewFolderName(event.target.value)}
+                  placeholder="Folder name"
+                  autoFocus
+                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+                />
+              </label>
+              {createError ? (
+                <p className="text-xs text-red-600">{createError}</p>
+              ) : null}
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={!newFolderName.trim() || isSubmitting}
+                  className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
+                >
+                  {isSubmitting ? "Creating..." : "Create"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreating(false);
+                    setNewFolderName("");
+                    setCreateError(null);
+                  }}
+                  className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsCreating(true)}
+              className="w-full rounded-lg border border-dashed border-stone-300 px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:bg-stone-50 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:bg-stone-800"
+            >
+              + {createLabel}
+            </button>
+          )}
+        </div>
       ) : null}
 
       {!readOnly && view.type === "folder" && selectedFolder ? (

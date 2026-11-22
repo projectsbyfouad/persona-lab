@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { runResearchTurn } from "@/lib/research";
-import { getSessionById } from "@/lib/sessions";
+import { runMultiPersonaResearchTurn } from "@/lib/research";
 
 export async function POST(
   request: Request,
@@ -18,9 +17,9 @@ export async function POST(
     const body = (await request.json()) as {
       message?: string;
       personaId?: number;
+      personaIds?: number[];
     };
     const message = body.message?.trim();
-    const personaId = body.personaId;
 
     if (!message) {
       return NextResponse.json(
@@ -29,26 +28,28 @@ export async function POST(
       );
     }
 
-    if (personaId === undefined || Number.isNaN(Number(personaId))) {
+    const rawPersonaIds = Array.isArray(body.personaIds)
+      ? body.personaIds
+      : body.personaId !== undefined
+        ? [body.personaId]
+        : [];
+
+    const personaIds = rawPersonaIds
+      .map((pid) => Number(pid))
+      .filter((pid) => Number.isInteger(pid) && pid > 0);
+
+    if (personaIds.length === 0) {
       return NextResponse.json(
-        { error: "personaId is required" },
+        { error: "personaId or personaIds is required" },
         { status: 400 },
       );
     }
 
-    const session = await getSessionById(sessionId);
-    if (!session) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
-
-    if (!session.persona_ids.includes(personaId)) {
-      return NextResponse.json(
-        { error: "Persona is not part of this session" },
-        { status: 400 },
-      );
-    }
-
-    const result = await runResearchTurn(sessionId, message, personaId);
+    const result = await runMultiPersonaResearchTurn(
+      sessionId,
+      message,
+      personaIds,
+    );
     return NextResponse.json(result);
   } catch (error) {
     console.error("Failed to run research turn:", error);
@@ -56,7 +57,12 @@ export async function POST(
     const message =
       error instanceof Error ? error.message : "Failed to process message";
 
-    const status = message.includes("not found") ? 404 : 500;
+    const status = message.includes("not found")
+      ? 404
+      : message.includes("not part of this session") ||
+          message.includes("Select at least one persona")
+        ? 400
+        : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

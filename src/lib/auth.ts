@@ -3,7 +3,8 @@
  *
  * Why: The app is not multi-user; Railway env vars hold a single username/password pair.
  * How: HMAC-signed cookie checked in middleware (edge) and set/cleared via auth API routes.
- * Auth is skipped when AUTH_USERNAME, AUTH_PASSWORD, or AUTH_SECRET are unset (local dev).
+ * Auth is skipped outside production when AUTH_USERNAME, AUTH_PASSWORD, or AUTH_SECRET are unset (local dev).
+ * In production, missing auth config fails closed (middleware returns 503).
  */
 
 export const AUTH_COOKIE_NAME = "persona-lab-auth";
@@ -19,6 +20,26 @@ export function isAuthEnabled(): boolean {
   );
 }
 
+/**
+ * Compare two strings in time that does not depend on where they first differ.
+ *
+ * Why: A plain === short-circuits on the first mismatched character, which can leak the password one character at a time.
+ * How: XOR every byte (padded to the longer length) and fold the differences into one accumulator.
+ */
+function constantTimeEquals(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const left = encoder.encode(a);
+  const right = encoder.encode(b);
+  const length = Math.max(left.length, right.length);
+
+  let difference = left.length ^ right.length;
+  for (let i = 0; i < length; i++) {
+    difference |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  }
+
+  return difference === 0;
+}
+
 /** Compare submitted credentials to Railway-injected env values. */
 export function verifyCredentials(username: string, password: string): boolean {
   const expectedUsername = process.env.AUTH_USERNAME;
@@ -26,7 +47,11 @@ export function verifyCredentials(username: string, password: string): boolean {
   if (!expectedUsername || !expectedPassword) {
     return false;
   }
-  return username === expectedUsername && password === expectedPassword;
+
+  // Evaluate both comparisons so the timing does not reveal whether the username matched.
+  const usernameMatches = constantTimeEquals(username, expectedUsername);
+  const passwordMatches = constantTimeEquals(password, expectedPassword);
+  return usernameMatches && passwordMatches;
 }
 
 async function signPayload(payload: string, secret: string): Promise<string> {

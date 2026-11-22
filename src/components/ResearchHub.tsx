@@ -4,9 +4,12 @@ import { useState } from "react";
 
 import { SessionList } from "@/components/SessionList";
 import { SessionSetup } from "@/components/SessionSetup";
+import { handleTabListKeyDown } from "@/lib/tab-keyboard";
 import type { PersonaFolderTreeNode, PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
 type ResearchHubMode = "new" | "recent";
+
+const HUB_MODES: readonly ResearchHubMode[] = ["new", "recent"];
 
 interface ResearchHubProps {
   personas: PersonaWithAttributes[];
@@ -20,17 +23,22 @@ interface ResearchHubProps {
  */
 export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps) {
   const [mode, setMode] = useState<ResearchHubMode>("new");
+  const activeModeIndex = HUB_MODES.indexOf(mode);
 
   return (
     <div className="space-y-6">
       <div
         role="tablist"
         aria-label="Research hub"
+        onKeyDown={(event) =>
+          handleTabListKeyDown(event, HUB_MODES, activeModeIndex, setMode)
+        }
         className="flex gap-1 border-b border-stone-200 dark:border-stone-700"
       >
         <button
           type="button"
           role="tab"
+          tabIndex={mode === "new" ? 0 : -1}
           aria-selected={mode === "new"}
           aria-controls="research-hub-new"
           id="research-tab-new"
@@ -46,6 +54,7 @@ export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps
         <button
           type="button"
           role="tab"
+          tabIndex={mode === "recent" ? 0 : -1}
           aria-selected={mode === "recent"}
           aria-controls="research-hub-recent"
           id="research-tab-recent"

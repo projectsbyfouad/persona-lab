@@ -123,7 +123,7 @@ export async function generatePersonasFromDescription(
   return personas.slice(0, count);
 }
 
-function normalizeGeneratedPersona(raw: unknown): CreatePersonaInput {
+export function normalizeGeneratedPersona(raw: unknown): CreatePersonaInput {
   if (!raw || typeof raw !== "object") {
     throw new Error("Invalid persona object in Gemini response");
   }

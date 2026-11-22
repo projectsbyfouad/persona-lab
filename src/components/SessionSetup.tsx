@@ -56,6 +56,13 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
     [folderScopedPersonas, filters],
   );
 
+  const selectedPersonas = useMemo(() => {
+    const byId = new Map(personas.map((persona) => [persona.id, persona]));
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter((persona): persona is PersonaWithAttributes => persona != null);
+  }, [personas, selectedIds]);
+
   function togglePersona(personaId: number) {
     setSelectedIds((current) =>
       current.includes(personaId)
@@ -156,6 +163,48 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
           )
         </legend>
 
+        {selectedPersonas.length > 0 ? (
+          <div
+            aria-label="Selected personas"
+            className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2.5 dark:border-amber-800/70 dark:bg-amber-950/30"
+          >
+            <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+              Selected:
+            </span>
+            {selectedPersonas.map((persona) => (
+              <span
+                key={persona.id}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white pl-3 pr-1.5 py-1 text-xs font-medium text-stone-800 dark:border-amber-700 dark:bg-stone-900 dark:text-stone-200"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActivePersonaId(persona.id)}
+                  className="hover:underline"
+                >
+                  {persona.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => togglePersona(persona.id)}
+                  aria-label={`Remove ${persona.name} from selection`}
+                  className="inline-flex size-4 items-center justify-center rounded-full text-stone-500 transition hover:bg-amber-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-amber-900 dark:hover:text-stone-100"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {selectedPersonas.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="ml-auto text-xs font-medium text-amber-800 transition hover:underline dark:text-amber-300"
+              >
+                Clear all
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="w-full shrink-0 lg:w-56">
             <PersonaFolderNav
@@ -187,7 +236,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
         </div>
       </fieldset>
 
-      {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="mt-4 text-sm text-red-600" role="alert">{error}</p> : null}
 
       <button
         type="submit"

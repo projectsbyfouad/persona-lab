@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef } from "react";
 
+import { useBodyScrollLock } from "@/lib/scroll-lock";
+
 interface ConfirmDialogProps {
   isOpen: boolean;
   title: string;
@@ -31,9 +33,19 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCancelRef = useRef(onCancel);
+  const isConfirmingRef = useRef(isConfirming);
 
+  onCancelRef.current = onCancel;
+  isConfirmingRef.current = isConfirming;
+
+  useBodyScrollLock(isOpen);
+
+  // Focus management and keyboard trap depend only on `isOpen` so parent re-renders
+  // (which pass a new inline `onCancel`) do not re-steal focus while the dialog is open.
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -42,12 +54,9 @@ export function ConfirmDialog({
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     cancelRef.current?.focus();
 
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isConfirming) {
-        onCancel();
+      if (event.key === "Escape" && !isConfirmingRef.current) {
+        onCancelRef.current();
         return;
       }
 
@@ -55,7 +64,7 @@ export function ConfirmDialog({
         return;
       }
 
-      const dialog = document.getElementById("confirm-dialog-panel");
+      const dialog = dialogRef.current;
       if (!dialog) {
         return;
       }
@@ -79,10 +88,9 @@ export function ConfirmDialog({
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [isOpen, isConfirming, onCancel]);
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -102,7 +110,7 @@ export function ConfirmDialog({
       />
 
       <div
-        id="confirm-dialog-panel"
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}

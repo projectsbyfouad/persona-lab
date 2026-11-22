@@ -1,6 +1,6 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
 import { PersonaLibrary } from "@/components/PersonaLibrary";
 import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas } from "@/lib/personas";
@@ -44,10 +44,6 @@ export default async function PersonasPage() {
         </p>
       </div>
 
-      <div className="mb-8">
-        <BulkPersonaGenerator folderTree={folderTree} />
-      </div>
-
       {error ? (
         <p className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400">
           {error}
@@ -61,7 +57,15 @@ export default async function PersonasPage() {
               <code className="font-mono">db/seed.sql</code> against your database.
             </p>
           ) : null}
-          <PersonaLibrary personas={personas} folderTree={folderTree} />
+          <Suspense
+            fallback={
+              <p className="text-sm text-stone-500 dark:text-stone-400">
+                Loading persona library…
+              </p>
+            }
+          >
+            <PersonaLibrary personas={personas} folderTree={folderTree} />
+          </Suspense>
         </>
       )}
     </div>

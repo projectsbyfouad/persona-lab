@@ -6,6 +6,15 @@
 --      psql "$DATABASE_URL" -f db/schema.sql
 
 -- ---------------------------------------------------------------------------
+-- Schema migrations tracking
+-- Records applied schema checksums/versions so container restarts skip redundant DDL.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version     TEXT        PRIMARY KEY,
+    applied_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------------------------------------------------------------------------
 -- Persona folders
 -- Hierarchical library organization (folders and subfolders).
 -- Defined before personas so folder_id can reference this table on fresh installs.
@@ -57,8 +66,7 @@ CREATE TABLE IF NOT EXISTS personas (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Upgrade personas created before folder support (migration 004).
--- Why: CREATE TABLE IF NOT EXISTS skips existing tables; indexes below need folder_id.
+-- Upgrade personas created before folder support.
 ALTER TABLE personas
     ADD COLUMN IF NOT EXISTS folder_id BIGINT REFERENCES persona_folders (id) ON DELETE SET NULL;
 
@@ -105,6 +113,7 @@ CREATE TABLE IF NOT EXISTS research_sessions (
 
 CREATE INDEX IF NOT EXISTS idx_research_sessions_status ON research_sessions (status);
 CREATE INDEX IF NOT EXISTS idx_research_sessions_created ON research_sessions (created_at);
+CREATE INDEX IF NOT EXISTS idx_research_sessions_updated ON research_sessions (updated_at DESC);
 
 -- ---------------------------------------------------------------------------
 -- Session personas
@@ -123,22 +132,37 @@ CREATE INDEX IF NOT EXISTS idx_session_personas_persona ON session_personas (per
 -- Messages
 -- Chat history: user questions, assistant summaries, and per-persona simulated responses.
 -- persona_id on user messages identifies the target persona thread; on persona messages it is the speaker.
+-- Generation metadata columns record model, temperature, prompt_version, and token counts for reproducibility.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS messages (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    session_id  BIGINT      NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
-    role        TEXT        NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'persona')),
-    persona_id  BIGINT      REFERENCES personas (id) ON DELETE SET NULL,
-    content     TEXT        NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id      BIGINT           NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
+    role            TEXT             NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'persona')),
+    persona_id      BIGINT           REFERENCES personas (id) ON DELETE SET NULL,
+    content         TEXT             NOT NULL,
+    model           TEXT,
+    temperature     DOUBLE PRECISION,
+    prompt_version  TEXT,
+    input_tokens    INTEGER,
+    output_tokens   INTEGER,
+    created_at      TIMESTAMPTZ      NOT NULL DEFAULT NOW(),
     CHECK (
         (role IN ('user', 'persona') AND persona_id IS NOT NULL)
         OR (role NOT IN ('user', 'persona') AND persona_id IS NULL)
     )
 );
 
-CREATE INDEX IF NOT EXISTS idx_messages_session ON messages (session_id);
-CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id, created_at);
+ALTER TABLE messages
+    ADD COLUMN IF NOT EXISTS model TEXT,
+    ADD COLUMN IF NOT EXISTS temperature DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS prompt_version TEXT,
+    ADD COLUMN IF NOT EXISTS input_tokens INTEGER,
+    ADD COLUMN IF NOT EXISTS output_tokens INTEGER;
+
+-- Redundant single-column index is covered by idx_messages_session_created (session_id, created_at).
+DROP INDEX IF EXISTS idx_messages_session;
+CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id, created_at, id);
+CREATE INDEX IF NOT EXISTS idx_messages_session_persona_created ON messages (session_id, persona_id, created_at, id);
 CREATE INDEX IF NOT EXISTS idx_messages_persona ON messages (persona_id);
 
 -- ---------------------------------------------------------------------------
@@ -170,9 +194,7 @@ CREATE TABLE IF NOT EXISTS synthesis_reports (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Upgrade synthesis_reports created before background processing (migration 002).
--- Why: CREATE TABLE IF NOT EXISTS skips existing tables, but indexes below need status.
--- How: Add missing columns and relax report NOT NULL before creating status index.
+-- Upgrade synthesis_reports created before background processing.
 ALTER TABLE synthesis_reports
     ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed'
         CHECK (status IN ('pending', 'processing', 'completed', 'failed')),

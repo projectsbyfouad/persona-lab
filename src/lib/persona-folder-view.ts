@@ -1,4 +1,7 @@
-import type { PersonaWithAttributes } from "@/lib/types";
+import type {
+  PersonaFolderTreeNode,
+  PersonaWithAttributes,
+} from "@/lib/types";
 
 /** Which slice of the persona library the user is browsing. */
 export type FolderView =
@@ -61,4 +64,46 @@ export function folderViewEmptyMessage(view: FolderView): string {
     case "all":
       return "No personas match your filters. Try different keywords or clear the filters.";
   }
+}
+
+/** Locate a folder node by id in a nested folder tree. */
+export function findFolderNode(
+  nodes: PersonaFolderTreeNode[],
+  folderId: number,
+): PersonaFolderTreeNode | null {
+  for (const node of nodes) {
+    if (node.id === folderId) {
+      return node;
+    }
+
+    const childMatch = findFolderNode(node.children, folderId);
+    if (childMatch) {
+      return childMatch;
+    }
+  }
+
+  return null;
+}
+
+/** Collect ids for a folder and every descendant in the in-memory tree. */
+export function collectSubtreeFolderIds(
+  nodes: PersonaFolderTreeNode[],
+  folderId: number,
+): number[] {
+  function collectAllIds(node: PersonaFolderTreeNode): number[] {
+    return [node.id, ...node.children.flatMap(collectAllIds)];
+  }
+
+  const target = findFolderNode(nodes, folderId);
+  return target ? collectAllIds(target) : [folderId];
+}
+
+/** Sum persona counts across a folder and all of its nested subfolders. */
+export function countPersonasInSubtree(
+  folderId: number,
+  tree: PersonaFolderTreeNode[],
+  byFolder: Record<number, number>,
+): number {
+  const folderIds = collectSubtreeFolderIds(tree, folderId);
+  return folderIds.reduce((total, id) => total + (byFolder[id] ?? 0), 0);
 }

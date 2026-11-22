@@ -2,9 +2,21 @@ import { NextResponse } from "next/server";
 
 import { createSession, listSessions } from "@/lib/sessions";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const sessions = await listSessions();
+    const { searchParams } = new URL(request.url);
+    const query = searchParams.get("q") ?? undefined;
+    const limitParam = searchParams.get("limit");
+    const offsetParam = searchParams.get("offset");
+
+    const limit = limitParam ? Number(limitParam) : undefined;
+    const offset = offsetParam ? Number(offsetParam) : undefined;
+
+    const sessions = await listSessions({
+      query,
+      limit: Number.isFinite(limit) ? limit : undefined,
+      offset: Number.isFinite(offset) ? offset : undefined,
+    });
     return NextResponse.json({ sessions });
   } catch (error) {
     console.error("Failed to list sessions:", error);

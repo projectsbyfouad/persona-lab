@@ -66,12 +66,23 @@ export interface Message {
   role: MessageRole;
   persona_id: number | null;
   content: string;
+  model?: string | null;
+  temperature?: number | null;
+  prompt_version?: string | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
   created_at: string;
 }
 
 export interface SessionWithDetails extends ResearchSession {
   persona_ids: number[];
   messages: Message[];
+}
+
+export interface ListSessionsOptions {
+  query?: string;
+  limit?: number;
+  offset?: number;
 }
 
 export interface CreateSessionInput {
@@ -91,8 +102,9 @@ export interface AddSessionPersonasInput {
 
 export interface ChatResult {
   userMessage: Message;
+  userMessages?: Message[];
   personaMessages: Message[];
-  session: ResearchSession;
+  session?: ResearchSession;
 }
 
 export interface SynthesisResponse {

@@ -7,12 +7,15 @@ import type {
   PersonaWithAttributes,
 } from "@/lib/types";
 
+const PERSONA_COLUMNS = `id, name, age, gender, occupation, location, education, income_bracket, marital_status, tech_savviness, backstory, motivations, biases, communication_style, is_active, folder_id, created_at, updated_at`;
+const ATTRIBUTE_COLUMNS = `id, persona_id, category, attribute, created_at`;
+
 /**
  * Load active personas with their multi-value attributes for display and prompting.
  */
 export async function listPersonas(): Promise<PersonaWithAttributes[]> {
   const personasResult = await getPool().query<Persona>(
-    `SELECT *
+    `SELECT ${PERSONA_COLUMNS}
      FROM personas
      WHERE is_active = TRUE
      ORDER BY name ASC`,
@@ -24,7 +27,7 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
 
   const personaIds = personasResult.rows.map((persona) => persona.id);
   const attributesResult = await getPool().query<PersonaAttribute>(
-    `SELECT *
+    `SELECT ${ATTRIBUTE_COLUMNS}
      FROM persona_attributes
      WHERE persona_id = ANY($1::bigint[])
      ORDER BY category ASC, attribute ASC`,
@@ -53,7 +56,7 @@ export async function getPersonaById(
   id: number,
 ): Promise<PersonaWithAttributes | null> {
   const personaResult = await getPool().query<Persona>(
-    `SELECT * FROM personas WHERE id = $1`,
+    `SELECT ${PERSONA_COLUMNS} FROM personas WHERE id = $1`,
     [id],
   );
 
@@ -63,7 +66,7 @@ export async function getPersonaById(
   }
 
   const attributesResult = await getPool().query<PersonaAttribute>(
-    `SELECT *
+    `SELECT ${ATTRIBUTE_COLUMNS}
      FROM persona_attributes
      WHERE persona_id = $1
      ORDER BY category ASC, attribute ASC`,
@@ -87,7 +90,7 @@ export async function getPersonasByIds(
   }
 
   const personasResult = await getPool().query<Persona>(
-    `SELECT *
+    `SELECT ${PERSONA_COLUMNS}
      FROM personas
      WHERE id = ANY($1::bigint[])
      ORDER BY name ASC`,
@@ -95,7 +98,7 @@ export async function getPersonasByIds(
   );
 
   const attributesResult = await getPool().query<PersonaAttribute>(
-    `SELECT *
+    `SELECT ${ATTRIBUTE_COLUMNS}
      FROM persona_attributes
      WHERE persona_id = ANY($1::bigint[])
      ORDER BY category ASC, attribute ASC`,

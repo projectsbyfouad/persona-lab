@@ -74,8 +74,8 @@ export function PersonaMasterDetail({
   const selectionEnabled = selectedIds != null && onToggleSelect != null;
 
   return (
-    <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:max-h-[calc(100vh-14rem)] lg:flex-row lg:items-stretch">
-      <div className="flex max-h-72 min-h-0 flex-col overflow-hidden border-b border-stone-200 dark:border-stone-700 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
+    <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:max-h-[min(48rem,calc(100dvh-10rem))] lg:flex-row lg:items-stretch">
+      <div className="flex max-h-64 min-h-0 flex-col overflow-hidden border-b border-stone-200 dark:border-stone-700 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
         <ul className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {personas.map((persona, index) => {
             const isActive = persona.id === activePersonaId;

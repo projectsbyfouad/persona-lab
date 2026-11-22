@@ -28,6 +28,9 @@ export function synthesisReportNeedsProcessing(
   return report.status === "pending" || isStaleProcessing(report);
 }
 
+const SYNTHESIS_REPORT_COLUMNS = `id, session_id, question, report, status, error_message, created_at, updated_at`;
+const SYNTHESIS_RESPONSE_COLUMNS = `id, synthesis_report_id, persona_id, content, created_at`;
+
 /**
  * List synthesis reports for a session, newest first, with per-persona responses.
  */
@@ -35,7 +38,7 @@ export async function listSynthesisReports(
   sessionId: number,
 ): Promise<SynthesisReportWithResponses[]> {
   const reportsResult = await getPool().query<SynthesisReport>(
-    `SELECT *
+    `SELECT ${SYNTHESIS_REPORT_COLUMNS}
      FROM synthesis_reports
      WHERE session_id = $1
      ORDER BY created_at DESC, id DESC`,
@@ -48,7 +51,7 @@ export async function listSynthesisReports(
 
   const reportIds = reportsResult.rows.map((report) => report.id);
   const responsesResult = await getPool().query<SynthesisResponse>(
-    `SELECT *
+    `SELECT ${SYNTHESIS_RESPONSE_COLUMNS}
      FROM synthesis_responses
      WHERE synthesis_report_id = ANY($1::bigint[])
      ORDER BY persona_id ASC`,
@@ -75,7 +78,7 @@ export async function getSynthesisReportById(
   reportId: number,
 ): Promise<SynthesisReportWithResponses | null> {
   const reportResult = await getPool().query<SynthesisReport>(
-    `SELECT *
+    `SELECT ${SYNTHESIS_REPORT_COLUMNS}
      FROM synthesis_reports
      WHERE id = $1`,
     [reportId],
@@ -87,7 +90,7 @@ export async function getSynthesisReportById(
   }
 
   const responsesResult = await getPool().query<SynthesisResponse>(
-    `SELECT *
+    `SELECT ${SYNTHESIS_RESPONSE_COLUMNS}
      FROM synthesis_responses
      WHERE synthesis_report_id = $1
      ORDER BY persona_id ASC`,

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { useBodyScrollLock } from "@/lib/scroll-lock";
 
 const links = [
   { href: "/", label: "Home", match: (path: string) => path === "/" },
@@ -48,6 +49,8 @@ export function SiteHeaderNav({ isSignedIn }: SiteHeaderNavProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
+  useBodyScrollLock(isMobileOpen);
+
   useEffect(() => {
     setIsMobileOpen(false);
   }, [pathname]);
@@ -56,9 +59,6 @@ export function SiteHeaderNav({ isSignedIn }: SiteHeaderNavProps) {
     if (!isMobileOpen) {
       return;
     }
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -72,7 +72,6 @@ export function SiteHeaderNav({ isSignedIn }: SiteHeaderNavProps) {
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
     };
   }, [isMobileOpen]);
 
