@@ -116,7 +116,7 @@ export async function createPendingSynthesisReport(input: {
   const reportResult = await getPool().query<SynthesisReport>(
     `INSERT INTO synthesis_reports (session_id, question, status)
      VALUES ($1, $2, 'pending')
-     RETURNING *`,
+     RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
     [input.sessionId, input.question],
   );
 
@@ -162,7 +162,7 @@ export async function completeSynthesisReport(input: {
            status = 'completed',
            error_message = NULL
        WHERE id = $1
-       RETURNING *`,
+       RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
       [input.reportId, input.report],
     );
 
@@ -177,7 +177,7 @@ export async function completeSynthesisReport(input: {
       const responseResult = await client.query<SynthesisResponse>(
         `INSERT INTO synthesis_responses (synthesis_report_id, persona_id, content)
          VALUES ($1, $2, $3)
-         RETURNING *`,
+         RETURNING ${SYNTHESIS_RESPONSE_COLUMNS}`,
         [report.id, response.personaId, response.content],
       );
       responses.push(responseResult.rows[0]);

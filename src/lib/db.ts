@@ -50,6 +50,8 @@ function createPool(): Pool {
   });
 }
 
+let cachedPool: Pool | null = null;
+
 /**
  * Return the shared pool, creating it on first use.
  *
@@ -57,11 +59,17 @@ function createPool(): Pool {
  *      DATABASE_URL is unavailable or the database network is not reachable yet.
  */
 export function getPool(): Pool {
+  if (cachedPool) {
+    return cachedPool;
+  }
+
   if (process.env.NODE_ENV !== "production" && globalThis.__personaLabPool) {
-    return globalThis.__personaLabPool;
+    cachedPool = globalThis.__personaLabPool;
+    return cachedPool;
   }
 
   const pool = createPool();
+  cachedPool = pool;
 
   if (process.env.NODE_ENV !== "production") {
     globalThis.__personaLabPool = pool;

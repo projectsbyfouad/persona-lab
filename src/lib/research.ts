@@ -8,7 +8,6 @@ import {
   getPersonasByIds,
 } from "@/lib/personas";
 import {
-  getSessionById,
   getSessionTurnContext,
   insertChatTurnPair,
 } from "@/lib/sessions";
@@ -180,16 +179,20 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
   await updateSynthesisReportStatus(reportId, "processing");
 
   try {
-    const session = await getSessionById(existingReport.session_id);
-    if (!session) {
+    const context = await getSessionTurnContext(
+      existingReport.session_id,
+      [],
+      0,
+    );
+    if (!context) {
       throw new Error("Session not found");
     }
 
-    if (session.persona_ids.length === 0) {
+    if (context.sessionPersonaIds.length === 0) {
       throw new Error("No personas in this session");
     }
 
-    const personas = await getPersonasByIds(session.persona_ids);
+    const personas = await getPersonasByIds(context.sessionPersonaIds);
 
     const personaResponses = await mapWithConcurrency(
       personas,
@@ -198,7 +201,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
         const simulated = await simulatePersonaResponseWithMetadata(
           persona,
           existingReport.question,
-          session.topic,
+          context.session.topic,
           [],
         );
 
@@ -211,7 +214,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     );
 
     const reportContent = await synthesizePersonaResponses(
-      session.topic,
+      context.session.topic,
       existingReport.question,
       personaResponses,
     );

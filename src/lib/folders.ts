@@ -125,7 +125,7 @@ export async function createFolder(
     const result = await getPool().query<PersonaFolder>(
       `INSERT INTO persona_folders (name, parent_id)
        VALUES ($1, $2)
-       RETURNING *`,
+       RETURNING ${FOLDER_COLUMNS}`,
       [name, parentId],
     );
 
@@ -167,7 +167,7 @@ export async function updateFolder(
       `UPDATE persona_folders
        SET name = $2, updated_at = NOW()
        WHERE id = $1
-       RETURNING *`,
+       RETURNING ${FOLDER_COLUMNS}`,
       [folderId, name],
     );
 
