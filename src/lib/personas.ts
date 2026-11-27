@@ -10,6 +10,22 @@ import type {
 const PERSONA_COLUMNS = `id, name, age, gender, occupation, location, education, income_bracket, marital_status, tech_savviness, backstory, motivations, biases, communication_style, is_active, folder_id, created_at, updated_at`;
 const ATTRIBUTE_COLUMNS = `id, persona_id, category, attribute, created_at`;
 
+function normalizePersona(persona: Persona): Persona {
+  return {
+    ...persona,
+    id: Number(persona.id),
+    folder_id: persona.folder_id != null ? Number(persona.folder_id) : null,
+  };
+}
+
+function normalizeAttribute(attribute: PersonaAttribute): PersonaAttribute {
+  return {
+    ...attribute,
+    id: Number(attribute.id),
+    persona_id: Number(attribute.persona_id),
+  };
+}
+
 /**
  * Load active personas with their multi-value attributes for display and prompting.
  */
@@ -35,18 +51,20 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
   );
 
   const attributesByPersona = new Map<number, PersonaAttribute[]>();
-  for (const attribute of attributesResult.rows) {
+  for (const row of attributesResult.rows) {
+    const attribute = normalizeAttribute(row);
     const existing = attributesByPersona.get(attribute.persona_id) ?? [];
     existing.push(attribute);
     attributesByPersona.set(attribute.persona_id, existing);
   }
 
-  return personasResult.rows.map((persona) => ({
-    ...persona,
-    folder_id:
-      persona.folder_id != null ? Number(persona.folder_id) : null,
-    attributes: attributesByPersona.get(persona.id) ?? [],
-  }));
+  return personasResult.rows.map((row) => {
+    const persona = normalizePersona(row);
+    return {
+      ...persona,
+      attributes: attributesByPersona.get(persona.id) ?? [],
+    };
+  });
 }
 
 /**
@@ -60,11 +78,12 @@ export async function getPersonaById(
     [id],
   );
 
-  const persona = personaResult.rows[0];
-  if (!persona) {
+  const row = personaResult.rows[0];
+  if (!row) {
     return null;
   }
 
+  const persona = normalizePersona(row);
   const attributesResult = await getPool().query<PersonaAttribute>(
     `SELECT ${ATTRIBUTE_COLUMNS}
      FROM persona_attributes
@@ -75,7 +94,7 @@ export async function getPersonaById(
 
   return {
     ...persona,
-    attributes: attributesResult.rows,
+    attributes: attributesResult.rows.map(normalizeAttribute),
   };
 }
 
@@ -106,16 +125,20 @@ export async function getPersonasByIds(
   );
 
   const attributesByPersona = new Map<number, PersonaAttribute[]>();
-  for (const attribute of attributesResult.rows) {
+  for (const row of attributesResult.rows) {
+    const attribute = normalizeAttribute(row);
     const existing = attributesByPersona.get(attribute.persona_id) ?? [];
     existing.push(attribute);
     attributesByPersona.set(attribute.persona_id, existing);
   }
 
-  return personasResult.rows.map((persona) => ({
-    ...persona,
-    attributes: attributesByPersona.get(persona.id) ?? [],
-  }));
+  return personasResult.rows.map((row) => {
+    const persona = normalizePersona(row);
+    return {
+      ...persona,
+      attributes: attributesByPersona.get(persona.id) ?? [],
+    };
+  });
 }
 
 /**
@@ -178,7 +201,7 @@ export async function createPersonasBulk(
         ],
       );
 
-      const persona = personaResult.rows[0];
+      const persona = normalizePersona(personaResult.rows[0]);
       const attributes: PersonaAttribute[] = [];
 
       for (const attribute of input.attributes ?? []) {
@@ -191,7 +214,7 @@ export async function createPersonasBulk(
         );
 
         if (attributeResult.rows[0]) {
-          attributes.push(attributeResult.rows[0]);
+          attributes.push(normalizeAttribute(attributeResult.rows[0]));
         }
       }
 
