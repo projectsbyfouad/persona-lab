@@ -15,6 +15,16 @@ const DEFAULT_SESSIONS_LIMIT = 50;
 const MAX_SESSIONS_LIMIT = 200;
 const DEFAULT_THREAD_HISTORY_LIMIT = 30;
 
+function normalizeMessage(message: Message): Message {
+  return {
+    ...message,
+    id: Number(message.id),
+    session_id: Number(message.session_id),
+    persona_id:
+      message.persona_id != null ? Number(message.persona_id) : null,
+  };
+}
+
 /**
  * List recent research sessions for the chat UI sidebar/history with optional search and pagination.
  */
@@ -127,7 +137,7 @@ export async function getSessionById(
   return {
     ...session,
     persona_ids: personaIdsResult.rows.map((row) => Number(row.persona_id)),
-    messages: messagesResult.rows,
+    messages: messagesResult.rows.map(normalizeMessage),
   };
 }
 
@@ -186,7 +196,8 @@ export async function getSessionTurnContext(
   }
 
   const historyByPersonaId = new Map<number, Message[]>();
-  for (const message of historyResult.rows) {
+  for (const row of historyResult.rows) {
+    const message = normalizeMessage(row);
     const pid = message.persona_id != null ? Number(message.persona_id) : null;
     if (pid == null) {
       continue;
@@ -240,7 +251,7 @@ export async function insertMessage(
     ],
   );
 
-  return result.rows[0];
+  return normalizeMessage(result.rows[0]);
 }
 
 /**
@@ -299,8 +310,8 @@ export async function insertChatTurnPair(input: {
     await client.query("COMMIT");
 
     return {
-      userMessage: userResult.rows[0],
-      personaMessage: personaResult.rows[0],
+      userMessage: normalizeMessage(userResult.rows[0]),
+      personaMessage: normalizeMessage(personaResult.rows[0]),
     };
   } catch (error) {
     await client.query("ROLLBACK");
