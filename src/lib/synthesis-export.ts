@@ -1,4 +1,5 @@
 import type { SynthesisReportWithResponses } from "@/lib/types";
+import { formatDateTime } from "@/lib/date-format";
 
 /**
  * Format a completed synthesis report and its individual persona responses as Markdown.
@@ -7,7 +8,7 @@ export function formatSynthesisReportAsMarkdown(
   report: SynthesisReportWithResponses,
   personaNames: ReadonlyMap<number, string>,
 ): string {
-  const createdDate = new Date(report.created_at).toISOString();
+  const createdDate = formatDateTime(report.created_at);
 
   const lines: string[] = [
     `# Group Synthesis Report #${report.id}`,
@@ -35,6 +36,21 @@ export function formatSynthesisReportAsMarkdown(
         personaNames.get(response.persona_id) ??
         `Persona #${response.persona_id}`;
       lines.push(`### ${name}`);
+      lines.push("");
+      lines.push(`- **Response created:** ${formatDateTime(response.created_at)}`);
+      const metadata = [
+        response.model,
+        typeof response.temperature === "number"
+          ? `temp ${response.temperature}`
+          : null,
+        typeof response.input_tokens === "number" ||
+        typeof response.output_tokens === "number"
+          ? `${response.input_tokens ?? "?"}→${response.output_tokens ?? "?"} tok`
+          : null,
+      ].filter(Boolean);
+      if (metadata.length > 0) {
+        lines.push(`- **Generation metadata:** ${metadata.join(" · ")}`);
+      }
       lines.push("");
       lines.push(response.content.trim());
       lines.push("");
@@ -67,6 +83,10 @@ export function formatSynthesisReportAsCsv(
     "row_type",
     "persona_id",
     "persona_name",
+    "model",
+    "temperature",
+    "input_tokens",
+    "output_tokens",
     "question",
     "content",
   ];
@@ -75,10 +95,14 @@ export function formatSynthesisReportAsCsv(
     headers,
     [
       escapeCsvCell(report.id),
-      escapeCsvCell(report.created_at),
+      escapeCsvCell(formatDateTime(report.created_at)),
       escapeCsvCell("synthesis"),
       "",
       escapeCsvCell("All Personas (Synthesis)"),
+      "",
+      "",
+      "",
+      "",
       escapeCsvCell(report.question),
       escapeCsvCell(report.report ?? ""),
     ],
@@ -90,10 +114,14 @@ export function formatSynthesisReportAsCsv(
       `Persona #${response.persona_id}`;
     rows.push([
       escapeCsvCell(report.id),
-      escapeCsvCell(response.created_at),
+      escapeCsvCell(formatDateTime(response.created_at)),
       escapeCsvCell("persona_response"),
       escapeCsvCell(response.persona_id),
       escapeCsvCell(personaName),
+      escapeCsvCell(response.model),
+      escapeCsvCell(response.temperature),
+      escapeCsvCell(response.input_tokens),
+      escapeCsvCell(response.output_tokens),
       escapeCsvCell(report.question),
       escapeCsvCell(response.content),
     ]);
@@ -109,14 +137,30 @@ export function downloadTextFile(
   filename: string,
   content: string,
   mimeType: string,
-): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+): boolean {
+  if (typeof document === "undefined" || typeof URL.createObjectURL !== "function") {
+    return false;
+  }
+  let url: string | null = null;
+  let anchor: HTMLAnchorElement | null = null;
+  try {
+    const blob = new Blob([content], { type: mimeType });
+    url = URL.createObjectURL(blob);
+    anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    return true;
+  } catch (error) {
+    console.error("Failed to download synthesis export:", error);
+    return false;
+  } finally {
+    try {
+      anchor?.remove();
+      if (url) URL.revokeObjectURL(url);
+    } catch (cleanupError) {
+      console.warn("Failed to clean up synthesis export download:", cleanupError);
+    }
+  }
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import type { PersonaWithAttributes } from "@/lib/types";
 
 const MAX_MESSAGE_LENGTH = 4000;
@@ -14,6 +15,7 @@ interface ResearchChatComposerProps {
   onInputChange: (value: string) => void;
   isSending: boolean;
   error: string | null;
+  elapsedMs: number | null;
   onSend: (targetPersonaIds: number[]) => void;
 }
 
@@ -28,6 +30,7 @@ export function ResearchChatComposer({
   onInputChange,
   isSending,
   error,
+  elapsedMs,
   onSend,
 }: ResearchChatComposerProps) {
   const [multiSendEnabled, setMultiSendEnabled] = useState(false);
@@ -72,6 +75,11 @@ export function ResearchChatComposer({
     : multiSendEnabled
       ? `Send to ${targetPersonaIds.length} selected ${targetPersonaIds.length === 1 ? "persona" : "personas"}`
       : `Send to ${activePersona?.name ?? "persona"}`;
+  const disabledReason = !input.trim()
+    ? "Enter a message to send."
+    : targetPersonaIds.length === 0
+      ? "Select at least one persona to receive this message."
+      : null;
 
   return (
     <form
@@ -168,14 +176,18 @@ export function ResearchChatComposer({
         value={input}
         onChange={(event) => onInputChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
           }
         }}
         rows={3}
         maxLength={MAX_MESSAGE_LENGTH}
-        aria-describedby="chat-shortcut-hint"
+        aria-describedby="chat-shortcut-hint chat-message-count"
         placeholder={
           multiSendEnabled
             ? `Message ${targetPersonaIds.length} selected ${targetPersonaIds.length === 1 ? "persona" : "personas"}…`
@@ -195,20 +207,36 @@ export function ResearchChatComposer({
           <kbd className="font-sans font-medium">Shift + Enter</kbd> for a new
           line
         </p>
-        <CharacterCounter value={input} maxLength={MAX_MESSAGE_LENGTH} />
+        <CharacterCounter id="chat-message-count" value={input} maxLength={MAX_MESSAGE_LENGTH} />
       </div>
       {error ? (
-        <p className="mt-2 text-sm text-red-600" role="alert">
-          {error}
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="text-sm text-red-600" role="alert">{error}</p>
+          {input.trim() ? <span className="text-xs text-stone-500 dark:text-stone-400">Your message is ready to retry.</span> : null}
+        </div>
       ) : null}
       <button
         type="submit"
         disabled={isSending || !input.trim() || targetPersonaIds.length === 0}
         className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 active:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
       >
-        {submitLabel}
+        {isSending ? <><LoadingSpinner label="Waiting for persona reply" /> <span className="ml-2">{submitLabel}</span></> : error ? "Retry send" : submitLabel}
       </button>
+      {isSending ? (
+        <p aria-live="off" className="mt-2 text-xs text-stone-600 dark:text-stone-400">
+          Waiting for {targetPersonaIds.length} persona{targetPersonaIds.length === 1 ? "" : "s"} · elapsed{" "}
+          {elapsedMs == null ? "…" : formatElapsed(elapsedMs)}
+        </p>
+      ) : null}
+      {!isSending && disabledReason ? (
+        <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">{disabledReason}</p>
+      ) : null}
     </form>
   );
+}
+
+function formatElapsed(milliseconds: number): string {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }

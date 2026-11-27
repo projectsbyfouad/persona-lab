@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
 
 import { AIConfigurationError } from "@/lib/ai";
-import { generatePersonasFromDescription } from "@/lib/persona-generation";
-import { createPersonasBulk } from "@/lib/personas";
+import {
+  generatePersonasFromDescription,
+  normalizeGeneratedPersona,
+  validateGeneratedPersonas,
+} from "@/lib/persona-generation";
+import { createPersonasBulk, listPersonas } from "@/lib/personas";
 
 const MAX_BULK_COUNT = 20;
 
 /**
- * Generate and persist multiple personas from a plain-language brief.
+ * Preview generated personas or persist a user-approved preview.
  *
  * Why: Researchers describe desired cohort qualities instead of hand-authoring each profile.
- * How: Configured AI provider JSON response → validate → transactional bulk insert.
+ * How: Preview requests only generate; save requests validate and transactionally insert.
  */
 export async function POST(request: Request) {
   try {
@@ -18,7 +22,26 @@ export async function POST(request: Request) {
       count?: number;
       description?: string;
       folderId?: number | null;
+      action?: "preview" | "save";
+      personas?: unknown;
     };
+
+    if (body.action === "save") {
+      if (!Array.isArray(body.personas) || body.personas.length < 1 || body.personas.length > MAX_BULK_COUNT) {
+        return NextResponse.json({ error: `Choose between 1 and ${MAX_BULK_COUNT} personas to save` }, { status: 400 });
+      }
+      const folderId = body.folderId ?? null;
+      if (folderId != null && (!Number.isInteger(folderId) || folderId < 1)) {
+        return NextResponse.json({ error: "Invalid folder id" }, { status: 400 });
+      }
+      const existing = await listPersonas();
+      const approved = validateGeneratedPersonas(
+        body.personas.map(normalizeGeneratedPersona),
+        existing,
+      );
+      const personas = await createPersonasBulk(approved, { folderId });
+      return NextResponse.json({ personas }, { status: 201 });
+    }
 
     const count = body.count;
     const description = body.description?.trim() ?? "";
@@ -55,10 +78,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const generated = await generatePersonasFromDescription(count, description);
-    const personas = await createPersonasBulk(generated, { folderId });
+    const existing = await listPersonas();
+    const generated = await generatePersonasFromDescription(count, description, existing);
 
-    return NextResponse.json({ personas }, { status: 201 });
+    return NextResponse.json({ personas: generated, requestedDescription: description });
   } catch (error) {
     console.error("Failed to generate personas:", error);
 
@@ -68,14 +91,28 @@ export async function POST(request: Request) {
 
     const message =
       error instanceof Error ? error.message : "Failed to generate personas";
+    if (message.includes("timed out")) {
+      return NextResponse.json({ error: message }, { status: 504 });
+    }
 
     if (
       message.includes("Describe the personas") ||
       message.includes("Count must be") ||
       message.includes("Expected") ||
-      message.includes("AI provider")
+      message.includes("did not match") ||
+      message.includes("AI provider") ||
+      message.includes("Generated persona") ||
+      message.includes("Persona is missing") ||
+      message.includes("Invalid persona")
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
+    }
+
+    if (message.includes("API returned")) {
+      return NextResponse.json(
+        { error: `AI provider failed after retries: ${message}` },
+        { status: 502 },
+      );
     }
 
     return NextResponse.json(

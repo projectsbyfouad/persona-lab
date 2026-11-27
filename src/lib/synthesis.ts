@@ -28,8 +28,36 @@ export function synthesisReportNeedsProcessing(
   return report.status === "pending" || isStaleProcessing(report);
 }
 
+/** Atomically claim a pending (or stale) report to avoid duplicate workers. */
+export async function claimSynthesisReport(reportId: number): Promise<boolean> {
+  const result = await getPool().query<{ id: number }>(
+    `UPDATE synthesis_reports
+     SET status = 'processing', error_message = NULL
+     WHERE id = $1
+       AND (
+         status = 'pending'
+         OR (
+           status = 'processing'
+           AND updated_at < NOW() - ($2 * INTERVAL '1 millisecond')
+         )
+       )
+     RETURNING id`,
+    [reportId, STALE_PROCESSING_MS],
+  );
+  return result.rowCount !== null && result.rowCount > 0;
+}
+
 const SYNTHESIS_REPORT_COLUMNS = `id, session_id, question, report, status, error_message, created_at, updated_at`;
-const SYNTHESIS_RESPONSE_COLUMNS = `id, synthesis_report_id, persona_id, content, created_at`;
+const SYNTHESIS_RESPONSE_COLUMNS = `id, synthesis_report_id, persona_id, content, model, temperature, input_tokens, output_tokens, created_at`;
+
+export interface SynthesisResponseInput {
+  personaId: number;
+  content: string;
+  model?: string | null;
+  temperature?: number | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+}
 
 /**
  * List synthesis reports for a session, newest first, with per-persona responses.
@@ -120,6 +148,11 @@ export async function createPendingSynthesisReport(input: {
     [input.sessionId, input.question],
   );
 
+  await getPool().query(
+    `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+    [input.sessionId],
+  );
+
   return {
     ...reportResult.rows[0],
     responses: [],
@@ -149,7 +182,7 @@ export async function updateSynthesisReportStatus(
 export async function completeSynthesisReport(input: {
   reportId: number;
   report: string;
-  responses: Array<{ personaId: number; content: string }>;
+  responses: SynthesisResponseInput[];
 }): Promise<SynthesisReportWithResponses> {
   const client = await getPool().connect();
 
@@ -175,10 +208,26 @@ export async function completeSynthesisReport(input: {
 
     for (const response of input.responses) {
       const responseResult = await client.query<SynthesisResponse>(
-        `INSERT INTO synthesis_responses (synthesis_report_id, persona_id, content)
-         VALUES ($1, $2, $3)
+        `INSERT INTO synthesis_responses (
+           synthesis_report_id, persona_id, content, model, temperature, input_tokens, output_tokens
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (synthesis_report_id, persona_id) DO UPDATE SET
+           content = EXCLUDED.content,
+           model = EXCLUDED.model,
+           temperature = EXCLUDED.temperature,
+           input_tokens = EXCLUDED.input_tokens,
+           output_tokens = EXCLUDED.output_tokens
          RETURNING ${SYNTHESIS_RESPONSE_COLUMNS}`,
-        [report.id, response.personaId, response.content],
+        [
+          report.id,
+          response.personaId,
+          response.content,
+          response.model ?? null,
+          response.temperature ?? null,
+          response.inputTokens ?? null,
+          response.outputTokens ?? null,
+        ],
       );
       responses.push(responseResult.rows[0]);
     }
@@ -195,6 +244,42 @@ export async function completeSynthesisReport(input: {
   } finally {
     client.release();
   }
+}
+
+/** Persist an individual reply as soon as it completes so the UI can report progress. */
+export async function saveSynthesisResponse(
+  reportId: number,
+  response: SynthesisResponseInput,
+): Promise<SynthesisResponse> {
+  const result = await getPool().query<SynthesisResponse>(
+    `INSERT INTO synthesis_responses (
+       synthesis_report_id, persona_id, content, model, temperature, input_tokens, output_tokens
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (synthesis_report_id, persona_id) DO UPDATE SET
+       content = EXCLUDED.content,
+       model = EXCLUDED.model,
+       temperature = EXCLUDED.temperature,
+       input_tokens = EXCLUDED.input_tokens,
+       output_tokens = EXCLUDED.output_tokens
+     RETURNING ${SYNTHESIS_RESPONSE_COLUMNS}`,
+    [
+      reportId,
+      response.personaId,
+      response.content,
+      response.model ?? null,
+      response.temperature ?? null,
+      response.inputTokens ?? null,
+      response.outputTokens ?? null,
+    ],
+  );
+  await getPool().query(
+    `UPDATE synthesis_reports
+     SET updated_at = NOW()
+     WHERE id = $1 AND status = 'processing'`,
+    [reportId],
+  );
+  return result.rows[0];
 }
 
 /**
@@ -216,7 +301,7 @@ export async function createSynthesisReport(input: {
   sessionId: number;
   question: string;
   report: string;
-  responses: Array<{ personaId: number; content: string }>;
+  responses: SynthesisResponseInput[];
 }): Promise<SynthesisReportWithResponses> {
   const pendingReport = await createPendingSynthesisReport({
     sessionId: input.sessionId,

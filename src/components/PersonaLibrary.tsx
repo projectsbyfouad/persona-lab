@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
 import { PersonaFolderNav } from "@/components/PersonaFolderNav";
@@ -14,6 +14,7 @@ import {
   type FolderView,
 } from "@/lib/persona-folder-view";
 import {
+  hasActivePersonaFilters,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
@@ -22,6 +23,8 @@ import {
   parsePersonaLibrarySearchParams,
 } from "@/lib/persona-url-state";
 import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+
+const PERSONA_FILTER_SESSION_KEY = "persona-library-context";
 
 interface PersonaLibraryProps {
   personas: PersonaWithAttributes[];
@@ -36,6 +39,7 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const restoredInitialContextRef = useRef(false);
 
   const initialUrlState = useMemo(
     () => parsePersonaLibrarySearchParams(searchParams, personas[0]?.id ?? null),
@@ -63,6 +67,32 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
     setActivePersonaIdState(parsed.activePersonaId);
   }, [searchParams, personas]);
 
+  // Keep keyword/structured filters and folder selection when switching to
+  // Research and back; the URL remains the canonical shareable representation.
+  useEffect(() => {
+    if (restoredInitialContextRef.current) return;
+    restoredInitialContextRef.current = true;
+
+    const current = parsePersonaLibrarySearchParams(searchParams, personas[0]?.id ?? null);
+    const hasContext =
+      hasActivePersonaFilters(current.filters) || current.folderView.type !== "all";
+    if (hasContext) {
+      const params = buildPersonaLibrarySearchParams(current);
+      params.delete("persona");
+      sessionStorage.setItem(PERSONA_FILTER_SESSION_KEY, params.toString());
+      return;
+    }
+
+    const saved = sessionStorage.getItem(PERSONA_FILTER_SESSION_KEY);
+    if (!saved) return;
+    const savedParams = new URLSearchParams(saved);
+    const restored = parsePersonaLibrarySearchParams(savedParams, personas[0]?.id ?? null);
+    setFolderViewState(restored.folderView);
+    setFiltersState(restored.filters);
+    setActivePersonaIdState(restored.activePersonaId);
+    router.replace(`${pathname}?${saved}`, { scroll: false });
+  }, [pathname, personas, router, searchParams]);
+
   const syncUrl = useCallback(
     (nextState: {
       folderView: FolderView;
@@ -72,6 +102,16 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
       const nextParams = buildPersonaLibrarySearchParams(nextState);
       const queryString = nextParams.toString();
       const currentQueryString = searchParams.toString();
+      const hasContext =
+        hasActivePersonaFilters(nextState.filters) ||
+        nextState.folderView.type !== "all";
+      if (hasContext) {
+        const savedParams = new URLSearchParams(nextParams);
+        savedParams.delete("persona");
+        sessionStorage.setItem(PERSONA_FILTER_SESSION_KEY, savedParams.toString());
+      } else {
+        sessionStorage.removeItem(PERSONA_FILTER_SESSION_KEY);
+      }
 
       if (queryString === currentQueryString) {
         return;
@@ -138,7 +178,11 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
     folderView.type === "folder" ? folderView.folderId : null;
 
   const emptyMessage =
-    folderView.type === "folder"
+    filteredPersonas.length === 0 && filters.keyword.trim()
+      ? `No personas match “${filters.keyword.trim()}”. Search checks names, occupations, locations, backstories, and attributes. Clear the search or filters to see more.`
+      : filteredPersonas.length === 0 && hasActivePersonaFilters(filters)
+        ? "No personas match the active filters. Adjust a filter or reset all filters."
+        : folderView.type === "folder"
       ? "No personas in this folder yet. Generate some above and choose this folder, or move personas here later."
       : folderView.type === "unfiled"
         ? "No unfiled personas. Everything is organized into folders."
@@ -177,7 +221,9 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
             folderTree={folderTree}
             onPersonaMoved={() => router.refresh()}
             onPersonaDeleted={() => router.refresh()}
+            onPersonaUpdated={() => router.refresh()}
             emptyMessage={emptyMessage}
+            searchQuery={filters.keyword}
           />
         </div>
       </div>

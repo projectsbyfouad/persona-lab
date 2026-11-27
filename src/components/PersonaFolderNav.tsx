@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { PersonaFolderTree } from "@/components/PersonaFolderTree";
+import { useToast } from "@/components/ToastProvider";
 import {
   countPersonasInSubtree,
   findFolderNode,
@@ -34,6 +35,7 @@ export function PersonaFolderNav({
   readOnly = false,
 }: PersonaFolderNavProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isCreating, setIsCreating] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -103,11 +105,12 @@ export function PersonaFolderNav({
       setNewFolderName("");
       setIsCreating(false);
       onViewChange({ type: "folder", folderId: data.folder.id });
+      showToast(`Created folder "${data.folder.name}".`, "success");
       router.refresh();
     } catch (error) {
-      setCreateError(
-        error instanceof Error ? error.message : "Failed to create folder",
-      );
+      const message = error instanceof Error ? error.message : "Failed to create folder";
+      setCreateError(message);
+      showToast(message, "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -152,11 +155,12 @@ export function PersonaFolderNav({
       }
 
       setIsRenaming(false);
+      showToast(`Renamed folder to "${data.folder.name}".`, "success");
       router.refresh();
     } catch (error) {
-      setRenameError(
-        error instanceof Error ? error.message : "Failed to rename folder",
-      );
+      const message = error instanceof Error ? error.message : "Failed to rename folder";
+      setRenameError(message);
+      showToast(message, "error");
     } finally {
       setIsRenamingSubmitting(false);
     }
@@ -195,11 +199,17 @@ export function PersonaFolderNav({
 
       setDeleteStep("idle");
       onViewChange({ type: "all" });
+      showToast(
+        deletePersonas
+          ? "Deleted the folder and its personas."
+          : "Deleted the folder; personas were moved to their parent or Unfiled.",
+        "success",
+      );
       router.refresh();
     } catch (error) {
-      setDeleteError(
-        error instanceof Error ? error.message : "Failed to delete folder",
-      );
+      const message = error instanceof Error ? error.message : "Failed to delete folder";
+      setDeleteError(message);
+      showToast(message, "error");
     } finally {
       setIsDeleting(false);
     }

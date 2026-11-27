@@ -28,6 +28,7 @@ export interface GenerateTextMetadataResult {
 
 const DEFAULT_MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 600;
+const LLM_REQUEST_TIMEOUT_MS = 60_000;
 
 export class AIConfigurationError extends Error {
   constructor(message: string) {
@@ -97,6 +98,7 @@ function getGeminiClient(apiKey: string): GoogleGenAI {
 
   cachedGeminiClient = new GoogleGenAI({
     apiKey,
+    httpOptions: { timeout: LLM_REQUEST_TIMEOUT_MS },
     ...(isVertex ? { vertexai: true } : {}),
   });
   cachedGeminiClientKey = apiKey;
@@ -126,6 +128,12 @@ function isRetryableError(error: unknown): boolean {
   const message =
     error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   return (
+    message.includes("timeout") ||
+    message.includes("timed out") ||
+    message.includes("fetch failed") ||
+    message.includes("econnreset") ||
+    message.includes("etimedout") ||
+    message.includes("socket hang up") ||
     message.includes("rate limit") ||
     message.includes("resource_exhausted") ||
     message.includes("unavailable") ||
@@ -161,6 +169,7 @@ async function generateWithOpenAI(
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
+    signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
     body: JSON.stringify({
       model,
       messages: [
@@ -200,6 +209,7 @@ async function generateWithAnthropic(
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
+    signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
     body: JSON.stringify({
       model,
       system: options.system,
@@ -305,7 +315,20 @@ export async function generateTextWithMetadata(
       return await generateWithAnthropic(apiKey, model, options);
     } catch (error) {
       lastError = error;
-      if (attempt >= DEFAULT_MAX_RETRIES || !isRetryableError(error)) throw error;
+      if (attempt >= DEFAULT_MAX_RETRIES || !isRetryableError(error)) {
+        const message =
+          error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+        if (
+          message.includes("timeout") ||
+          message.includes("timed out") ||
+          message.includes("abort")
+        ) {
+          throw new Error(
+            `${provider} request timed out after ${Math.round(LLM_REQUEST_TIMEOUT_MS / 1000)} seconds and ${attempt} retries. Please try again.`,
+          );
+        }
+        throw error;
+      }
       const jitter = Math.floor(Math.random() * 200);
       await sleep(INITIAL_RETRY_DELAY_MS * 2 ** attempt + jitter);
     }
@@ -331,17 +354,24 @@ export async function mapWithConcurrency<T, R>(
 
   const limit = Math.max(1, Math.min(concurrency, items.length));
   const results = new Array<R>(items.length);
+  let firstError: { error: unknown } | undefined;
   let nextIndex = 0;
 
   async function worker() {
     while (true) {
+      if (firstError) return;
       const currentIndex = nextIndex;
       nextIndex += 1;
       if (currentIndex >= items.length) return;
-      results[currentIndex] = await mapper(items[currentIndex], currentIndex);
+      try {
+        results[currentIndex] = await mapper(items[currentIndex], currentIndex);
+      } catch (error) {
+        firstError ??= { error };
+      }
     }
   }
 
   await Promise.all(Array.from({ length: limit }, () => worker()));
+  if (firstError) throw firstError.error;
   return results;
 }

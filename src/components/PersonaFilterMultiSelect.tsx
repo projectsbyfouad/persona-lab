@@ -24,6 +24,7 @@ export function PersonaFilterMultiSelect({
 }: PersonaFilterMultiSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxId = useId();
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export function PersonaFilterMultiSelect({
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
     }
 
@@ -65,44 +67,53 @@ export function PersonaFilterMultiSelect({
 
   function getTriggerLabel(): string {
     if (selected.length === 0) {
-      return "All";
+      return `${label}: All`;
     }
 
-    if (selected.length === 1) {
-      return selected[0];
-    }
-
-    return `${selected.length} selected`;
+    return `${label}: ${selected.length === 1 ? selected[0] : selected.join(", ")}`;
   }
 
   return (
     <div ref={containerRef} className="relative block text-sm">
       <span className="font-medium text-stone-700 dark:text-stone-300">{label}</span>
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-controls={listboxId}
-        onClick={() => setIsOpen((open) => !open)}
-        className={triggerClassName}
-      >
-        <span className="truncate">{getTriggerLabel()}</span>
-        <span
-          aria-hidden
-          className={`shrink-0 text-stone-500 transition-transform duration-200 dark:text-stone-400 ${
-            isOpen ? "rotate-180" : "rotate-0"
-          }`}
+      <div className="flex items-center gap-1">
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={`Filter by ${label}. Current selection: ${selected.length ? selected.join(", ") : "All"}`}
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          onClick={() => setIsOpen((open) => !open)}
+          className={`${triggerClassName} min-w-0 flex-1`}
         >
-          ▾
-        </span>
-      </button>
+          <span className="truncate">{getTriggerLabel()}</span>
+          <span
+            aria-hidden
+            className={`shrink-0 text-stone-500 transition-transform duration-200 dark:text-stone-400 ${
+              isOpen ? "rotate-180" : "rotate-0"
+            }`}
+          >
+            ▾
+          </span>
+        </button>
+        {selected.length > 0 ? (
+          <button
+            type="button"
+            aria-label={`Clear ${label} filter`}
+            title={`Clear ${label}`}
+            onClick={() => onChange([])}
+            className="mt-1 inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-white text-sm text-stone-600 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
 
       {isOpen ? (
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-multiselectable="true"
-          aria-label={label}
+          <div
+            id={listboxId}
+            role="group"
+            aria-label={label}
           className="custom-scrollbar absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-stone-200 bg-white p-2 shadow-lg transition dark:border-stone-700 dark:bg-stone-900"
         >
           {options.map((option) => {
@@ -111,8 +122,6 @@ export function PersonaFilterMultiSelect({
             return (
               <label
                 key={option}
-                role="option"
-                aria-selected={isSelected}
                 className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-stone-800 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-stone-800"
               >
                 <input

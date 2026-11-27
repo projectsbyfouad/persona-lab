@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -20,6 +20,10 @@ import type {
 type SessionMode = "conversations" | "synthesis";
 
 const SESSION_MODES: readonly SessionMode[] = ["conversations", "synthesis"];
+const CHAT_PROVIDER_TIMEOUT_MS = 60 * 1000;
+const CHAT_RETRY_COUNT = 3;
+const INITIAL_RETRY_BACKOFF_BUDGET_MS = 8 * 1000;
+const CHAT_REQUEST_TIMEOUT_BUFFER_MS = 10 * 1000;
 
 interface ResearchChatProps {
   sessionId: number;
@@ -41,6 +45,8 @@ export function ResearchChat({
   const [activePersonaId, setActivePersonaId] = useState(personas[0]?.id ?? 0);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [sendingStartedAt, setSendingStartedAt] = useState<number | null>(null);
+  const [chatClockNow, setChatClockNow] = useState<number | null>(null);
   const [pendingPersonaIds, setPendingPersonaIds] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [personaToRemove, setPersonaToRemove] = useState<PersonaWithAttributes | null>(
@@ -77,6 +83,20 @@ export function ResearchChat({
 
   const isWaitingInActiveThread =
     isSending && pendingPersonaIds.includes(activePersonaId);
+  const sendingElapsedMs =
+    sendingStartedAt != null && chatClockNow != null
+      ? Math.max(0, chatClockNow - sendingStartedAt)
+      : null;
+
+  useEffect(() => {
+    if (!isSending) {
+      setChatClockNow(null);
+      return;
+    }
+    setChatClockNow(Date.now());
+    const intervalId = window.setInterval(() => setChatClockNow(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, [isSending]);
 
   useLayoutEffect(() => {
     const container = threadScrollRef.current;
@@ -113,6 +133,7 @@ export function ResearchChat({
     const optimisticIds = new Set(optimisticMessages.map((msg) => msg.id));
 
     setIsSending(true);
+    setSendingStartedAt(Date.now());
     setPendingPersonaIds(targetPersonaIds);
     setError(null);
     setInput("");
@@ -122,6 +143,15 @@ export function ResearchChat({
       const response = await fetch(`/api/sessions/${sessionId}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(
+          Math.max(
+            5 * 60 * 1000,
+            Math.ceil(targetPersonaIds.length / 3) *
+              (CHAT_PROVIDER_TIMEOUT_MS * (CHAT_RETRY_COUNT + 1) +
+                INITIAL_RETRY_BACKOFF_BUDGET_MS +
+                CHAT_REQUEST_TIMEOUT_BUFFER_MS),
+          ),
+        ),
         body: JSON.stringify({
           message: question,
           personaIds: targetPersonaIds,
@@ -150,24 +180,29 @@ export function ResearchChat({
         ...persistedPersonaMessages,
       ]);
 
-      if (targetPersonaIds.length > 1) {
-        showToast(
-          `Received replies from ${persistedPersonaMessages.length} personas.`,
-          "success",
-        );
-      }
+      showToast(
+        `Received ${persistedPersonaMessages.length === 1 ? "a reply" : "replies"} from ${persistedPersonaMessages.length} ${persistedPersonaMessages.length === 1 ? "persona" : "personas"}.`,
+        "success",
+      );
     } catch (submitError) {
       setMessages((current) =>
         current.filter((message) => !optimisticIds.has(message.id)),
       );
       setInput((current) => (current ? current : question));
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Something went wrong",
+      const failureMessage =
+        submitError instanceof DOMException && submitError.name === "TimeoutError"
+          ? "The chat request timed out after five minutes. Check this thread before retrying in case the reply completed."
+          : submitError instanceof Error
+            ? submitError.message
+            : "Something went wrong";
+      setError(failureMessage);
+      showToast(
+        failureMessage,
+        "error",
       );
     } finally {
       setIsSending(false);
+      setSendingStartedAt(null);
       setPendingPersonaIds([]);
     }
   }
@@ -325,6 +360,7 @@ export function ResearchChat({
               onInputChange={setInput}
               isSending={isSending}
               error={error}
+              elapsedMs={sendingElapsedMs}
               onSend={(targetIds) => void handleSend(targetIds)}
             />
           </section>
@@ -373,7 +409,7 @@ export function ResearchChat({
         title="Remove persona from session?"
         description={
           personaToRemove
-            ? `Remove ${personaToRemove.name} from this study? Their past messages in this session will remain, but you will no longer chat with them here.`
+            ? `Remove ${personaToRemove.name} from this study's active roster? Future chat and synthesis runs will exclude them. Existing messages and reports will remain in the session.`
             : ""
         }
         confirmLabel="Remove persona"

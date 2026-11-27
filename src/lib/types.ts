@@ -58,6 +58,7 @@ export interface ResearchSession {
   status: SessionStatus;
   created_at: string;
   updated_at: string;
+  persona_count?: number;
 }
 
 export interface Message {
@@ -112,6 +113,10 @@ export interface SynthesisResponse {
   synthesis_report_id: number;
   persona_id: number;
   content: string;
+  model?: string | null;
+  temperature?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
   created_at: string;
 }
 

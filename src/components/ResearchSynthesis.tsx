@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
 import { MessageContent } from "@/components/MessageContent";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useToast } from "@/components/ToastProvider";
+import { formatPersonaField } from "@/lib/persona-format";
+import { formatDateTime } from "@/lib/date-format";
 import {
   downloadTextFile,
   formatSynthesisReportAsCsv,
@@ -25,7 +28,16 @@ interface ResearchSynthesisProps {
 }
 
 const POLL_INTERVAL_MS = 3000;
-const SECONDS_PER_PERSONA_ESTIMATE = 4;
+
+function formatElapsed(milliseconds: number): string {
+  const totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    : `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 function isInProgress(status: SynthesisReportStatus): boolean {
   return status === "pending" || status === "processing";
@@ -57,6 +69,7 @@ export function ResearchSynthesis({
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [clockNow, setClockNow] = useState<number | null>(null);
   const previousStatusByIdRef = useRef<Map<number, SynthesisReportStatus>>(
     new Map(initialReports.map((report) => [report.id, report.status])),
   );
@@ -66,6 +79,10 @@ export function ResearchSynthesis({
     [reports],
   );
 
+  const personasById = useMemo(
+    () => new Map(personas.map((persona) => [persona.id, persona])),
+    [personas],
+  );
   const personaNames = useMemo(
     () => new Map(personas.map((persona) => [persona.id, persona.name])),
     [personas],
@@ -75,11 +92,44 @@ export function ResearchSynthesis({
     () => reports.find((report) => report.id === activeReportId) ?? null,
     [reports, activeReportId],
   );
+  const activeReportStart = activeReport
+    ? new Date(activeReport.created_at).getTime()
+    : NaN;
+  const liveElapsedMs =
+    clockNow != null && Number.isFinite(activeReportStart)
+      ? Math.max(0, clockNow - activeReportStart)
+      : null;
+  const completedElapsedMs =
+    activeReport?.status === "completed"
+      ? Math.max(
+          0,
+          new Date(activeReport.updated_at).getTime() - activeReportStart,
+        )
+      : null;
 
-  const estimatedSeconds = Math.max(
-    10,
-    personas.length * SECONDS_PER_PERSONA_ESTIMATE + 5,
-  );
+  function exportActiveReport(format: "markdown" | "csv") {
+    if (!activeReport) return;
+    try {
+      const markdown = format === "markdown";
+      const content = markdown
+        ? formatSynthesisReportAsMarkdown(activeReport, personaNames)
+        : formatSynthesisReportAsCsv(activeReport, personaNames);
+      const downloaded = downloadTextFile(
+        `synthesis-report-${activeReport.id}.${markdown ? "md" : "csv"}`,
+        content,
+        markdown ? "text/markdown;charset=utf-8" : "text/csv;charset=utf-8",
+      );
+      if (!downloaded) throw new Error("The browser could not start the download.");
+      showToast(`Synthesis report exported as ${markdown ? "Markdown" : "CSV"}.`, "success");
+    } catch (exportError) {
+      showToast(
+        exportError instanceof Error
+          ? `Could not export report: ${exportError.message}`
+          : "Could not export report. Please try again.",
+        "error",
+      );
+    }
+  }
 
   useEffect(() => {
     const previousStatuses = previousStatusByIdRef.current;
@@ -134,6 +184,16 @@ export function ResearchSynthesis({
     };
   }, [hasInProgressReports, sessionId]);
 
+  useEffect(() => {
+    if (!hasInProgressReports) {
+      setClockNow(null);
+      return;
+    }
+    setClockNow(Date.now());
+    const timerId = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timerId);
+  }, [hasInProgressReports]);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -162,16 +222,11 @@ export function ResearchSynthesis({
       setReports((current) => [newReport, ...current]);
       setActiveReportId(newReport.id);
       setQuestion("");
-      showToast(
-        `Started synthesis across ${personas.length} personas (about ${estimatedSeconds}s).`,
-        "info",
-      );
+      showToast(`Started synthesis across ${personas.length} personas.`, "info");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Something went wrong",
-      );
+      const message = submitError instanceof Error ? submitError.message : "Something went wrong";
+      setError(message);
+      showToast(message, "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -201,27 +256,34 @@ export function ResearchSynthesis({
             onChange={(event) => setQuestion(event.target.value)}
             rows={3}
             maxLength={MAX_SYNTHESIS_QUESTION_LENGTH}
+            aria-describedby="synthesis-question-count"
             disabled={isSubmitting}
             placeholder="e.g. How would you react to a $15/month subscription for this feature?"
             className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-stone-400 dark:text-stone-500">
-              Estimated time: ~{estimatedSeconds} seconds for {personas.length}{" "}
-              {personas.length === 1 ? "persona" : "personas"}
+              Runs in the background; timing varies with provider response times.
             </p>
-            <CharacterCounter value={question} maxLength={MAX_SYNTHESIS_QUESTION_LENGTH} />
+            <CharacterCounter id="synthesis-question-count" value={question} maxLength={MAX_SYNTHESIS_QUESTION_LENGTH} />
           </div>
           {error ? <p className="mt-2 text-sm text-red-600" role="alert">{error}</p> : null}
           <button
             type="submit"
-            disabled={isSubmitting || !question.trim()}
+            disabled={isSubmitting || !question.trim() || personas.length === 0}
             className="mt-3 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 active:bg-amber-950 disabled:cursor-not-allowed disabled:bg-amber-400 dark:disabled:bg-amber-900/50"
           >
             {isSubmitting
-              ? "Starting synthesis…"
+              ? <><LoadingSpinner label="Starting synthesis" /> <span className="ml-2">Starting synthesis…</span></>
               : `Ask all ${personas.length} personas`}
           </button>
+          {!question.trim() || personas.length === 0 ? (
+            <p className="mt-2 text-xs text-stone-500 dark:text-stone-400" aria-live="polite">
+              {personas.length === 0
+                ? "No personas in this session. Add at least one persona to ask a question."
+                : "Enter a research question first."}
+            </p>
+          ) : null}
         </form>
 
         <div className="px-6 py-5" aria-live="polite">
@@ -242,13 +304,26 @@ export function ResearchSynthesis({
                   className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/50"
                 >
                   <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-                    Collecting feedback from {personas.length} personas (usually ~{estimatedSeconds} seconds)…
+                    {activeReport.status === "pending"
+                      ? "Queued — preparing the persona responses…"
+                      : activeReport.responses.length < personas.length
+                        ? `Collecting responses: ${activeReport.responses.length} of ${personas.length} complete…`
+                        : "All persona responses collected. Synthesizing the group report…"}
                   </p>
                   <p className="mt-2 text-sm leading-6 text-amber-800/80 dark:text-amber-300/80">
-                    Each persona answers independently (~{SECONDS_PER_PERSONA_ESTIMATE}s per persona) before
-                    responses are synthesized. You can switch tabs or leave this
-                    page — you will get a notification here when the report is ready.
+                    Responses are collected independently, then combined into a report. Processing continues on the server while you switch tabs or leave; the saved report loads when you return.
                   </p>
+                  <p aria-live="off" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+                    Elapsed: {liveElapsedMs == null ? "starting timer…" : formatElapsed(liveElapsedMs)}
+                  </p>
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-amber-200 dark:bg-amber-900">
+                    <div
+                      className="h-full rounded-full bg-amber-700 transition-all dark:bg-amber-400"
+                      style={{
+                        width: `${activeReport.status === "pending" ? 4 : Math.max(8, Math.min(96, (activeReport.responses.length / Math.max(personas.length, 1)) * 90))}%`,
+                      }}
+                    />
+                  </div>
                 </div>
               ) : null}
 
@@ -261,7 +336,20 @@ export function ResearchSynthesis({
                     {activeReport.error_message ??
                       "Something went wrong while generating this report."}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setQuestion(activeReport.question)}
+                    className="mt-3 rounded-full border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/50"
+                  >
+                    Retry this synthesis
+                  </button>
                 </div>
+              ) : null}
+
+              {activeReport.status === "completed" ? (
+                <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  Ready — synthesis completed in {completedElapsedMs == null ? "an unknown time" : formatElapsed(completedElapsedMs)}.
+                </p>
               ) : null}
 
               {activeReport.status === "completed" && activeReport.report ? (
@@ -274,34 +362,14 @@ export function ResearchSynthesis({
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            const markdown = formatSynthesisReportAsMarkdown(
-                              activeReport,
-                              personaNames,
-                            );
-                            downloadTextFile(
-                              `synthesis-report-${activeReport.id}.md`,
-                              markdown,
-                              "text/markdown;charset=utf-8",
-                            );
-                          }}
+                          onClick={() => exportActiveReport("markdown")}
                           className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                         >
                           Export Markdown
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            const csv = formatSynthesisReportAsCsv(
-                              activeReport,
-                              personaNames,
-                            );
-                            downloadTextFile(
-                              `synthesis-report-${activeReport.id}.csv`,
-                              csv,
-                              "text/csv;charset=utf-8",
-                            );
-                          }}
+                          onClick={() => exportActiveReport("csv")}
                           className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                         >
                           Export CSV
@@ -322,8 +390,36 @@ export function ResearchSynthesis({
                           className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
                         >
                           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                            {personaNames.get(response.persona_id) ?? "Persona"}
+                            {personasById.get(response.persona_id)?.name ??
+                              personaNames.get(response.persona_id) ??
+                              `Persona #${response.persona_id}`}
                           </p>
+                          {(() => {
+                            const persona = personasById.get(response.persona_id);
+                            const subtitle = persona
+                              ? [
+                                  persona.age != null ? `Age ${persona.age}` : null,
+                                  formatPersonaField("gender", persona.gender),
+                                  persona.occupation,
+                                  formatPersonaField("location", persona.location),
+                                  formatPersonaField("income_bracket", persona.income_bracket),
+                                  formatPersonaField("marital_status", persona.marital_status),
+                                ].filter(Boolean).join(" · ")
+                              : "";
+                            const metadata = [
+                              response.model,
+                              typeof response.temperature === "number" ? `temp ${response.temperature}` : null,
+                              typeof response.input_tokens === "number" || typeof response.output_tokens === "number"
+                                ? `${response.input_tokens ?? "?"}→${response.output_tokens ?? "?"} tok`
+                                : null,
+                            ].filter(Boolean).join(" · ");
+                            return (
+                              <>
+                                {subtitle ? <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">{subtitle}</p> : null}
+                                {metadata ? <p className="mb-2 font-mono text-[11px] text-stone-400 dark:text-stone-500">{metadata}</p> : null}
+                              </>
+                            );
+                          })()}
                           <MessageContent content={response.content} format="plain" />
                         </article>
                       ))}
@@ -379,7 +475,7 @@ export function ResearchSynthesis({
                     >
                       <span className="line-clamp-2">{report.question}</span>
                       <span className="mt-1 flex items-center gap-2 text-xs text-stone-400 dark:text-stone-500">
-                        <span>{new Date(report.created_at).toLocaleString()}</span>
+                        <span>{formatDateTime(report.created_at)}</span>
                         {label ? (
                           <span
                             className={

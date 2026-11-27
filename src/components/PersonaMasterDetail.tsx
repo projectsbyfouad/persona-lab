@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { PersonaDeleteButton } from "@/components/PersonaDeleteButton";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
+import { PersonaEditForm } from "@/components/PersonaEditForm";
 import { PersonaMoveFolderControl } from "@/components/PersonaMoveFolderControl";
 import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import { formatPersonaField } from "@/lib/persona-format";
+import { HighlightedText } from "@/components/HighlightedText";
 
 interface PersonaMasterDetailProps {
   personas: PersonaWithAttributes[];
@@ -16,17 +19,20 @@ interface PersonaMasterDetailProps {
   onToggleSelect?: (personaId: number) => void;
   /** When provided, shows a delete action for the active persona (personas library). */
   onPersonaDeleted?: () => void;
+  /** Enables profile editing in the persona library. */
+  onPersonaUpdated?: () => void;
   /** When provided with folderTree, shows move-to-folder for the active persona. */
   folderTree?: PersonaFolderTreeNode[];
   onPersonaMoved?: () => void;
   emptyMessage?: string;
+  searchQuery?: string;
 }
 
 /** Secondary lines shown under each persona name in the master list. */
 function getPersonaListLines(persona: PersonaWithAttributes): string[] {
   return [
     persona.occupation,
-    persona.location,
+    formatPersonaField("location", persona.location),
     persona.age != null ? `Age ${persona.age}` : null,
   ].filter((line): line is string => Boolean(line));
 }
@@ -42,10 +48,21 @@ export function PersonaMasterDetail({
   selectedIds,
   onToggleSelect,
   onPersonaDeleted,
+  onPersonaUpdated,
   folderTree,
   onPersonaMoved,
   emptyMessage = "No personas match your filters.",
+  searchQuery = "",
 }: PersonaMasterDetailProps) {
+  const [isDetailOpen, setIsDetailOpen] = useState(true);
+  const [isEditingPersona, setIsEditingPersona] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
+  const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
+  const firstPersonaButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasDialogOpenRef = useRef(true);
+  const dialogTitleId = useId();
+  const dialogId = useId();
+
   const activePersona = useMemo(
     () => personas.find((persona) => persona.id === activePersonaId) ?? null,
     [personas, activePersonaId],
@@ -62,6 +79,28 @@ export function PersonaMasterDetail({
       onActivePersonaChange(personas[0].id);
     }
   }, [personas, activePersonaId, onActivePersonaChange]);
+
+  useEffect(() => {
+    setIsEditingPersona(false);
+  }, [activePersonaId]);
+
+  useEffect(() => {
+    if (isDetailOpen && !wasDialogOpenRef.current) {
+      dialogRef.current?.focus();
+    }
+    wasDialogOpenRef.current = isDetailOpen;
+  }, [isDetailOpen]);
+
+  useEffect(() => {
+    if (!isDetailOpen) return;
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setIsDetailOpen(false);
+      (restoreFocusRef.current ?? firstPersonaButtonRef.current)?.focus();
+    }
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isDetailOpen]);
 
   if (personas.length === 0) {
     return (
@@ -101,16 +140,33 @@ export function PersonaMasterDetail({
                   ) : null}
 
                   <button
+                    ref={index === 0 ? firstPersonaButtonRef : undefined}
                     type="button"
-                    onClick={() => onActivePersonaChange(persona.id)}
+                    aria-label={`View details for ${persona.name}`}
+                    aria-controls={isDetailOpen ? dialogId : undefined}
+                    aria-expanded={isDetailOpen && isActive}
+                      onClick={(event) => {
+                        restoreFocusRef.current = event.currentTarget;
+                        onActivePersonaChange(persona.id);
+                        setIsEditingPersona(false);
+                        setIsDetailOpen(true);
+                        if (isDetailOpen) dialogRef.current?.focus();
+                      }}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block font-medium text-stone-900 dark:text-stone-100">{persona.name}</span>
-                    {listLines.map((line) => (
-                      <span key={line} className="block text-sm text-stone-500 dark:text-stone-400">
-                        {line}
-                      </span>
-                    ))}
+                     <span className="block font-medium text-stone-900 dark:text-stone-100">
+                       <HighlightedText query={searchQuery}>{persona.name}</HighlightedText>
+                     </span>
+                     {listLines.map((line) => (
+                       <span key={line} className="block text-sm text-stone-500 dark:text-stone-400">
+                         <HighlightedText query={searchQuery}>{line}</HighlightedText>
+                       </span>
+                     ))}
+                     {searchQuery.trim() ? (
+                       <span className="mt-1 block text-xs text-amber-800 dark:text-amber-300">
+                         Matched in: {getMatchSources(persona, searchQuery).join(", ") || "profile"}
+                       </span>
+                     ) : null}
                   </button>
                 </div>
               </li>
@@ -120,57 +176,124 @@ export function PersonaMasterDetail({
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
-          {activePersona ? (
-            <PersonaDetailContent persona={activePersona} />
-          ) : (
-            <p className="text-sm text-stone-500 dark:text-stone-400">Select a persona to view their profile.</p>
-          )}
-        </div>
+        {activePersona && isDetailOpen ? (
+          <section
+            ref={dialogRef}
+            id={dialogId}
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby={dialogTitleId}
+            tabIndex={-1}
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          >
+            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
+              <div className="mb-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDetailOpen(false);
+                    (restoreFocusRef.current ?? firstPersonaButtonRef.current)?.focus();
+                  }}
+                  aria-label={`Close ${activePersona.name} details`}
+                  className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
+                >
+                  Close details
+                </button>
+              </div>
+              {isEditingPersona ? (
+                <PersonaEditForm
+                  key={activePersona.id}
+                  persona={activePersona}
+                  headingId={dialogTitleId}
+                  onCancel={() => setIsEditingPersona(false)}
+                  onSaved={() => {
+                    setIsEditingPersona(false);
+                    onPersonaUpdated?.();
+                  }}
+                />
+              ) : (
+                <>
+                  <PersonaDetailContent
+                    persona={activePersona}
+                    searchQuery={searchQuery}
+                    headingId={dialogTitleId}
+                  />
+                  {onPersonaUpdated ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingPersona(true)}
+                      className="mt-5 rounded-full border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
+                    >
+                      Edit persona
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </div>
 
-        {selectionEnabled && activePersona ? (
-          <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
-            <button
-              type="button"
-              onClick={() => onToggleSelect(activePersona.id)}
-              className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
-                selectedIds.includes(activePersona.id)
-                  ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900"
-                  : "bg-stone-900 text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200"
-              }`}
-            >
-              {selectedIds.includes(activePersona.id)
-                ? "Deselect persona"
-                : "Select persona"}
-            </button>
-          </div>
-        ) : null}
+            {selectionEnabled ? (
+              <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
+                <button
+                  type="button"
+                  onClick={() => onToggleSelect(activePersona.id)}
+                  className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
+                    selectedIds.includes(activePersona.id)
+                      ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900"
+                      : "bg-stone-900 text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200"
+                  }`}
+                >
+                  {selectedIds.includes(activePersona.id)
+                    ? "Deselect persona"
+                    : "Select persona"}
+                </button>
+              </div>
+            ) : null}
 
-        {folderTree && onPersonaMoved && activePersona ? (
-          <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
-            <h4 className="mb-3 text-sm font-medium text-stone-700 dark:text-stone-300">
-              Move to folder
-            </h4>
-            <PersonaMoveFolderControl
-              personaId={activePersona.id}
-              personaName={activePersona.name}
-              currentFolderId={activePersona.folder_id}
-              folderTree={folderTree}
-              onMoved={onPersonaMoved}
-            />
-          </div>
-        ) : null}
+            {!isEditingPersona && folderTree && onPersonaMoved ? (
+              <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
+                <h4 className="mb-3 text-sm font-medium text-stone-700 dark:text-stone-300">
+                  Move to folder
+                </h4>
+                <PersonaMoveFolderControl
+                  personaId={activePersona.id}
+                  personaName={activePersona.name}
+                  currentFolderId={activePersona.folder_id}
+                  folderTree={folderTree}
+                  onMoved={onPersonaMoved}
+                />
+              </div>
+            ) : null}
 
-        {onPersonaDeleted && activePersona ? (
-          <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
-            <PersonaDeleteButton
-              personaId={activePersona.id}
-              personaName={activePersona.name}
-              onDeleted={onPersonaDeleted}
-            />
-          </div>
-        ) : null}
+            {!isEditingPersona && onPersonaDeleted ? (
+              <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
+                <PersonaDeleteButton
+                  personaId={activePersona.id}
+                  personaName={activePersona.name}
+                  onDeleted={onPersonaDeleted}
+                />
+              </div>
+            ) : null}
+          </section>
+        ) : (
+          <p className="p-6 text-sm text-stone-600 dark:text-stone-400">
+            Persona details are closed. Choose a persona to open its details.
+          </p>
+        )}
       </div>
     </div>
   );
+}
+
+function getMatchSources(persona: PersonaWithAttributes, query: string): string[] {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const fields: Array<[string, string | null]> = [
+    ["name", persona.name],
+    ["occupation", persona.occupation],
+    ["location", persona.location],
+    ["backstory", persona.backstory],
+    ["attributes", persona.attributes.map((attribute) => attribute.attribute).join(" ")],
+  ];
+  return fields
+    .filter(([, value]) => value && terms.some((term) => value.toLowerCase().includes(term)))
+    .map(([label]) => label);
 }

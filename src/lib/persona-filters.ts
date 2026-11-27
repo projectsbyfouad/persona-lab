@@ -1,4 +1,5 @@
 import type { PersonaWithAttributes } from "@/lib/types";
+import { canonicalGender, formatPersonaField } from "@/lib/persona-format";
 
 /** Client-side filter state for narrowing the persona list. */
 export interface PersonaFilters {
@@ -83,7 +84,14 @@ export function getPersonaFilterOptions(
   for (const field of STRUCTURED_FILTER_FIELDS) {
     const values = new Set<string>();
     for (const persona of personas) {
-      const value = persona[field];
+      const value =
+        field === "gender"
+          ? canonicalGender(persona.gender)
+          : field === "location" ||
+              field === "income_bracket" ||
+              field === "marital_status"
+            ? formatPersonaField(field, persona[field])
+            : persona[field];
       if (value) {
         values.add(value);
       }
@@ -134,7 +142,17 @@ export function filterPersonas(
       const selectedValues = filters[field];
       if (
         selectedValues.length > 0 &&
-        !selectedValues.includes(persona[field] ?? "")
+        !selectedValues.some((selected) => {
+          const value =
+            field === "gender"
+              ? canonicalGender(persona.gender)
+              : field === "location" ||
+                  field === "income_bracket" ||
+                  field === "marital_status"
+                ? formatPersonaField(field, persona[field])
+                : persona[field] ?? "";
+          return value.localeCompare(selected, undefined, { sensitivity: "base" }) === 0;
+        })
       ) {
         return false;
       }

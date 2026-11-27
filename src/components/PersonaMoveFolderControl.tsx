@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { PersonaFolderPicker } from "@/components/PersonaFolderPicker";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { useToast } from "@/components/ToastProvider";
 import type { PersonaFolderTreeNode } from "@/lib/types";
 
 interface PersonaMoveFolderControlProps {
@@ -29,6 +31,7 @@ export function PersonaMoveFolderControl({
   onMoved,
 }: PersonaMoveFolderControlProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [selectedFolderId, setSelectedFolderId] = useState<number | null>(
     currentFolderId,
   );
@@ -73,9 +76,9 @@ export function PersonaMoveFolderControl({
         router.refresh();
       }
     } catch (moveError) {
-      setError(
-        moveError instanceof Error ? moveError.message : "Something went wrong",
-      );
+      const message = moveError instanceof Error ? moveError.message : "Something went wrong";
+      setError(message);
+      showToast(message, "error");
     } finally {
       setIsMoving(false);
     }
@@ -96,7 +99,7 @@ export function PersonaMoveFolderControl({
           disabled={!hasChange || isMoving}
           className="rounded-full bg-stone-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
         >
-          {isMoving ? "Moving..." : "Move to folder"}
+          {isMoving ? <><LoadingSpinner label="Moving persona" /> <span className="ml-2">Moving…</span></> : error ? "Retry move" : "Move to folder"}
         </button>
         {hasChange ? (
           <button

@@ -123,7 +123,11 @@ export function PersonaFolderTree({
             />
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <p className="mt-3 border-t border-stone-100 pt-3 text-xs leading-5 text-stone-500 dark:border-stone-800 dark:text-stone-400">
+          No folders yet. You can create folders in the persona library.
+        </p>
+      )}
     </>
   );
 }

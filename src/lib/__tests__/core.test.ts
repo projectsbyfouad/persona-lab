@@ -14,7 +14,18 @@ import {
   countPersonasInSubtree,
   filterByFolderView,
 } from "@/lib/persona-folder-view";
-import { normalizeGeneratedPersona } from "@/lib/persona-generation";
+import {
+  ALLOWED_INCOME_BRACKETS,
+  normalizeGeneratedPersona,
+  validateGeneratedPersonas,
+} from "@/lib/persona-generation";
+import { formatDateTime } from "@/lib/date-format";
+import {
+  canonicalGender,
+  formatIncomeRange,
+  formatLocation,
+  formatMaritalStatus,
+} from "@/lib/persona-format";
 import {
   buildPersonaLibrarySearchParams,
   parsePersonaLibrarySearchParams,
@@ -23,6 +34,7 @@ import { synthesisReportNeedsProcessing } from "@/lib/synthesis";
 import {
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
+  downloadTextFile,
 } from "@/lib/synthesis-export";
 import { getThreadMessages } from "@/lib/thread-messages";
 import type {
@@ -145,6 +157,47 @@ describe("persona-filters", () => {
     const options = getPersonaFilterOptions(samplePersonas);
     assert.deepEqual(options.gender, ["Female", "Male"]);
   });
+
+  it("canonicalizes synonymous gender values into one filter option", () => {
+    const variants = [
+      { ...samplePersonas[0], gender: "woman" },
+      { ...samplePersonas[1], gender: "Female" },
+    ];
+    assert.deepEqual(getPersonaFilterOptions(variants).gender, ["Female"]);
+    assert.equal(canonicalGender("non binary"), "Non-binary");
+  });
+
+  it("searches consistently across names, occupation, location, backstory, and attributes", () => {
+    const persona = samplePersonas[0];
+    const variants = [
+      { ...persona, name: "Teacher Match" },
+      { ...persona, occupation: "Teacher" },
+      { ...persona, location: "Teacher City" },
+      { ...persona, backstory: "Former teacher" },
+      {
+        ...persona,
+        attributes: [{ ...persona.attributes[0], attribute: "Teacher advocacy" }],
+      },
+    ];
+    for (const variant of variants) {
+      assert.equal(
+        filterPersonas([variant], { ...EMPTY_PERSONA_FILTERS, keyword: "teacher" }).length,
+        1,
+      );
+    }
+  });
+});
+
+describe("persona-format", () => {
+  it("normalizes income, US state names, gender, and marital status for display", () => {
+    assert.equal(formatIncomeRange("$65,000 - $85,000"), "$65k–$85k");
+    assert.equal(formatIncomeRange("$70k–$90k"), "$70k–$90k");
+    assert.equal(formatLocation("Milwaukee, Wisconsin"), "Milwaukee, WI");
+    assert.equal(formatLocation("Milwaukee, Wisconsin, USA"), "Milwaukee, WI, USA");
+    assert.equal(formatLocation("Toronto, CA"), "Toronto, Canada");
+    assert.equal(canonicalGender("woman"), "Female");
+    assert.equal(formatMaritalStatus("married"), "Married");
+  });
 });
 
 describe("thread-messages", () => {
@@ -232,6 +285,77 @@ describe("normalizeGeneratedPersona", () => {
   });
 });
 
+describe("generated persona validation", () => {
+  const completePersona = {
+    name: "Taylor Brooks",
+    age: 36,
+    gender: "woman",
+    occupation: "Teacher",
+    location: "Madison, WI",
+    education: "B.Ed.",
+    income_bracket: "$60,000 - $80,000",
+    marital_status: "Married",
+    tech_savviness: "moderate" as const,
+    backstory: "Teaches middle school and raises two children.",
+    motivations: "Wants more time for family.",
+    biases: "Skeptical of tools that promise to save time.",
+    communication_style: "Warm and direct.",
+    attributes: [
+      { category: "value" as const, attribute: "Family time" },
+      { category: "preference" as const, attribute: "Simple setup" },
+      { category: "pain_point" as const, attribute: "Too many notifications" },
+      { category: "interest" as const, attribute: "Family productivity tools" },
+    ],
+  };
+
+  it("requires complete demographics/narratives/attribute categories and canonicalizes values", () => {
+    const [validated] = validateGeneratedPersonas([completePersona]);
+    assert.equal(validated.gender, "Female");
+    assert.equal(validated.income_bracket, "$60k–$80k");
+    assert.deepEqual(
+      ALLOWED_INCOME_BRACKETS.includes(validated.income_bracket as (typeof ALLOWED_INCOME_BRACKETS)[number]),
+      true,
+    );
+    assert.throws(
+      () => validateGeneratedPersonas([{ ...completePersona, age: 17 }]),
+      /age from 18 to 100/i,
+    );
+    assert.throws(
+      () => validateGeneratedPersonas([{ ...completePersona, gender: "Agender" }]),
+      /must use Female, Male, or Non-binary gender/i,
+    );
+    assert.throws(
+      () => validateGeneratedPersonas([{ ...completePersona, income_bracket: "$45k–$65k" }]),
+      /outside the allowed bands/i,
+    );
+    assert.throws(
+      () => validateGeneratedPersonas([{ ...completePersona, attributes: completePersona.attributes.slice(1) }]),
+      /missing the value attribute category/i,
+    );
+  });
+
+  it("rejects generated name/occupation pairs already present or repeated in a batch", () => {
+    assert.throws(
+      () =>
+        validateGeneratedPersonas([completePersona], [
+          { name: "Taylor Brooks", occupation: "teacher" },
+        ]),
+      /duplicated the name\/occupation/i,
+    );
+    assert.throws(
+      () => validateGeneratedPersonas([completePersona, completePersona]),
+      /duplicated the name\/occupation/i,
+    );
+  });
+});
+
+describe("date-format", () => {
+  it("formats timestamps consistently in UTC and handles invalid dates", () => {
+    assert.equal(formatDateTime("2026-02-01T12:00:00.000Z"), "02/01/2026, 12:00 PM UTC");
+    assert.equal(formatDateTime("not a timestamp"), "Unknown date");
+  });
+});
+
 describe("synthesisReportNeedsProcessing", () => {
   it("returns true for pending reports and stale processing reports, false otherwise", () => {
     const baseReport: SynthesisReport = {
@@ -283,6 +407,20 @@ describe("mapWithConcurrency", () => {
 
     assert.equal(maxActive <= 2, true);
     assert.deepEqual(results, ["0:20", "1:40", "2:60", "3:80", "4:100"]);
+  });
+
+  it("waits for other in-flight work to settle before propagating a failure", async () => {
+    let laterWorkFinished = false;
+    await assert.rejects(
+      mapWithConcurrency([1, 2], 2, async (item) => {
+        if (item === 1) throw new Error("provider failed");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        laterWorkFinished = true;
+        return item;
+      }),
+      /provider failed/,
+    );
+    assert.equal(laterWorkFinished, true);
   });
 });
 
@@ -430,6 +568,10 @@ describe("synthesis-export", () => {
           synthesis_report_id: 9,
           persona_id: 1,
           content: 'No, "$15" is too steep.',
+          model: "test-model",
+          temperature: 0.8,
+          input_tokens: 120,
+          output_tokens: 35,
           created_at: "2026-02-01T12:00:30.000Z",
         },
       ],
@@ -438,10 +580,23 @@ describe("synthesis-export", () => {
 
     const markdown = formatSynthesisReportAsMarkdown(report, names);
     assert.match(markdown, /# Group Synthesis Report #9/);
+    assert.match(markdown, /02\/01\/2026, 12:00 PM UTC/);
+    assert.match(markdown, /Most preferred annual billing/);
     assert.match(markdown, /### Maya Lin/);
+    assert.match(markdown, /02\/01\/2026, 12:00 PM UTC/);
+    assert.match(markdown, /test-model · temp 0\.8 · 120→35 tok/);
 
     const csv = formatSynthesisReportAsCsv(report, names);
     assert.match(csv, /report_id,created_at,row_type/);
+    assert.match(csv, /Maya Lin/);
+    assert.match(csv, /02\/01\/2026, 12:00 PM UTC/);
+    assert.match(csv, /Most preferred annual billing/);
+    assert.equal(
+      downloadTextFile("report.csv", "content", "text/csv"),
+      false,
+      "download attempts outside a browser should fail gracefully",
+    );
+    assert.match(csv, /test-model,0\.8,120,35/);
     assert.match(csv, /"No, ""\$15"" is too steep\."/);
   });
 });

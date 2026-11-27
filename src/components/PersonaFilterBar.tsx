@@ -39,6 +39,27 @@ export function PersonaFilterBar({
     onFiltersChange({ ...filters, [key]: value });
   }
 
+  const activeSummary: Array<{ key: keyof PersonaFilters; text: string }> = [];
+  if (filters.keyword.trim()) {
+    activeSummary.push({ key: "keyword", text: `Search: ${filters.keyword.trim()}` });
+  }
+  for (const field of [
+    "gender",
+    "location",
+    "income_bracket",
+    "occupation",
+    "education",
+    "marital_status",
+    "tech_savviness",
+  ] as const) {
+    if (filters[field].length > 0) {
+      activeSummary.push({
+        key: field,
+        text: `${getPersonaFilterFieldLabel(field)}: ${filters[field].join(", ")}`,
+      });
+    }
+  }
+
   return (
     <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800/50">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -46,7 +67,13 @@ export function PersonaFilterBar({
           <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">Filter personas</h3>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             Showing {filteredCount} of {personas.length}
+            {filters.keyword.trim() ? <> for “{filters.keyword.trim()}”</> : null}
           </p>
+          {hasActivePersonaFilters(filters) ? (
+            <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+              Filters are kept while you switch pages in this browser session.
+            </p>
+          ) : null}
         </div>
         {hasActivePersonaFilters(filters) ? (
           <button
@@ -54,10 +81,32 @@ export function PersonaFilterBar({
             onClick={() => onFiltersChange(EMPTY_PERSONA_FILTERS)}
             className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:bg-stone-700"
           >
-            Clear filters
+            Reset all
           </button>
         ) : null}
       </div>
+
+      {activeSummary.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Active filters">
+          <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Active:</span>
+          {activeSummary.map((item) => (
+            <span key={item.key} className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              {item.text}
+              <button
+                type="button"
+                aria-label={`Clear ${item.key === "keyword" ? "search" : getPersonaFilterFieldLabel(item.key)} filter`}
+                onClick={() => {
+                  if (item.key === "keyword") updateFilter("keyword", "");
+                  else updateFilter(item.key, []);
+                }}
+                className="ml-1 rounded-full px-1 font-semibold hover:bg-amber-200 dark:hover:bg-amber-900"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <label className="block text-sm sm:col-span-2 lg:col-span-3 xl:col-span-4">

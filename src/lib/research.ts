@@ -9,15 +9,16 @@ import {
 } from "@/lib/personas";
 import {
   getSessionTurnContext,
-  insertChatTurnPair,
+  insertChatTurnPairInTransaction,
+  withSessionPersonaLock,
 } from "@/lib/sessions";
 import {
   completeSynthesisReport,
+  claimSynthesisReport,
   createPendingSynthesisReport,
   failSynthesisReport,
   getSynthesisReportById,
-  synthesisReportNeedsProcessing,
-  updateSynthesisReportStatus,
+  saveSynthesisResponse,
 } from "@/lib/synthesis";
 import type {
   ChatResult,
@@ -87,25 +88,37 @@ export async function runMultiPersonaResearchTurn(
     AI_CONCURRENCY_LIMIT,
     async (personaId) => {
       const persona = personaById.get(personaId)!;
-      const threadHistory = context.historyByPersonaId.get(personaId) ?? [];
+      return withSessionPersonaLock(sessionId, personaId, async (client) => {
+        const latestContext = await getSessionTurnContext(
+          sessionId,
+          [personaId],
+          undefined,
+          client,
+        );
+        if (!latestContext) throw new Error("Session not found");
+        if (!latestContext.sessionPersonaIds.includes(personaId)) {
+          throw new Error("Persona is not part of this session");
+        }
+        const threadHistory =
+          latestContext.historyByPersonaId.get(personaId) ?? [];
+        const simulated = await simulatePersonaResponseWithMetadata(
+          persona,
+          userQuestion,
+          latestContext.session.topic,
+          threadHistory,
+        );
 
-      const simulated = await simulatePersonaResponseWithMetadata(
-        persona,
-        userQuestion,
-        context.session.topic,
-        threadHistory,
-      );
-
-      return insertChatTurnPair({
-        sessionId,
-        personaId: persona.id,
-        userContent: userQuestion,
-        personaContent: simulated.content,
-        model: simulated.model,
-        temperature: simulated.temperature,
-        promptVersion: PERSONA_CHAT_PROMPT_VERSION,
-        inputTokens: simulated.inputTokens,
-        outputTokens: simulated.outputTokens,
+        return insertChatTurnPairInTransaction(client, {
+          sessionId,
+          personaId: persona.id,
+          userContent: userQuestion,
+          personaContent: simulated.content,
+          model: simulated.model,
+          temperature: simulated.temperature,
+          promptVersion: PERSONA_CHAT_PROMPT_VERSION,
+          inputTokens: simulated.inputTokens,
+          outputTokens: simulated.outputTokens,
+        });
       });
     },
   );
@@ -161,24 +174,18 @@ export async function startGroupSynthesis(
  *      synthesizes, then marks completed.
  */
 export async function processGroupSynthesis(reportId: number): Promise<void> {
-  const existingReport = await getSynthesisReportById(reportId);
-  if (!existingReport) {
+  const queuedReport = await getSynthesisReportById(reportId);
+  if (!queuedReport) {
     throw new Error("Synthesis report not found");
   }
 
-  if (
-    existingReport.status !== "pending" &&
-    !(
-      existingReport.status === "processing" &&
-      synthesisReportNeedsProcessing(existingReport)
-    )
-  ) {
-    return;
-  }
-
-  await updateSynthesisReportStatus(reportId, "processing");
+  if (!(await claimSynthesisReport(reportId))) return;
+  const startedAt = Date.now();
+  console.info("[synthesis] started", { reportId, queuedAt: queuedReport.created_at });
 
   try {
+    const existingReport = await getSynthesisReportById(reportId);
+    if (!existingReport) throw new Error("Synthesis report not found");
     const context = await getSessionTurnContext(
       existingReport.session_id,
       [],
@@ -198,6 +205,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
       personas,
       AI_CONCURRENCY_LIMIT,
       async (persona) => {
+        const responseStartedAt = Date.now();
         const simulated = await simulatePersonaResponseWithMetadata(
           persona,
           existingReport.question,
@@ -205,19 +213,40 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
           [],
         );
 
-        return {
+        const response = {
           personaId: persona.id,
           personaName: persona.name,
           content: simulated.content,
+          model: simulated.model,
+          temperature: simulated.temperature,
+          inputTokens: simulated.inputTokens,
+          outputTokens: simulated.outputTokens,
         };
+        await saveSynthesisResponse(reportId, response);
+        console.info("[synthesis] persona response complete", {
+          reportId,
+          personaId: persona.id,
+          elapsedMs: Date.now() - responseStartedAt,
+        });
+        return response;
       },
     );
+    console.info("[synthesis] collecting complete", {
+      reportId,
+      personaCount: personaResponses.length,
+      elapsedMs: Date.now() - startedAt,
+    });
 
+    const synthesisStartedAt = Date.now();
     const reportContent = await synthesizePersonaResponses(
       context.session.topic,
       existingReport.question,
       personaResponses,
     );
+    console.info("[synthesis] report generated", {
+      reportId,
+      elapsedMs: Date.now() - synthesisStartedAt,
+    });
 
     await completeSynthesisReport({
       reportId,
@@ -225,12 +254,25 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
       responses: personaResponses.map((response) => ({
         personaId: response.personaId,
         content: response.content,
+        model: response.model,
+        temperature: response.temperature,
+        inputTokens: response.inputTokens,
+        outputTokens: response.outputTokens,
       })),
+    });
+    console.info("[synthesis] completed", {
+      reportId,
+      elapsedMs: Date.now() - startedAt,
     });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to run group synthesis";
     await failSynthesisReport(reportId, message);
+    console.error("[synthesis] failed", {
+      reportId,
+      elapsedMs: Date.now() - startedAt,
+      message,
+    });
     throw error;
   }
 }

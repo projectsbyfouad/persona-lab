@@ -62,7 +62,9 @@ export async function POST(
     const message =
       error instanceof Error ? error.message : "Failed to process message";
 
-    const status = message.includes("not found")
+    const status = message.includes("timed out")
+      ? 504
+      : message.includes("not found")
       ? 404
       : message.includes("not part of this session") ||
           message.includes("Select at least one persona")

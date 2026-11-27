@@ -79,3 +79,52 @@ body {
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: #78716c;
 }
+
+/* Raise muted metadata/count text to WCAG AA contrast on both theme surfaces. */
+.text-stone-400 {
+  color: #57534e;
+}
+
+.dark .text-stone-400 {
+  color: #d6d3d1;
+}
+
+.dark .dark\:text-stone-500 {
+  color: #a8a29e;
+}
+
+.dark .dark\:text-stone-400 {
+  color: #d6d3d1;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #57534e;
+  opacity: 1;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #a8a29e;
+  opacity: 1;
+}
+
+/* Disabled controls remain readable instead of relying on low-opacity text. */
+button:disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  color: #44403c !important;
+  background-color: #e7e5e4 !important;
+  border-color: #a8a29e !important;
+  opacity: 1 !important;
+}
+
+.dark button:disabled,
+.dark input:disabled,
+.dark textarea:disabled,
+.dark select:disabled {
+  color: #fafaf9 !important;
+  background-color: #44403c !important;
+  border-color: #78716c !important;
+}

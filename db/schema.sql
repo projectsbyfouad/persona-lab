@@ -232,9 +232,19 @@ CREATE TABLE IF NOT EXISTS synthesis_responses (
     synthesis_report_id BIGINT      NOT NULL REFERENCES synthesis_reports (id) ON DELETE CASCADE,
     persona_id          BIGINT      NOT NULL REFERENCES personas (id) ON DELETE CASCADE,
     content             TEXT        NOT NULL,
+    model               TEXT,
+    temperature         DOUBLE PRECISION,
+    input_tokens        INTEGER,
+    output_tokens       INTEGER,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (synthesis_report_id, persona_id)
 );
+
+ALTER TABLE synthesis_responses
+    ADD COLUMN IF NOT EXISTS model TEXT,
+    ADD COLUMN IF NOT EXISTS temperature DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS input_tokens INTEGER,
+    ADD COLUMN IF NOT EXISTS output_tokens INTEGER;
 
 CREATE INDEX IF NOT EXISTS idx_synthesis_responses_report
     ON synthesis_responses (synthesis_report_id);

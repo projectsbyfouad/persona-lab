@@ -88,7 +88,7 @@ export function SessionDeleteButton({
       <ConfirmDialog
         isOpen={isDialogOpen}
         title="Delete session?"
-        description={`Delete "${sessionTitle}"? This cannot be undone.`}
+        description={`Permanently delete "${sessionTitle}", including its conversation messages, synthesis reports, and persona links? The persona profiles themselves remain in the library. This cannot be undone.`}
         confirmLabel="Delete session"
         isConfirming={isDeleting}
         onConfirm={() => void handleDelete()}

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
+import { useToast } from "@/components/ToastProvider";
 
 const MAX_TITLE_LENGTH = 200;
 
@@ -23,6 +25,8 @@ export function SessionTitleEditor({
   initialTitle,
   fallbackTitle,
 }: SessionTitleEditorProps) {
+  const router = useRouter();
+  const { showToast } = useToast();
   const [title, setTitle] = useState(initialTitle ?? "");
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -31,6 +35,7 @@ export function SessionTitleEditor({
   const displayTitle = title.trim() || fallbackTitle;
 
   async function saveTitle(nextTitle: string) {
+    if (isSaving) return;
     const trimmed = nextTitle.trim();
     const previousTitle = title;
 
@@ -50,11 +55,14 @@ export function SessionTitleEditor({
       }
 
       setTitle(data.session.title ?? "");
+      showToast("Session title saved.", "success");
+      router.refresh();
     } catch (saveError) {
       setTitle(previousTitle);
       setError(
         saveError instanceof Error ? saveError.message : "Something went wrong",
       );
+      showToast(saveError instanceof Error ? saveError.message : "Failed to save title.", "error");
     } finally {
       setIsSaving(false);
       setIsEditing(false);
@@ -65,7 +73,10 @@ export function SessionTitleEditor({
     return (
       <div>
         <input
+          id={`session-title-${sessionId}`}
           type="text"
+          aria-label={`Session title for ${fallbackTitle}`}
+          aria-describedby={`session-title-count-${sessionId}`}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           onBlur={() => saveTitle(title)}
@@ -85,7 +96,7 @@ export function SessionTitleEditor({
           placeholder={fallbackTitle}
           className="w-full max-w-xl rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-3xl font-semibold text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
-        <CharacterCounter value={title} maxLength={MAX_TITLE_LENGTH} />
+        <CharacterCounter id={`session-title-count-${sessionId}`} value={title} maxLength={MAX_TITLE_LENGTH} />
         {isSaving ? (
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Saving…</p>
         ) : null}

@@ -48,7 +48,14 @@ export function PersonaDeleteButton({
       }
 
       setIsDialogOpen(false);
-      showToast(`Deleted "${personaName}" from the library.`, "success");
+      const affectedSessions =
+        typeof data.affectedSessions === "number" ? data.affectedSessions : 0;
+      showToast(
+        affectedSessions > 0
+          ? `Removed "${personaName}" from the library. They remain available in ${affectedSessions} existing ${affectedSessions === 1 ? "session" : "sessions"}; history is preserved.`
+          : `Deleted "${personaName}" from the library.`,
+        "success",
+      );
 
       if (onDeleted) {
         onDeleted();
@@ -85,7 +92,7 @@ export function PersonaDeleteButton({
       <ConfirmDialog
         isOpen={isDialogOpen}
         title="Delete persona?"
-        description={`Delete "${personaName}"? They will be removed from the library but past session history is preserved.`}
+        description={`Remove "${personaName}" from the library? Existing research sessions that use this persona will keep them and their history; this only removes them from the library and new-session selection.`}
         confirmLabel="Delete persona"
         isConfirming={isDeleting}
         onConfirm={() => void handleDelete()}

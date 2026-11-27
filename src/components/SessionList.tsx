@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { SessionDeleteButton } from "@/components/SessionDeleteButton";
+import { formatDateTime } from "@/lib/date-format";
 import type { ResearchSession } from "@/lib/types";
 
 const PAGE_SIZE = 15;
@@ -37,7 +38,12 @@ export function SessionList({ sessions }: SessionListProps) {
   }, [sessions, searchQuery]);
 
   if (sessions.length === 0) {
-    return <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">No sessions yet.</p>;
+    return (
+      <div className="mt-3 rounded-xl border border-dashed border-stone-300 px-4 py-5 text-sm dark:border-stone-600">
+        <p className="font-medium text-stone-700 dark:text-stone-300">No research sessions yet.</p>
+        <p className="mt-1 text-stone-500 dark:text-stone-400">Start a new session from the New session tab to see it here.</p>
+      </div>
+    );
   }
 
   const visibleSessions = filteredSessions.slice(0, visibleCount);
@@ -97,6 +103,9 @@ export function SessionList({ sessions }: SessionListProps) {
                       </p>
                       <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
                         {session.topic ?? "No topic set"}
+                      </p>
+                      <p className="mt-2 text-xs text-stone-400 dark:text-stone-500">
+                        Created {formatDateTime(session.created_at)} · Last activity {formatDateTime(session.updated_at)} · {session.persona_count ?? 0} {session.persona_count === 1 ? "persona" : "personas"}
                       </p>
                     </Link>
                     <SessionDeleteButton

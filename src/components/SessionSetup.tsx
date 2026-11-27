@@ -7,6 +7,8 @@ import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
 import { CharacterCounter } from "@/components/CharacterCounter";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { useToast } from "@/components/ToastProvider";
 import {
   buildPersonaCounts,
   filterByFolderView,
@@ -30,6 +32,7 @@ interface SessionSetupProps {
 
 export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
@@ -99,18 +102,30 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
 
       router.push(`/research/${data.session.id}`);
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Something went wrong",
-      );
+      const message = submitError instanceof Error ? submitError.message : "Something went wrong";
+      setError(message);
+      showToast(message, "error");
     } finally {
       setIsCreating(false);
     }
   }
 
   const emptyMessage =
-    folderView.type === "folder"
+    personas.length === 0
+      ? "No personas yet. Add personas in the library before creating a session."
+      : filteredPersonas.length === 0 && filters.keyword.trim()
+      ? `No personas match “${filters.keyword.trim()}”. Clear the search or adjust filters.`
+      : filteredPersonas.length === 0 && filters.keyword.trim() === "" && (
+          filters.gender.length ||
+          filters.location.length ||
+          filters.income_bracket.length ||
+          filters.occupation.length ||
+          filters.education.length ||
+          filters.marital_status.length ||
+          filters.tech_savviness.length
+        )
+        ? "No personas match the active filters."
+        : folderView.type === "folder"
       ? "No personas in this folder."
       : folderView.type === "unfiled"
         ? "No unfiled personas."
@@ -130,27 +145,31 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
         <label className="block text-sm">
           <span className="font-medium text-stone-700 dark:text-stone-300">Session title</span>
           <input
+            id="new-session-title"
             value={title}
+            aria-describedby="new-session-title-count"
             onChange={(event) => setTitle(event.target.value)}
             maxLength={MAX_TITLE_LENGTH}
             disabled={isCreating}
             placeholder="Pricing experiment"
             className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
-          <CharacterCounter value={title} maxLength={MAX_TITLE_LENGTH} />
+          <CharacterCounter id="new-session-title-count" value={title} maxLength={MAX_TITLE_LENGTH} />
         </label>
 
         <label className="block text-sm">
           <span className="font-medium text-stone-700 dark:text-stone-300">Research topic</span>
           <input
+            id="new-session-topic"
             value={topic}
+            aria-describedby="new-session-topic-count"
             onChange={(event) => setTopic(event.target.value)}
             maxLength={MAX_TOPIC_LENGTH}
             disabled={isCreating}
             placeholder="Subscription pricing for a productivity app"
             className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
-          <CharacterCounter value={topic} maxLength={MAX_TOPIC_LENGTH} />
+          <CharacterCounter id="new-session-topic-count" value={topic} maxLength={MAX_TOPIC_LENGTH} />
         </label>
       </div>
 
@@ -231,6 +250,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
               selectedIds={selectedIds}
               onToggleSelect={togglePersona}
               emptyMessage={emptyMessage}
+              searchQuery={filters.keyword}
             />
           </div>
         </div>
@@ -243,8 +263,13 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
         disabled={selectedIds.length === 0 || isCreating}
         className="mt-6 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
       >
-        {isCreating ? "Creating session..." : "Start research session"}
+        {isCreating ? <><LoadingSpinner label="Creating research session" /> <span className="ml-2">Creating session…</span></> : error ? "Retry creating session" : "Start research session"}
       </button>
+      {selectedIds.length === 0 ? (
+        <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+          {personas.length === 0 ? "Add a persona first." : "Select at least one persona to start a session."}
+        </p>
+      ) : null}
     </form>
   );
 }

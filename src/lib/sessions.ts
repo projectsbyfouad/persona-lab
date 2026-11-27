@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import type { PoolClient } from "pg";
 import type {
   CreateSessionInput,
   ListSessionsOptions,
@@ -9,6 +10,7 @@ import type {
 } from "@/lib/types";
 
 const SESSION_COLUMNS = `id, title, topic, summary, status, created_at, updated_at`;
+const SESSION_LIST_COLUMNS = `${SESSION_COLUMNS}, (SELECT COUNT(*)::int FROM session_personas sp WHERE sp.session_id = research_sessions.id) AS persona_count`;
 const MESSAGE_COLUMNS = `id, session_id, role, persona_id, content, model, temperature, prompt_version, input_tokens, output_tokens, created_at`;
 
 const DEFAULT_SESSIONS_LIMIT = 50;
@@ -41,7 +43,7 @@ export async function listSessions(
   if (trimmedQuery) {
     const pattern = `%${trimmedQuery}%`;
     const result = await getPool().query<ResearchSession>(
-      `SELECT ${SESSION_COLUMNS}
+      `SELECT ${SESSION_LIST_COLUMNS}
        FROM research_sessions
        WHERE COALESCE(title, '') ILIKE $1
           OR COALESCE(topic, '') ILIKE $1
@@ -54,7 +56,7 @@ export async function listSessions(
   }
 
   const result = await getPool().query<ResearchSession>(
-    `SELECT ${SESSION_COLUMNS}
+    `SELECT ${SESSION_LIST_COLUMNS}
      FROM research_sessions
      ORDER BY updated_at DESC, id DESC
      LIMIT $1 OFFSET $2`,
@@ -152,17 +154,18 @@ export async function getSessionTurnContext(
   sessionId: number,
   personaIds: number[],
   historyLimit = DEFAULT_THREAD_HISTORY_LIMIT,
+  executor: Pick<PoolClient, "query"> = getPool(),
 ): Promise<{
   session: ResearchSession;
   sessionPersonaIds: number[];
   historyByPersonaId: Map<number, Message[]>;
 } | null> {
   const [sessionResult, personaIdsResult, historyResult] = await Promise.all([
-    getPool().query<ResearchSession>(
+    executor.query<ResearchSession>(
       `SELECT ${SESSION_COLUMNS} FROM research_sessions WHERE id = $1`,
       [sessionId],
     ),
-    getPool().query<{ persona_id: number }>(
+    executor.query<{ persona_id: number }>(
       `SELECT persona_id
        FROM session_personas
        WHERE session_id = $1
@@ -170,7 +173,7 @@ export async function getSessionTurnContext(
       [sessionId],
     ),
     personaIds.length > 0
-      ? getPool().query<Message>(
+       ? executor.query<Message>(
           `SELECT ${MESSAGE_COLUMNS}
            FROM (
              SELECT ${MESSAGE_COLUMNS},
@@ -214,6 +217,34 @@ export async function getSessionTurnContext(
     ),
     historyByPersonaId,
   };
+}
+
+/**
+ * Serialize turns for the same persona/session across processes and browser tabs.
+ * The transaction-scoped advisory lock is held while history is read, the model
+ * responds, and the turn pair is committed.
+ */
+export async function withSessionPersonaLock<T>(
+  sessionId: number,
+  personaId: number,
+  operation: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+      [`persona-chat:${sessionId}:${personaId}`],
+    );
+    const result = await operation(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export interface InsertMessageInput {
@@ -275,50 +306,64 @@ export async function insertChatTurnPair(input: {
 
   try {
     await client.query("BEGIN");
-
-    const userResult = await client.query<Message>(
-      `INSERT INTO messages (session_id, role, persona_id, content)
-       VALUES ($1, 'user', $2, $3)
-       RETURNING ${MESSAGE_COLUMNS}`,
-      [input.sessionId, input.personaId, input.userContent],
-    );
-
-    const personaResult = await client.query<Message>(
-      `INSERT INTO messages (
-         session_id, role, persona_id, content,
-         model, temperature, prompt_version, input_tokens, output_tokens
-       )
-       VALUES ($1, 'persona', $2, $3, $4, $5, $6, $7, $8)
-       RETURNING ${MESSAGE_COLUMNS}`,
-      [
-        input.sessionId,
-        input.personaId,
-        input.personaContent,
-        input.model,
-        input.temperature,
-        input.promptVersion,
-        input.inputTokens,
-        input.outputTokens,
-      ],
-    );
-
-    await client.query(
-      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
-      [input.sessionId],
-    );
-
+    const pair = await insertChatTurnPairInTransaction(client, input);
     await client.query("COMMIT");
-
-    return {
-      userMessage: normalizeMessage(userResult.rows[0]),
-      personaMessage: normalizeMessage(personaResult.rows[0]),
-    };
+    return pair;
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
     client.release();
   }
+}
+
+/** Persist a chat pair inside a caller-owned transaction. */
+export async function insertChatTurnPairInTransaction(
+  client: PoolClient,
+  input: {
+    sessionId: number;
+    personaId: number;
+    userContent: string;
+    personaContent: string;
+    model: string;
+    temperature: number;
+    promptVersion: string;
+    inputTokens: number | null;
+    outputTokens: number | null;
+  },
+): Promise<{ userMessage: Message; personaMessage: Message }> {
+  const userResult = await client.query<Message>(
+    `INSERT INTO messages (session_id, role, persona_id, content)
+     VALUES ($1, 'user', $2, $3)
+     RETURNING ${MESSAGE_COLUMNS}`,
+    [input.sessionId, input.personaId, input.userContent],
+  );
+  const personaResult = await client.query<Message>(
+    `INSERT INTO messages (
+       session_id, role, persona_id, content,
+       model, temperature, prompt_version, input_tokens, output_tokens
+     )
+     VALUES ($1, 'persona', $2, $3, $4, $5, $6, $7, $8)
+     RETURNING ${MESSAGE_COLUMNS}`,
+    [
+      input.sessionId,
+      input.personaId,
+      input.personaContent,
+      input.model,
+      input.temperature,
+      input.promptVersion,
+      input.inputTokens,
+      input.outputTokens,
+    ],
+  );
+  await client.query(
+    `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+    [input.sessionId],
+  );
+  return {
+    userMessage: normalizeMessage(userResult.rows[0]),
+    personaMessage: normalizeMessage(personaResult.rows[0]),
+  };
 }
 
 /**
@@ -403,6 +448,10 @@ export async function addSessionPersonas(
       );
     }
 
+    await client.query(
+      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+      [sessionId],
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -451,6 +500,10 @@ export async function removeSessionPersonas(
       );
     }
 
+    await client.query(
+      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+      [sessionId],
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");

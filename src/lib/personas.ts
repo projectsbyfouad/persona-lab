@@ -151,6 +151,66 @@ export async function createPersona(
   return persona;
 }
 
+/** Update a persona profile and replace its attributes atomically. */
+export async function updatePersonaProfile(
+  personaId: number,
+  input: CreatePersonaInput,
+): Promise<PersonaWithAttributes | null> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const updated = await client.query<Persona>(
+      `UPDATE personas
+       SET name = $2, age = $3, gender = $4, occupation = $5, location = $6,
+           education = $7, income_bracket = $8, marital_status = $9,
+           tech_savviness = $10, backstory = $11, motivations = $12,
+           biases = $13, communication_style = $14, updated_at = NOW()
+       WHERE id = $1 AND is_active = TRUE
+       RETURNING ${PERSONA_COLUMNS}`,
+      [
+        personaId,
+        input.name,
+        input.age ?? null,
+        input.gender ?? null,
+        input.occupation ?? null,
+        input.location ?? null,
+        input.education ?? null,
+        input.income_bracket ?? null,
+        input.marital_status ?? null,
+        input.tech_savviness ?? null,
+        input.backstory ?? null,
+        input.motivations ?? null,
+        input.biases ?? null,
+        input.communication_style ?? null,
+      ],
+    );
+    if (!updated.rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    await client.query(`DELETE FROM persona_attributes WHERE persona_id = $1`, [
+      personaId,
+    ]);
+    for (const attribute of input.attributes ?? []) {
+      await client.query(
+        `INSERT INTO persona_attributes (persona_id, category, attribute)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (persona_id, category, attribute) DO NOTHING`,
+        [personaId, attribute.category, attribute.attribute],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  return getPersonaById(personaId);
+}
+
 /**
  * Insert multiple personas atomically — all succeed or none are persisted.
  *
@@ -238,7 +298,15 @@ export async function createPersonasBulk(
  * break history. Inactive personas are excluded from listPersonas().
  * How: Sets is_active = FALSE when the persona exists and is currently active.
  */
-export async function deletePersona(personaId: number): Promise<boolean> {
+export async function deletePersona(
+  personaId: number,
+): Promise<{ deleted: boolean; affectedSessions: number }> {
+  const usageResult = await getPool().query<{ count: number }>(
+    `SELECT COUNT(*)::int AS count
+     FROM session_personas
+     WHERE persona_id = $1`,
+    [personaId],
+  );
   const result = await getPool().query<{ id: number }>(
     `UPDATE personas
      SET is_active = FALSE, updated_at = NOW()
@@ -247,7 +315,10 @@ export async function deletePersona(personaId: number): Promise<boolean> {
     [personaId],
   );
 
-  return result.rowCount !== null && result.rowCount > 0;
+  return {
+    deleted: result.rowCount !== null && result.rowCount > 0,
+    affectedSessions: usageResult.rows[0]?.count ?? 0,
+  };
 }
 
 /**
