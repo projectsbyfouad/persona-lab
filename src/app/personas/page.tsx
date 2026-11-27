@@ -29,7 +29,7 @@ export default async function PersonasPage() {
   } catch (loadError) {
     console.error("Failed to load personas:", loadError);
     error =
-      "Could not load personas. Check DATABASE_URL and run db/schema.sql plus db/seed.sql.";
+      "Could not load personas. Check DATABASE_URL and the Railway deploy logs for database initialization errors.";
   }
 
   const hasPersonas = personas.length > 0;

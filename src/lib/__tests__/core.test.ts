@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { resolvePgSsl } from "@/lib/db";
-import { mapWithConcurrency } from "@/lib/gemini";
+import { getAIModel, getAIProvider, mapWithConcurrency } from "@/lib/ai";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
@@ -283,6 +283,77 @@ describe("mapWithConcurrency", () => {
 
     assert.equal(maxActive <= 2, true);
     assert.deepEqual(results, ["0:20", "1:40", "2:60", "3:80", "4:100"]);
+  });
+});
+
+describe("AI provider configuration", () => {
+  it("defaults to Gemini and accepts each supported provider", () => {
+    const original = process.env.AI_PROVIDER;
+    try {
+      delete process.env.AI_PROVIDER;
+      assert.equal(getAIProvider(), "gemini");
+      process.env.AI_PROVIDER = "openai";
+      assert.equal(getAIProvider(), "openai");
+      process.env.AI_PROVIDER = "ANTHROPIC";
+      assert.equal(getAIProvider(), "anthropic");
+    } finally {
+      if (original === undefined) delete process.env.AI_PROVIDER;
+      else process.env.AI_PROVIDER = original;
+    }
+  });
+
+  it("rejects unsupported providers with a useful error", () => {
+    const original = process.env.AI_PROVIDER;
+    try {
+      process.env.AI_PROVIDER = "unknown";
+      assert.throws(() => getAIProvider(), /Choose gemini, openai, or anthropic/);
+    } finally {
+      if (original === undefined) delete process.env.AI_PROVIDER;
+      else process.env.AI_PROVIDER = original;
+    }
+  });
+});
+
+describe("AI model configuration", () => {
+  it("uses AI_MODEL first, then provider-specific models and defaults", () => {
+    const originalValues = {
+      aiModel: process.env.AI_MODEL,
+      geminiModel: process.env.GEMINI_MODEL,
+      openaiModel: process.env.OPENAI_MODEL,
+      anthropicModel: process.env.ANTHROPIC_MODEL,
+    };
+    try {
+      delete process.env.AI_MODEL;
+      delete process.env.GEMINI_MODEL;
+      delete process.env.OPENAI_MODEL;
+      delete process.env.ANTHROPIC_MODEL;
+
+      assert.equal(getAIModel("gemini"), "gemini-3.5-flash");
+      assert.equal(getAIModel("openai"), "gpt-4o-mini");
+      assert.equal(getAIModel("anthropic"), "claude-haiku-4-5-20251001");
+
+      process.env.GEMINI_MODEL = "gemini-test";
+      process.env.OPENAI_MODEL = "openai-test";
+      process.env.ANTHROPIC_MODEL = "anthropic-test";
+
+      assert.equal(getAIModel("gemini"), "gemini-test");
+      assert.equal(getAIModel("openai"), "openai-test");
+      assert.equal(getAIModel("anthropic"), "anthropic-test");
+
+      process.env.AI_MODEL = "shared-model";
+      assert.equal(getAIModel("gemini"), "shared-model");
+      assert.equal(getAIModel("openai"), "shared-model");
+      assert.equal(getAIModel("anthropic"), "shared-model");
+    } finally {
+      if (originalValues.aiModel === undefined) delete process.env.AI_MODEL;
+      else process.env.AI_MODEL = originalValues.aiModel;
+      if (originalValues.geminiModel === undefined) delete process.env.GEMINI_MODEL;
+      else process.env.GEMINI_MODEL = originalValues.geminiModel;
+      if (originalValues.openaiModel === undefined) delete process.env.OPENAI_MODEL;
+      else process.env.OPENAI_MODEL = originalValues.openaiModel;
+      if (originalValues.anthropicModel === undefined) delete process.env.ANTHROPIC_MODEL;
+      else process.env.ANTHROPIC_MODEL = originalValues.anthropicModel;
+    }
   });
 });
 

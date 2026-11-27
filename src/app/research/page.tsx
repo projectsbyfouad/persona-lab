@@ -32,7 +32,7 @@ export default async function ResearchPage() {
   } catch (loadError) {
     console.error("Failed to load research data:", loadError);
     error =
-      "Could not load research data. Check DATABASE_URL and run db/schema.sql.";
+      "Could not load research data. Check DATABASE_URL and the Railway deploy logs for database initialization errors.";
   }
 
   return (

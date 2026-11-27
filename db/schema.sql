@@ -2,12 +2,12 @@
 --
 -- What: Defines tables for personas, multi-value attributes, research sessions, and chat messages.
 -- Why: Structured, queryable persona data supports filtering, comparison, and research summarization.
--- How: Applied automatically on Railway deploy (scripts/init-db.mjs), or manually:
+-- How: Reconciled automatically on every Railway start (scripts/init-db.mjs), or manually:
 --      psql "$DATABASE_URL" -f db/schema.sql
 
 -- ---------------------------------------------------------------------------
 -- Schema migrations tracking
--- Records applied schema checksums/versions so container restarts skip redundant DDL.
+-- Records applied schema checksums/versions for deployment diagnostics.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version     TEXT        PRIMARY KEY,
@@ -41,7 +41,7 @@ CREATE INDEX IF NOT EXISTS idx_persona_folders_parent
 -- ---------------------------------------------------------------------------
 -- Personas
 -- Core demographic and narrative fields. Structured columns are filterable;
--- narrative fields (backstory, motivations, biases) are enriched via Gemini.
+-- narrative fields (backstory, motivations, biases) are AI-enriched.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS personas (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS personas (
     motivations         TEXT,
     biases              TEXT,
     communication_style TEXT,
+    seed_key            TEXT,
     is_active           BOOLEAN     NOT NULL DEFAULT TRUE,
     folder_id           BIGINT      REFERENCES persona_folders (id) ON DELETE SET NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -68,7 +69,12 @@ CREATE TABLE IF NOT EXISTS personas (
 
 -- Upgrade personas created before folder support.
 ALTER TABLE personas
-    ADD COLUMN IF NOT EXISTS folder_id BIGINT REFERENCES persona_folders (id) ON DELETE SET NULL;
+    ADD COLUMN IF NOT EXISTS folder_id BIGINT REFERENCES persona_folders (id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS seed_key TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_personas_seed_key
+    ON personas (seed_key)
+    WHERE seed_key IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_personas_age ON personas (age);
 CREATE INDEX IF NOT EXISTS idx_personas_gender ON personas (gender);

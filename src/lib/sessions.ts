@@ -246,7 +246,7 @@ export async function insertMessage(
 /**
  * Persist a user question and simulated persona reply in one transaction.
  *
- * Why: Prevents orphan user messages if the Gemini call fails before the reply is generated,
+ * Why: Prevents orphan user messages if the AI call fails before the reply is generated,
  * and bumps research_sessions.updated_at in the same round-trip.
  */
 export async function insertChatTurnPair(input: {

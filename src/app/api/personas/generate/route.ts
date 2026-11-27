@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { AIConfigurationError } from "@/lib/ai";
 import { generatePersonasFromDescription } from "@/lib/persona-generation";
 import { createPersonasBulk } from "@/lib/personas";
 
@@ -9,7 +10,7 @@ const MAX_BULK_COUNT = 20;
  * Generate and persist multiple personas from a plain-language brief.
  *
  * Why: Researchers describe desired cohort qualities instead of hand-authoring each profile.
- * How: Gemini JSON response → validate → transactional bulk insert.
+ * How: Configured AI provider JSON response → validate → transactional bulk insert.
  */
 export async function POST(request: Request) {
   try {
@@ -61,15 +62,18 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Failed to generate personas:", error);
 
+    if (error instanceof AIConfigurationError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+
     const message =
       error instanceof Error ? error.message : "Failed to generate personas";
 
     if (
-      message.includes("VERTEX_API_KEY") ||
       message.includes("Describe the personas") ||
       message.includes("Count must be") ||
       message.includes("Expected") ||
-      message.includes("Gemini")
+      message.includes("AI provider")
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

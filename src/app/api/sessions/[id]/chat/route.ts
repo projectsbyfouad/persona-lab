@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { AIConfigurationError } from "@/lib/ai";
 import { runMultiPersonaResearchTurn } from "@/lib/research";
 
 export async function POST(
@@ -53,6 +54,10 @@ export async function POST(
     return NextResponse.json(result);
   } catch (error) {
     console.error("Failed to run research turn:", error);
+
+    if (error instanceof AIConfigurationError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
 
     const message =
       error instanceof Error ? error.message : "Failed to process message";

@@ -2,7 +2,7 @@ import {
   generateText,
   generateTextWithMetadata,
   mapWithConcurrency,
-} from "@/lib/gemini";
+} from "@/lib/ai";
 import {
   buildPersonaPromptContext,
   getPersonasByIds,
@@ -27,13 +27,13 @@ import type {
 } from "@/lib/types";
 
 export const PERSONA_CHAT_PROMPT_VERSION = "persona-chat-v2";
-const GEMINI_CONCURRENCY_LIMIT = 3;
+const AI_CONCURRENCY_LIMIT = 3;
 
 /**
  * Simulate a single persona's reply within one chat thread.
  *
  * Why: Each persona has its own conversation tab instead of a shared broadcast thread.
- * How: Loads lightweight session context + recent thread messages once, prompts Gemini,
+ * How: Loads lightweight session context + recent thread messages once, prompts the configured AI provider,
  *      and atomically stores the user question, persona reply, and generation metadata.
  */
 export async function runResearchTurn(
@@ -50,7 +50,7 @@ export async function runResearchTurn(
  * Why: Researchers often want to pose the same question to a subset of session personas
  *      without running a full group synthesis report.
  * How: Validates membership once, loads each target persona's recent thread history,
- *      queries Gemini with concurrency limit 3, and persists each (user, persona) pair.
+ *      queries the configured AI provider with concurrency limit 3, and persists each (user, persona) pair.
  */
 export async function runMultiPersonaResearchTurn(
   sessionId: number,
@@ -84,7 +84,7 @@ export async function runMultiPersonaResearchTurn(
 
   const turnPairs = await mapWithConcurrency(
     uniquePersonaIds,
-    GEMINI_CONCURRENCY_LIMIT,
+    AI_CONCURRENCY_LIMIT,
     async (personaId) => {
       const persona = personaById.get(personaId)!;
       const threadHistory = context.historyByPersonaId.get(personaId) ?? [];
@@ -124,7 +124,7 @@ export async function runMultiPersonaResearchTurn(
 /**
  * Enqueue a group synthesis run and return the pending report immediately.
  *
- * Why: The UI should not block on N+1 Gemini calls; processing continues server-side.
+ * Why: The UI should not block on N+1 AI calls; processing continues server-side.
  * How: Creates a pending DB row; callers schedule processGroupSynthesis separately.
  */
 export async function startGroupSynthesis(
@@ -154,7 +154,7 @@ export async function startGroupSynthesis(
 }
 
 /**
- * Run the Gemini work for a pending synthesis report and persist results.
+ * Run the AI work for a pending synthesis report and persist results.
  *
  * Why: Long-running synthesis must survive page navigation and HTTP timeouts.
  * How: Loads the pending row, queries each persona with bounded concurrency,
@@ -196,7 +196,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
 
     const personaResponses = await mapWithConcurrency(
       personas,
-      GEMINI_CONCURRENCY_LIMIT,
+      AI_CONCURRENCY_LIMIT,
       async (persona) => {
         const simulated = await simulatePersonaResponseWithMetadata(
           persona,

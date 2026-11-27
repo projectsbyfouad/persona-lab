@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 /**
  * Username/password form that exchanges credentials for an auth cookie.
  *
  * Why: Server-side env vars hold the only valid credentials for this deployment.
- * How: POSTs to /api/auth/login, then navigates to callbackUrl or /research.
+ * How: POSTs to /api/auth/login, then reloads callbackUrl so the next request
+ *      sees the newly set cookie and middleware resolves the authenticated route.
  */
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/research";
 
@@ -36,8 +36,9 @@ export function LoginForm() {
         throw new Error(data.error ?? "Login failed");
       }
 
-      router.push(callbackUrl);
-      router.refresh();
+      // A document navigation guarantees that the follow-up request includes the
+      // Set-Cookie response from the login route instead of using a stale router tree.
+      window.location.replace(getSafeCallbackUrl(callbackUrl));
     } catch (submitError) {
       setError(
         submitError instanceof Error ? submitError.message : "Login failed",
@@ -102,4 +103,21 @@ export function LoginForm() {
       </button>
     </form>
   );
+}
+
+function getSafeCallbackUrl(callbackUrl: string): string {
+  if (!callbackUrl.startsWith("/") || callbackUrl.startsWith("//")) {
+    return "/research";
+  }
+
+  const target = new URL(callbackUrl, window.location.origin);
+  if (
+    target.origin !== window.location.origin ||
+    target.pathname === "/login" ||
+    target.pathname.startsWith("/api/auth")
+  ) {
+    return "/research";
+  }
+
+  return `${target.pathname}${target.search}${target.hash}`;
 }

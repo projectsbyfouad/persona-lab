@@ -1,4 +1,4 @@
-import { generateText } from "@/lib/gemini";
+import { generateText } from "@/lib/ai";
 import type {
   AttributeCategory,
   CreatePersonaAttributeInput,
@@ -45,10 +45,10 @@ interface RawGenerationResponse {
 }
 
 /**
- * Generate multiple fictional personas from a plain-language brief via Gemini.
+ * Generate multiple fictional personas from a plain-language brief via the configured AI provider.
  *
  * Why: Researchers need diverse cohorts quickly without hand-authoring each profile.
- * How: Single JSON-mode Gemini call; validates and normalizes fields before DB insert.
+ * How: Single JSON-mode AI call; validates and normalizes fields before DB insert.
  */
 export async function generatePersonasFromDescription(
   count: number,
@@ -98,18 +98,18 @@ export async function generatePersonasFromDescription(
   });
 
   if (!content) {
-    throw new Error("Gemini returned an empty response");
+    throw new Error("AI provider returned an empty response");
   }
 
   let parsed: RawGenerationResponse;
   try {
     parsed = JSON.parse(content) as RawGenerationResponse;
   } catch {
-    throw new Error("Gemini returned invalid JSON");
+    throw new Error("AI provider returned invalid JSON");
   }
 
   if (!Array.isArray(parsed.personas) || parsed.personas.length === 0) {
-    throw new Error("Gemini did not return any personas");
+    throw new Error("AI provider did not return any personas");
   }
 
   const personas = parsed.personas.map(normalizeGeneratedPersona);
@@ -125,7 +125,7 @@ export async function generatePersonasFromDescription(
 
 export function normalizeGeneratedPersona(raw: unknown): CreatePersonaInput {
   if (!raw || typeof raw !== "object") {
-    throw new Error("Invalid persona object in Gemini response");
+    throw new Error("Invalid persona object in AI response");
   }
 
   const persona = raw as RawGeneratedPersona;

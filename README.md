@@ -16,14 +16,14 @@ Persona Lab is deployed on **Railway** with three main components:
 
 ```
 Chat UI → App (Railway) → PostgreSQL (Railway-managed)
-                        → GCP Vertex AI (Gemini)
+                        → Gemini / OpenAI / Anthropic API
 ```
 
 | Component | Role |
 |-----------|------|
 | **Railway** | Hosts the app; provides managed Postgres and environment variable injection |
 | **PostgreSQL** | Stores structured persona attributes, multi-value tags, research sessions, and chat history |
-| **Vertex AI (Gemini)** | Persona generation, enrichment, simulated responses, and research summarization |
+| **AI provider** | Gemini, OpenAI, or Anthropic for persona generation, simulated responses, and research summarization |
 | **Chat UI** | Ask research questions; receive per-persona feedback and cross-persona summaries |
 
 ### Database
@@ -42,7 +42,7 @@ Full setup walkthrough: [`docs/build-guide.md`](docs/build-guide.md)
 
 #### Initialize the database
 
-On Railway, the app runs `npm run db:init` before `npm run start` (see `railway.toml`). That applies `db/schema.sql` on every deploy and loads `db/seed.sql` when the `personas` table is empty.
+On every Railway start/redeploy, `railway.toml` runs `npm run db:init` before starting Next.js. The initializer reapplies the idempotent schema and upserts the 12 app-managed starter personas and their default attributes. User-created personas and user-added attributes are preserved.
 
 To initialize manually (optional):
 
@@ -54,7 +54,7 @@ psql "$DATABASE_URL" -f db/seed.sql
 ### Local development
 
 ```bash
-cp .env.example .env   # set DATABASE_URL and VERTEX_API_KEY
+cp .env.example .env   # set DATABASE_URL, AI_PROVIDER, and the matching provider API key
 npm install
 npm run dev
 ```
@@ -68,8 +68,12 @@ Copy [`.env.example`](.env.example) to `.env` for local development.
 | Variable | Source | Purpose |
 |----------|--------|---------|
 | `DATABASE_URL` | Railway Postgres plugin (auto-injected) | PostgreSQL connection string |
-| `VERTEX_API_KEY` | [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials) (Vertex express mode) | Vertex AI authentication |
-| `GEMINI_MODEL` | Optional; set in Railway or `.env` | Gemini model on Vertex AI (default: `gemini-3.5-flash`) |
+| `AI_PROVIDER` | `gemini` (default), `openai`, or `anthropic` | Selects the AI provider for all generated content |
+| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Gemini API key; alternatively use legacy `VERTEX_API_KEY` for Vertex AI |
+| `OPENAI_API_KEY` | [OpenAI API keys](https://platform.openai.com/api-keys) | Required when `AI_PROVIDER=openai` |
+| `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com/settings/keys) | Required when `AI_PROVIDER=anthropic` |
+| `AI_MODEL` | Optional | Model for the selected provider; must be supported by that provider |
+| `GEMINI_MODEL` / `OPENAI_MODEL` / `ANTHROPIC_MODEL` | Optional fallbacks | Provider-specific models used only when `AI_MODEL` is unset |
 | `AUTH_USERNAME` | Set in Railway Variables | Login username (required with password and secret to enable auth) |
 | `AUTH_PASSWORD` | Set in Railway Variables | Login password |
 | `AUTH_SECRET` | Set in Railway Variables | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
@@ -81,15 +85,15 @@ Never commit `.env` or API keys to the repository.
 1. Push this repo to GitHub.
 2. Create a new [Railway](https://railway.com) project and connect the repository.
 3. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
-4. Add the app service and set `VERTEX_API_KEY` (and optionally `GEMINI_MODEL`) in **Variables**.
-5. Deploy — Railway builds the app (`npm run build`), initializes the database (`npm run db:init`), then starts it (`npm run start`).
+4. Add the app service and set `AI_PROVIDER` plus its matching API key in **Variables** (optionally set the provider's model variable).
+5. Deploy — Railway builds the app, then its start command initializes/updates the database before starting Next.js.
 
 ### Project structure
 
 ```
 src/app/          Next.js App Router pages and API routes
 src/components/   UI components (personas, research chat)
-src/lib/          Database, Vertex AI Gemini, and research orchestration
+src/lib/          Database, multi-provider AI, and research orchestration
 db/schema.sql     PostgreSQL schema
 db/seed.sql       Sample personas (12 starter profiles)
 ```

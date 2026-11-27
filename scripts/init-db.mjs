@@ -1,11 +1,10 @@
 /**
- * Apply PostgreSQL schema and seed data before the app starts on Railway.
+ * Reconcile PostgreSQL schema and starter data before the app starts.
  *
  * Why: Cloud deploys should not require manual SQL in the Railway dashboard,
- *      and container restarts should not re-run DDL when the schema has not changed.
- * How: Computes a SHA-256 version identifier for db/schema.sql, checks
- *      schema_migrations, applies db/schema.sql only when needed, and loads
- *      db/seed.sql only when the personas table is empty.
+ *      and each deploy/restart should pick up committed schema and seed changes.
+ * How: Applies idempotent schema and starter-data SQL in one transaction while
+ *      holding an advisory lock; stable seed keys update only app-managed rows.
  */
 import { createHash } from "crypto";
 import { readFileSync } from "fs";
@@ -44,56 +43,44 @@ function createPool() {
   });
 }
 
-async function isSchemaVersionApplied(pool, version) {
-  try {
-    const { rows } = await pool.query(
-      "SELECT 1 FROM schema_migrations WHERE version = $1 LIMIT 1",
-      [version],
-    );
-    return rows.length > 0;
-  } catch {
-    // Table does not exist yet on fresh or older databases.
-    return false;
-  }
-}
-
 async function main() {
   const pool = createPool();
+  const client = await pool.connect();
 
   try {
     const schemaSql = readFileSync(join(root, "db/schema.sql"), "utf8");
+    const seedSql = readFileSync(join(root, "db/seed.sql"), "utf8");
     const schemaHash = createHash("sha256").update(schemaSql).digest("hex").slice(0, 16);
-    const version = `schema-${schemaHash}`;
+    const seedHash = createHash("sha256").update(seedSql).digest("hex").slice(0, 16);
 
-    if (await isSchemaVersionApplied(pool, version)) {
-      console.log(`[db:init] Schema version ${version} already applied — skipping DDL`);
-      return;
-    }
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1)", [73134011]);
 
-    console.log(`[db:init] Applying schema (${version}) from db/schema.sql`);
-    await pool.query(schemaSql);
-
-    await pool.query(
+    console.log(`[db:init] Reconciling schema (schema-${schemaHash})`);
+    await client.query(schemaSql);
+    await client.query(
       `INSERT INTO schema_migrations (version)
        VALUES ($1)
        ON CONFLICT (version) DO NOTHING`,
-      [version],
+      [`schema-${schemaHash}`],
     );
 
-    const { rows } = await pool.query("SELECT COUNT(*)::int AS count FROM personas");
-    const personaCount = rows[0]?.count ?? 0;
+    console.log(`[db:init] Upserting starter data (seed-${seedHash})`);
+    await client.query(seedSql);
+    await client.query(
+      `INSERT INTO schema_migrations (version)
+       VALUES ($1)
+       ON CONFLICT (version) DO NOTHING`,
+      [`seed-${seedHash}`],
+    );
 
-    if (personaCount === 0) {
-      console.log("[db:init] Personas table empty — loading db/seed.sql");
-      const seedSql = readFileSync(join(root, "db/seed.sql"), "utf8");
-      await pool.query(seedSql);
-      console.log("[db:init] Seed data loaded");
-    } else {
-      console.log(`[db:init] Found ${personaCount} personas — skipping seed`);
-    }
-
+    await client.query("COMMIT");
     console.log("[db:init] Database ready");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   } finally {
+    client.release();
     await pool.end();
   }
 }

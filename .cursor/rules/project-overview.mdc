@@ -12,14 +12,14 @@ Personal AI experimentation app for **synthetic user research**. Fictional perso
 ## Core Features
 
 1. **Persona database** — dozens (or more) reusable personas with structured attributes (age, gender, values, preferences, pain points, etc.)
-2. **Vertex AI Gemini integration** — persona generation, simulated responses, and research summarization (see `ai-integrations` rule)
+2. **Multi-provider AI integration** — Gemini, OpenAI, or Anthropic for persona generation, simulated responses, and research summarization (see `ai-integrations` rule)
 3. **Chat interface** — ask research questions; app queries relevant personas and returns synthesized summaries of simulated feedback
 
 ## Architecture
 
 ```
 Chat UI (Next.js) → App (Railway) → PostgreSQL (Railway-managed)
-                                  → GCP Vertex AI (Gemini)
+                                  → AI provider (Gemini / OpenAI / Anthropic)
 ```
 
 See also: `git-workflow`, `deployment`, and `ai-integrations` rules for workflow, hosting, and LLM details.
@@ -34,7 +34,7 @@ See also: `git-workflow`, `deployment`, and `ai-integrations` rules for workflow
 | `session_personas` | Personas selected for a session |
 | `messages` | Chat history — roles: user, assistant, system, persona |
 
-Structured columns on `personas` are for filtering; `persona_attributes` handles many-to-many tags. Narrative fields are Gemini-enriched but stored as plain text.
+Structured columns on `personas` are for filtering; `persona_attributes` handles many-to-many tags. Narrative fields are AI-generated but stored as plain text.
 
 Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
 
@@ -48,6 +48,6 @@ Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
 ## When Implementing
 
 - Follow `git-workflow` for all code changes (branch first, ask before commit/merge/push)
-- Seed personas from structured attributes; use Gemini to enrich narrative fields without losing structured columns
+- Seed personas from structured attributes; use the configured AI provider to enrich narrative fields without losing structured columns
 - Chat flows: select personas → prompt with persona context → collect responses → summarize across personas
 - Document non-obvious prompt or schema decisions per code-documentation-standards rule
