@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { AUTH_COOKIE_NAME } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, getAuthCookieOptions } from "@/lib/auth";
 
-/** Clear the auth session cookie. */
+/** Clear the auth session cookie and invalidate the client session. */
 export async function POST() {
   const cookieStore = await cookies();
-  cookieStore.delete(AUTH_COOKIE_NAME);
+  cookieStore.set(AUTH_COOKIE_NAME, "", getAuthCookieOptions(0));
   return NextResponse.json({ ok: true });
 }

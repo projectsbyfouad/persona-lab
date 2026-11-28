@@ -9,7 +9,15 @@
 
 export const AUTH_COOKIE_NAME = "persona-lab-auth";
 
-const SESSION_PAYLOAD = "authenticated";
+export const SESSION_IDLE_TIMEOUT_SECONDS = 12 * 60 * 60;
+const SESSION_IDLE_TIMEOUT_MS = SESSION_IDLE_TIMEOUT_SECONDS * 1000;
+
+export interface SessionClaims {
+  sid: string;
+  iat: number;
+  lastActive: number;
+  pwHash: string;
+}
 
 /** Whether all three auth env vars are present — when false, routes stay open. */
 export function isAuthEnabled(): boolean {
@@ -69,31 +77,81 @@ async function signPayload(payload: string, secret: string): Promise<string> {
     .join("");
 }
 
-/** Issue a signed session token for the auth cookie. */
-export async function createSessionToken(): Promise<string> {
-  const secret = process.env.AUTH_SECRET!;
-  const signature = await signPayload(SESSION_PAYLOAD, secret);
-  return `${SESSION_PAYLOAD}.${signature}`;
+/** Short HMAC fingerprint of the configured password so password changes invalidate old sessions. */
+async function getPasswordFingerprint(secret: string): Promise<string> {
+  const password = process.env.AUTH_PASSWORD ?? "";
+  const digest = await signPayload(`pw:${password}`, secret);
+  return digest.slice(0, 16);
 }
 
-/** Validate a session token from the auth cookie (edge-safe Web Crypto). */
-export async function verifySessionToken(token: string): Promise<boolean> {
+/** Issue a signed session token with a fresh session ID and idle-expiration timestamp. */
+export async function createSessionToken(existing?: {
+  sid: string;
+  iat: number;
+}): Promise<string> {
+  const secret = process.env.AUTH_SECRET!;
+  const now = Date.now();
+  const sid = existing?.sid ?? crypto.randomUUID();
+  const iat = existing?.iat ?? now;
+  const pwHash = await getPasswordFingerprint(secret);
+  const payload = `${sid}.${iat}.${now}.${pwHash}`;
+  const signature = await signPayload(payload, secret);
+  return `${payload}.${signature}`;
+}
+
+/**
+ * Validate a session token from the auth cookie (edge-safe Web Crypto).
+ * Returns the parsed claims if valid and not idle-expired, or null otherwise.
+ */
+export async function verifySessionToken(
+  token: string,
+): Promise<SessionClaims | null> {
   const secret = process.env.AUTH_SECRET;
   if (!secret) {
-    return false;
+    return null;
   }
 
-  const dotIndex = token.lastIndexOf(".");
-  if (dotIndex === -1) {
-    return false;
+  const parts = token.split(".");
+  if (parts.length !== 5) {
+    return null;
   }
 
-  const payload = token.slice(0, dotIndex);
-  const signature = token.slice(dotIndex + 1);
-  if (payload !== SESSION_PAYLOAD) {
-    return false;
+  const [sid, iatStr, lastActiveStr, pwHash, signature] = parts;
+  if (!sid || !iatStr || !lastActiveStr || !pwHash || !signature) {
+    return null;
   }
 
+  const payload = `${sid}.${iatStr}.${lastActiveStr}.${pwHash}`;
   const expected = await signPayload(payload, secret);
-  return signature === expected;
+  if (!constantTimeEquals(signature, expected)) {
+    return null;
+  }
+
+  const expectedPwHash = await getPasswordFingerprint(secret);
+  if (!constantTimeEquals(pwHash, expectedPwHash)) {
+    return null;
+  }
+
+  const iat = Number(iatStr);
+  const lastActive = Number(lastActiveStr);
+  if (!Number.isFinite(iat) || !Number.isFinite(lastActive)) {
+    return null;
+  }
+
+  if (Date.now() - lastActive > SESSION_IDLE_TIMEOUT_MS) {
+    return null;
+  }
+
+  return { sid, iat, lastActive, pwHash };
+}
+
+/** Shared cookie options for setting/clearing the auth session cookie. */
+export function getAuthCookieOptions(maxAge = SESSION_IDLE_TIMEOUT_SECONDS) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge,
+  };
 }

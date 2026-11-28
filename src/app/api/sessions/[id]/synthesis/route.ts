@@ -1,4 +1,8 @@
+import { cookies } from "next/headers";
 import { after, NextResponse } from "next/server";
+
+import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { checkLlmRateLimit } from "@/lib/rate-limit";
 
 import { processGroupSynthesis, startGroupSynthesis } from "@/lib/research";
 import {
@@ -66,6 +70,20 @@ export async function POST(
 
     const body = await request.json();
     const question = typeof body.question === "string" ? body.question : "";
+
+    const cookieStore = await cookies();
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+    const claims = token ? await verifySessionToken(token) : null;
+    const rateLimit = checkLlmRateLimit(claims?.sid ?? "local-dev");
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: rateLimit.message },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        },
+      );
+    }
 
     const result = await startGroupSynthesis(sessionId, question);
 

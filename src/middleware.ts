@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 
 import {
   AUTH_COOKIE_NAME,
+  createSessionToken,
+  getAuthCookieOptions,
   isAuthEnabled,
   verifySessionToken,
 } from "@/lib/auth";
@@ -36,8 +38,21 @@ export async function middleware(request: NextRequest) {
   }
 
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  if (token && (await verifySessionToken(token))) {
-    return NextResponse.next();
+  if (token) {
+    const claims = await verifySessionToken(token);
+    if (claims) {
+      const refreshedToken = await createSessionToken({
+        sid: claims.sid,
+        iat: claims.iat,
+      });
+      const response = NextResponse.next();
+      response.cookies.set(
+        AUTH_COOKIE_NAME,
+        refreshedToken,
+        getAuthCookieOptions(),
+      );
+      return response;
+    }
   }
 
   const loginUrl = new URL("/login", request.url);
@@ -47,7 +62,11 @@ export async function middleware(request: NextRequest) {
     loginUrl.searchParams.set("callbackUrl", callbackPath);
   }
 
-  return NextResponse.redirect(loginUrl);
+  const response = NextResponse.redirect(loginUrl);
+  if (token) {
+    response.cookies.set(AUTH_COOKIE_NAME, "", getAuthCookieOptions(0));
+  }
+  return response;
 }
 
 export const config = {

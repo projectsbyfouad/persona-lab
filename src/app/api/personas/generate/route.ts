@@ -1,6 +1,9 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { AIConfigurationError } from "@/lib/ai";
+import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { checkLlmRateLimit } from "@/lib/rate-limit";
 import {
   generatePersonasFromDescription,
   normalizeGeneratedPersona,
@@ -46,6 +49,20 @@ export async function POST(request: Request) {
     const count = body.count;
     const description = body.description?.trim() ?? "";
     const folderId = body.folderId ?? null;
+
+    const cookieStore = await cookies();
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+    const claims = token ? await verifySessionToken(token) : null;
+    const rateLimit = checkLlmRateLimit(claims?.sid ?? "local-dev");
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: rateLimit.message },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        },
+      );
+    }
 
     if (
       count == null ||

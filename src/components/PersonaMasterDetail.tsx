@@ -113,7 +113,7 @@ export function PersonaMasterDetail({
   const selectionEnabled = selectedIds != null && onToggleSelect != null;
 
   return (
-    <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:max-h-[min(48rem,calc(100dvh-10rem))] lg:flex-row lg:items-stretch">
+    <div className="flex min-h-[34rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:min-h-[42rem] lg:max-h-[calc(100dvh-7rem)] lg:flex-row lg:items-stretch">
       <div className="flex max-h-64 min-h-0 flex-col overflow-hidden border-b border-stone-200 dark:border-stone-700 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
         <ul className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {personas.map((persona, index) => {
@@ -152,22 +152,42 @@ export function PersonaMasterDetail({
                         setIsDetailOpen(true);
                         if (isDetailOpen) dialogRef.current?.focus();
                       }}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                     <span className="block font-medium text-stone-900 dark:text-stone-100">
-                       <HighlightedText query={searchQuery}>{persona.name}</HighlightedText>
+                     className="min-w-0 flex-1 text-left"
+                   >
+                     <span className="flex items-center gap-2.5">
+                       <span
+                         aria-hidden
+                         className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(persona.id)}`}
+                       >
+                         {getPersonaInitials(persona.name)}
+                       </span>
+                       <span className="min-w-0 truncate font-medium text-stone-900 dark:text-stone-100">
+                         <HighlightedText query={searchQuery}>{persona.name}</HighlightedText>
+                       </span>
                      </span>
                      {listLines.map((line) => (
-                       <span key={line} className="block text-sm text-stone-500 dark:text-stone-400">
+                       <span key={line} className="mt-1 block text-sm text-stone-500 dark:text-stone-400">
                          <HighlightedText query={searchQuery}>{line}</HighlightedText>
                        </span>
                      ))}
+                     {persona.attributes.length > 0 ? (
+                       <span className="mt-2 flex flex-wrap gap-1">
+                         {persona.attributes.slice(0, 3).map((attr) => (
+                           <span
+                             key={attr.id ?? `${attr.category}-${attr.attribute}`}
+                             className="inline-block rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                           >
+                             {attr.attribute}
+                           </span>
+                         ))}
+                       </span>
+                     ) : null}
                      {searchQuery.trim() ? (
                        <span className="mt-1 block text-xs text-amber-800 dark:text-amber-300">
                          Matched in: {getMatchSources(persona, searchQuery).join(", ") || "profile"}
                        </span>
                      ) : null}
-                  </button>
+                   </button>
                 </div>
               </li>
             );
@@ -186,20 +206,23 @@ export function PersonaMasterDetail({
             tabIndex={-1}
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-6 py-3.5 dark:border-stone-700 dark:bg-stone-900">
+              <p className="min-w-0 truncate text-sm font-semibold text-stone-900 dark:text-stone-100">
+                {activePersona.name}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDetailOpen(false);
+                  (restoreFocusRef.current ?? firstPersonaButtonRef.current)?.focus();
+                }}
+                aria-label={`Close ${activePersona.name} details`}
+                className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Close details
+              </button>
+            </div>
             <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
-              <div className="mb-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsDetailOpen(false);
-                    (restoreFocusRef.current ?? firstPersonaButtonRef.current)?.focus();
-                  }}
-                  aria-label={`Close ${activePersona.name} details`}
-                  className="rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-300 dark:hover:bg-stone-800"
-                >
-                  Close details
-                </button>
-              </div>
               {isEditingPersona ? (
                 <PersonaEditForm
                   key={activePersona.id}
@@ -296,4 +319,26 @@ function getMatchSources(persona: PersonaWithAttributes, query: string): string[
   return fields
     .filter(([, value]) => value && terms.some((term) => value.toLowerCase().includes(term)))
     .map(([label]) => label);
+}
+
+const AVATAR_COLOR_CLASSES = [
+  "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200",
+  "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200",
+  "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
+  "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",
+  "bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200",
+  "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200",
+  "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200",
+  "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200",
+];
+
+function getAvatarColorClass(personaId: number): string {
+  return AVATAR_COLOR_CLASSES[Math.abs(personaId) % AVATAR_COLOR_CLASSES.length]!;
+}
+
+function getPersonaInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ""}${words[words.length - 1]![0] ?? ""}`.toUpperCase();
 }

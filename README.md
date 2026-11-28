@@ -80,6 +80,13 @@ Copy [`.env.example`](.env.example) to `.env` for local development.
 
 Never commit `.env` or API keys to the repository.
 
+### Security model
+
+- **Publicly reachable, private by login**: A Railway deployment on `*.railway.app` is reachable from the public internet, gated by the shared-password login (`AUTH_USERNAME`, `AUTH_PASSWORD`, `AUTH_SECRET`) with HTTP-only/Secure/SameSite=Lax session cookies, 12-hour idle expiration, per-IP/per-username login lockout, and per-session AI rate limiting.
+- **`noindex` and `robots.txt` are not access control**: Search-engine directives only reduce discovery by crawlers; they do not restrict who can reach the URL.
+- **Rotating the password**: Update `AUTH_PASSWORD` in Railway **Variables** and redeploy. Existing session tokens include a fingerprint of the configured password and are invalidated immediately on redeploy.
+- **Sensitive work**: If you handle sensitive research data or need stricter network isolation, put a custom domain with an access proxy (such as Cloudflare Access or Tailscale) in front of the Railway service.
+
 ### Deploy to Railway
 
 1. Push this repo to GitHub.
