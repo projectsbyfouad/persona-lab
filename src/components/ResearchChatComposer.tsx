@@ -1,5 +1,6 @@
 "use client";
 
+import { IconSend } from "@tabler/icons-react";
 import { useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
@@ -218,9 +219,19 @@ export function ResearchChatComposer({
       <button
         type="submit"
         disabled={isSending || !input.trim() || targetPersonaIds.length === 0}
-        className="mt-3 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 active:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
+        className="mt-3 inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 active:bg-stone-800 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
       >
-        {isSending ? <><LoadingSpinner label="Waiting for persona reply" /> <span className="ml-2">{submitLabel}</span></> : error ? "Retry send" : submitLabel}
+        {isSending ? (
+          <>
+            <LoadingSpinner label="Waiting for persona reply" />{" "}
+            <span>{submitLabel}</span>
+          </>
+        ) : (
+          <>
+            <IconSend className="size-4" stroke={1.75} aria-hidden />
+            {error ? "Retry send" : submitLabel}
+          </>
+        )}
       </button>
       {isSending ? (
         <p aria-live="off" className="mt-2 text-xs text-stone-600 dark:text-stone-400">

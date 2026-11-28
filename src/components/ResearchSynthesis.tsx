@@ -1,5 +1,6 @@
 "use client";
 
+import { IconDownload, IconSparkles } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
@@ -271,11 +272,11 @@ export function ResearchSynthesis({
           <button
             type="submit"
             disabled={isSubmitting || !question.trim() || personas.length === 0}
-            className="mt-3 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 active:bg-amber-950 disabled:cursor-not-allowed disabled:bg-amber-400 dark:disabled:bg-amber-900/50"
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 active:bg-amber-950 disabled:cursor-not-allowed disabled:bg-amber-400 dark:disabled:bg-amber-900/50"
           >
             {isSubmitting
-              ? <><LoadingSpinner label="Starting synthesis" /> <span className="ml-2">Starting synthesis…</span></>
-              : `Ask all ${personas.length} personas`}
+              ? <><LoadingSpinner label="Starting synthesis" /> <span>Starting synthesis…</span></>
+              : <><IconSparkles className="size-4" stroke={1.75} aria-hidden />Ask all {personas.length} personas</>}
           </button>
           {!question.trim() || personas.length === 0 ? (
             <p className="mt-2 text-xs text-stone-500 dark:text-stone-400" aria-live="polite">
@@ -363,15 +364,17 @@ export function ResearchSynthesis({
                         <button
                           type="button"
                           onClick={() => exportActiveReport("markdown")}
-                          className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                         >
+                          <IconDownload className="size-3.5" stroke={1.75} aria-hidden />
                           Export Markdown
                         </button>
                         <button
                           type="button"
                           onClick={() => exportActiveReport("csv")}
-                          className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                         >
+                          <IconDownload className="size-3.5" stroke={1.75} aria-hidden />
                           Export CSV
                         </button>
                       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { IconHistory, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 
 import { SessionList } from "@/components/SessionList";
@@ -43,12 +44,13 @@ export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps
           aria-controls="research-hub-new"
           id="research-tab-new"
           onClick={() => setMode("new")}
-          className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
+          className={`inline-flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium transition ${
             mode === "new"
               ? "border-amber-600 text-amber-800 dark:text-amber-300"
               : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
+          <IconPlus className="size-4" stroke={1.75} aria-hidden />
           New session
         </button>
         <button
@@ -59,12 +61,13 @@ export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps
           aria-controls="research-hub-recent"
           id="research-tab-recent"
           onClick={() => setMode("recent")}
-          className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
+          className={`inline-flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium transition ${
             mode === "recent"
               ? "border-amber-600 text-amber-800 dark:text-amber-300"
               : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
+          <IconHistory className="size-4" stroke={1.75} aria-hidden />
           Recent sessions
         </button>
       </div>

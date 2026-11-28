@@ -1,5 +1,6 @@
 "use client";
 
+import { IconTrash } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -75,8 +76,9 @@ export function SessionDeleteButton({
       <button
         type="button"
         onClick={() => setIsDialogOpen(true)}
-        className="rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 active:bg-red-100 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
+        className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 active:bg-red-100 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
       >
+        <IconTrash className="size-3.5" stroke={1.75} aria-hidden />
         Delete
       </button>
       {error && !isDialogOpen ? (

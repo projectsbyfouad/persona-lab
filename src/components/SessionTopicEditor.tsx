@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { IconPencil } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
@@ -119,8 +120,9 @@ export function SessionTopicEditor({
         type="button"
         onClick={() => setIsEditing(true)}
         disabled={isSaving}
-        className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
       >
+        <IconPencil className="size-3.5" stroke={1.75} aria-hidden />
         {isSaving ? "Saving…" : topic.trim() ? "Edit topic" : "Add topic"}
       </button>
       {error ? <p className="w-full text-sm text-red-600" role="alert">{error}</p> : null}

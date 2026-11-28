@@ -1,5 +1,6 @@
 "use client";
 
+import { IconLogout } from "@tabler/icons-react";
 import { useState } from "react";
 
 /**
@@ -40,8 +41,9 @@ export function LogoutButton({ className = "" }: { className?: string }) {
         onClick={() => void handleLogout()}
         disabled={isLoggingOut}
         aria-label="Sign out of Persona Lab"
-        className="inline-flex min-h-12 items-center justify-center rounded-full px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 hover:text-red-700 active:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/50 dark:hover:text-red-300 md:min-h-0"
+        className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 hover:text-red-700 active:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/50 dark:hover:text-red-300 md:min-h-0"
       >
+        <IconLogout className="size-4" stroke={1.75} aria-hidden />
         {isLoggingOut ? "Signing out…" : error ? "Retry sign out" : "Sign out"}
       </button>
       {error ? (
