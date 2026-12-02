@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Lato, Taviraj } from "next/font/google";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -7,10 +7,18 @@ import { ToastProvider } from "@/components/ToastProvider";
 
 import "./globals.css";
 
-const sansFont = Plus_Jakarta_Sans({
+const sansFont = Lato({
   subsets: ["latin"],
+  weight: ["300", "400", "700", "900"],
   display: "swap",
   variable: "--font-sans",
+});
+
+const headingFont = Taviraj({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-heading",
 });
 
 export const metadata: Metadata = {
@@ -48,7 +56,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={sansFont.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${sansFont.variable} ${headingFont.variable}`}
+      suppressHydrationWarning
+    >
       <body className={`${sansFont.className} min-h-screen antialiased`}>
         <ThemeProvider>
           <ToastProvider>

@@ -14,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Synthetic user research with AI personas",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafaf9",
-    theme_color: "#fafaf9",
+    background_color: "#fdfcdc",
+    theme_color: "#0081a7",
     icons: [
       {
         src: "/icons/favicon-48x48.png",

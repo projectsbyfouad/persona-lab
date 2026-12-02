@@ -3,17 +3,32 @@
 /* Class-based dark mode for next-themes (Tailwind v4). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-heading), Georgia, serif;
+  --color-cerulean: #0081a7;
+  --color-tropical-teal: #00afb9;
+  --color-light-yellow: #fdfcdc;
+  --color-soft-apricot: #fed9b7;
+  --color-vibrant-coral: #f07167;
+}
+
 :root {
-  --background: #f5f1ea;
+  --background: #fdfcdc;
   --foreground: #1c1917;
-  --focus-ring: #d97706;
+  --focus-ring: #0081a7;
+  --cerulean: #0081a7;
+  --tropical-teal: #00afb9;
+  --light-yellow: #fdfcdc;
+  --soft-apricot: #fed9b7;
+  --vibrant-coral: #f07167;
   color-scheme: light;
 }
 
 .dark {
   --background: #1c1917;
-  --foreground: #f5f1ea;
-  --focus-ring: #f59e0b;
+  --foreground: #fdfcdc;
+  --focus-ring: #00afb9;
   color-scheme: dark;
 }
 
@@ -29,6 +44,15 @@ body {
 }
 
 @layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading), Georgia, serif;
+  }
+
   a {
     text-decoration: none;
   }
