@@ -235,8 +235,8 @@ export function ResearchSynthesis({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-      <section className="rounded-2xl border border-amber-200 bg-white shadow-sm dark:border-amber-800 dark:bg-stone-900">
-        <div className="border-b border-amber-100 px-6 py-5 dark:border-amber-900">
+      <section className="rounded-2xl border border-orange-200 bg-white shadow-sm dark:border-orange-800 dark:bg-stone-900">
+        <div className="border-b border-orange-100 px-6 py-5 dark:border-orange-900">
           <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
             Group synthesis
           </h2>
@@ -247,7 +247,7 @@ export function ResearchSynthesis({
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="border-b border-amber-100 px-6 py-5 dark:border-amber-900">
+        <form onSubmit={handleSubmit} className="border-b border-orange-100 px-6 py-5 dark:border-orange-900">
           <label htmlFor="synthesis-question" className="text-sm font-medium text-stone-700 dark:text-stone-300">
             Research question
           </label>
@@ -260,7 +260,7 @@ export function ResearchSynthesis({
             aria-describedby="synthesis-question-count"
             disabled={isSubmitting}
             placeholder="e.g. How would you react to a $15/month subscription for this feature?"
-            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-stone-400 dark:text-stone-500">
@@ -272,7 +272,7 @@ export function ResearchSynthesis({
           <button
             type="submit"
             disabled={isSubmitting || !question.trim() || personas.length === 0}
-            className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-amber-900 active:bg-amber-950 disabled:cursor-not-allowed disabled:bg-amber-400 dark:disabled:bg-amber-900/50"
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-orange-800 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-orange-900 active:bg-orange-950 disabled:cursor-not-allowed disabled:bg-orange-400 dark:disabled:bg-orange-900/50"
           >
             {isSubmitting
               ? <><LoadingSpinner label="Starting synthesis" /> <span>Starting synthesis…</span></>
@@ -302,24 +302,24 @@ export function ResearchSynthesis({
               {isInProgress(activeReport.status) ? (
                 <div
                   role="status"
-                  className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/50"
+                  className="rounded-xl border border-orange-200 bg-orange-50/60 p-5 dark:border-orange-800 dark:bg-orange-950/50"
                 >
-                  <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                  <p className="text-sm font-medium text-orange-900 dark:text-orange-200">
                     {activeReport.status === "pending"
                       ? "Queued — preparing the persona responses…"
                       : activeReport.responses.length < personas.length
                         ? `Collecting responses: ${activeReport.responses.length} of ${personas.length} complete…`
                         : "All persona responses collected. Synthesizing the group report…"}
                   </p>
-                  <p className="mt-2 text-sm leading-6 text-amber-800/80 dark:text-amber-300/80">
+                  <p className="mt-2 text-sm leading-6 text-orange-800/80 dark:text-orange-300/80">
                     Responses are collected independently, then combined into a report. Processing continues on the server while you switch tabs or leave; the saved report loads when you return.
                   </p>
-                  <p aria-live="off" className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+                  <p aria-live="off" className="mt-2 text-xs font-medium text-orange-800 dark:text-orange-300">
                     Elapsed: {liveElapsedMs == null ? "starting timer…" : formatElapsed(liveElapsedMs)}
                   </p>
-                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-amber-200 dark:bg-amber-900">
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-orange-200 dark:bg-orange-900">
                     <div
-                      className="h-full rounded-full bg-amber-700 transition-all dark:bg-amber-400"
+                      className="h-full rounded-full bg-orange-700 transition-all dark:bg-orange-400"
                       style={{
                         width: `${activeReport.status === "pending" ? 4 : Math.max(8, Math.min(96, (activeReport.responses.length / Math.max(personas.length, 1)) * 90))}%`,
                       }}
@@ -355,9 +355,9 @@ export function ResearchSynthesis({
 
               {activeReport.status === "completed" && activeReport.report ? (
                 <>
-                  <div className="rounded-xl border border-stone-200 bg-amber-50/40 p-5 dark:border-stone-700 dark:bg-amber-950/30">
+                  <div className="rounded-xl border border-stone-200 bg-orange-50/40 p-5 dark:border-stone-700 dark:bg-orange-950/30">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-orange-800 dark:text-orange-300">
                         Synthesis report
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -472,7 +472,7 @@ export function ResearchSynthesis({
                       onClick={() => setActiveReportId(report.id)}
                       className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
                         isActive
-                          ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+                          ? "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200"
                           : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-stone-600"
                       }`}
                     >
@@ -484,7 +484,7 @@ export function ResearchSynthesis({
                             className={
                               report.status === "failed"
                                 ? "font-medium text-red-600"
-                                : "font-medium text-amber-700"
+                                : "font-medium text-orange-700"
                             }
                           >
                             {label}

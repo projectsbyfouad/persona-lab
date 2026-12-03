@@ -66,7 +66,7 @@ export function LoginForm() {
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           placeholder="your-username"
-          className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+          className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-stone-900 shadow-sm focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
       </div>
 
@@ -86,7 +86,7 @@ export function LoginForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="••••••••"
-          className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+          className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-stone-900 shadow-sm focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
       </div>
 

@@ -31,7 +31,7 @@ function getNavLinkClassName(isActive: boolean): string {
     "rounded-full px-4 py-2 text-sm font-medium transition focus-visible:outline-offset-2 min-h-12 min-w-12 inline-flex items-center justify-center md:min-h-0 md:min-w-0";
 
   if (isActive) {
-    return `${base} bg-amber-100 font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200`;
+    return `${base} bg-orange-100 font-semibold text-orange-900 dark:bg-orange-950 dark:text-orange-200`;
   }
 
   return `${base} text-stone-700 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100`;
@@ -150,7 +150,7 @@ export function SiteHeaderNav({ isSignedIn }: SiteHeaderNavProps) {
             className="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col border-l border-stone-200 bg-white shadow-xl transition-transform duration-200 ease-out md:hidden dark:border-stone-800 dark:bg-stone-950"
           >
             <div className="custom-scrollbar flex-1 overflow-y-auto px-4 py-6">
-              <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400">
+              <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em] text-orange-700 dark:text-orange-400">
                 Menu
               </p>
               <div className="flex flex-col gap-1">

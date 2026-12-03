@@ -90,7 +90,7 @@ export function PersonaFilterBar({
         <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Active filters">
           <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Active:</span>
           {activeSummary.map((item) => (
-            <span key={item.key} className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+            <span key={item.key} className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs text-orange-900 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200">
               {item.text}
               <button
                 type="button"
@@ -99,7 +99,7 @@ export function PersonaFilterBar({
                   if (item.key === "keyword") updateFilter("keyword", "");
                   else updateFilter(item.key, []);
                 }}
-                className="ml-1 rounded-full px-1 font-semibold hover:bg-amber-200 dark:hover:bg-amber-900"
+                className="ml-1 rounded-full px-1 font-semibold hover:bg-orange-200 dark:hover:bg-orange-900"
               >
                 ×
               </button>

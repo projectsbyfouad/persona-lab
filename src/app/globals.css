@@ -6,29 +6,19 @@
 @theme inline {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-heading: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --color-pale-slate: #bfbdc1;
-  --color-dim-grey: #6d6a75;
-  --color-shadow-grey: #37323e;
-  --color-metallic-gold: #deb841;
-  --color-honey-bronze: #de9e36;
 }
 
 :root {
-  --background: #f5f4f6;
-  --foreground: #231f28;
-  --focus-ring: #9a6700;
-  --pale-slate: #bfbdc1;
-  --dim-grey: #6d6a75;
-  --shadow-grey: #37323e;
-  --metallic-gold: #deb841;
-  --honey-bronze: #de9e36;
+  --background: #ffffff;
+  --foreground: #36454f;
+  --focus-ring: #ea580c;
   color-scheme: light;
 }
 
 .dark {
-  --background: #2b2730;
-  --foreground: #f1f0f2;
-  --focus-ring: #deb841;
+  --background: #36454f;
+  --foreground: #ffffff;
+  --focus-ring: #fb923c;
   color-scheme: dark;
 }
 

@@ -135,7 +135,7 @@ export function PersonaMasterDetail({
                       onChange={() => onToggleSelect(persona.id)}
                       onClick={(event) => event.stopPropagation()}
                       aria-label={`Select ${persona.name}`}
-                      className="mt-1 size-4 shrink-0 accent-amber-600"
+                      className="mt-1 size-4 shrink-0 accent-orange-600"
                     />
                   ) : null}
 
@@ -183,7 +183,7 @@ export function PersonaMasterDetail({
                        </span>
                      ) : null}
                      {searchQuery.trim() ? (
-                       <span className="mt-1 block text-xs text-amber-800 dark:text-amber-300">
+                       <span className="mt-1 block text-xs text-orange-800 dark:text-orange-300">
                          Matched in: {getMatchSources(persona, searchQuery).join(", ") || "profile"}
                        </span>
                      ) : null}
@@ -261,7 +261,7 @@ export function PersonaMasterDetail({
                   onClick={() => onToggleSelect(activePersona.id)}
                   className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
                     selectedIds.includes(activePersona.id)
-                      ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900"
+                      ? "border border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200 dark:hover:bg-orange-900"
                       : "bg-stone-900 text-white hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200"
                   }`}
                 >
@@ -322,7 +322,6 @@ function getMatchSources(persona: PersonaWithAttributes, query: string): string[
 }
 
 const AVATAR_COLOR_CLASSES = [
-  "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200",
   "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200",
   "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
   "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",

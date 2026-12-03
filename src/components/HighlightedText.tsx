@@ -16,7 +16,7 @@ export function HighlightedText({ children, query }: HighlightedTextProps) {
     terms.some((term) => part.toLowerCase() === term.toLowerCase()) ? (
       <mark
         key={`${part}-${index}`}
-        className="rounded bg-amber-200 px-0.5 text-stone-950 dark:bg-amber-700 dark:text-white"
+        className="rounded bg-orange-200 px-0.5 text-stone-950 dark:bg-orange-700 dark:text-white"
       >
         {part}
       </mark>

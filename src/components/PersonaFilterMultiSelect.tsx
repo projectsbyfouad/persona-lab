@@ -128,7 +128,7 @@ export function PersonaFilterMultiSelect({
                   type="checkbox"
                   checked={isSelected}
                   onChange={() => toggleOption(option)}
-                  className="size-4 shrink-0 accent-amber-600"
+                  className="size-4 shrink-0 accent-orange-600"
                 />
                 <span className="truncate">{option}</span>
               </label>

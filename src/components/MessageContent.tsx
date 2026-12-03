@@ -27,8 +27,8 @@ export function MessageContent({
 
   const linkClass =
     tone === "dark"
-      ? "font-medium text-amber-200 underline underline-offset-2 hover:text-white"
-      : "font-medium text-amber-800 underline underline-offset-2 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-300";
+      ? "font-medium text-orange-200 underline underline-offset-2 hover:text-white"
+      : "font-medium text-orange-800 underline underline-offset-2 hover:text-orange-900 dark:text-orange-400 dark:hover:text-orange-300";
 
   const inlineCodeClass =
     tone === "dark"

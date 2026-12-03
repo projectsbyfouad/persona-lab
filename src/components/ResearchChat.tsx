@@ -261,7 +261,7 @@ export function ResearchChat({
           onClick={() => setSessionMode("conversations")}
           className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
             sessionMode === "conversations"
-              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              ? "border-orange-600 text-orange-800 dark:text-orange-300"
               : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
@@ -277,7 +277,7 @@ export function ResearchChat({
           onClick={() => setSessionMode("synthesis")}
           className={`border-b-2 px-5 py-3 text-sm font-medium transition ${
             sessionMode === "synthesis"
-              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              ? "border-orange-600 text-orange-800 dark:text-orange-300"
               : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
@@ -332,7 +332,7 @@ export function ResearchChat({
                     onClick={() => setActivePersonaId(persona.id)}
                     className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition ${
                       isActive
-                        ? "border-amber-600 text-amber-800 dark:text-amber-300"
+                        ? "border-orange-600 text-orange-800 dark:text-orange-300"
                         : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
                     }`}
                   >

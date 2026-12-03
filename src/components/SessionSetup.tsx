@@ -185,15 +185,15 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
         {selectedPersonas.length > 0 ? (
           <div
             aria-label="Selected personas"
-            className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2.5 dark:border-amber-800/70 dark:bg-amber-950/30"
+            className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50/50 px-3 py-2.5 dark:border-orange-800/70 dark:bg-orange-950/30"
           >
-            <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+            <span className="text-xs font-medium text-orange-900 dark:text-orange-200">
               Selected:
             </span>
             {selectedPersonas.map((persona) => (
               <span
                 key={persona.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white pl-3 pr-1.5 py-1 text-xs font-medium text-stone-800 dark:border-amber-700 dark:bg-stone-900 dark:text-stone-200"
+                className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-white pl-3 pr-1.5 py-1 text-xs font-medium text-stone-800 dark:border-orange-700 dark:bg-stone-900 dark:text-stone-200"
               >
                 <button
                   type="button"
@@ -206,7 +206,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
                   type="button"
                   onClick={() => togglePersona(persona.id)}
                   aria-label={`Remove ${persona.name} from selection`}
-                  className="inline-flex size-4 items-center justify-center rounded-full text-stone-500 transition hover:bg-amber-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-amber-900 dark:hover:text-stone-100"
+                  className="inline-flex size-4 items-center justify-center rounded-full text-stone-500 transition hover:bg-orange-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-orange-900 dark:hover:text-stone-100"
                 >
                   ×
                 </button>
@@ -216,7 +216,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
-                className="ml-auto text-xs font-medium text-amber-800 transition hover:underline dark:text-amber-300"
+                className="ml-auto text-xs font-medium text-orange-800 transition hover:underline dark:text-orange-300"
               >
                 Clear all
               </button>

@@ -46,7 +46,7 @@ export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps
           onClick={() => setMode("new")}
           className={`inline-flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium transition ${
             mode === "new"
-              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              ? "border-orange-600 text-orange-800 dark:text-orange-300"
               : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >
@@ -63,7 +63,7 @@ export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps
           onClick={() => setMode("recent")}
           className={`inline-flex items-center gap-1.5 border-b-2 px-5 py-3 text-sm font-medium transition ${
             mode === "recent"
-              ? "border-amber-600 text-amber-800 dark:text-amber-300"
+              ? "border-orange-600 text-orange-800 dark:text-orange-300"
               : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
           }`}
         >

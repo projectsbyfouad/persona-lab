@@ -77,7 +77,7 @@ export function ResearchThreadMessageList({
               key={message.id}
               className={`rounded-xl px-4 py-3 text-sm leading-6 ${
                 message.role === "user"
-                  ? "ml-8 bg-stone-900 text-white dark:bg-amber-800"
+                  ? "ml-8 bg-stone-900 text-white dark:bg-orange-800"
                   : "mr-8 border border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
               }`}
             >

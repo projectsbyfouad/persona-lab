@@ -24,7 +24,7 @@ export async function SiteHeader() {
           href="/"
           className="group cursor-pointer rounded-lg transition hover:opacity-90 focus-visible:outline-offset-4"
         >
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-orange-700 dark:text-orange-400">
             Persona Lab
           </p>
           <p className="text-sm text-stone-500 transition group-hover:text-stone-700 dark:text-stone-400 dark:group-hover:text-stone-200">

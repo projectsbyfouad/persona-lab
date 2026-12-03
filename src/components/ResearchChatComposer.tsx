@@ -96,7 +96,7 @@ export function ResearchChatComposer({
               aria-pressed={multiSendEnabled}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                 multiSendEnabled
-                  ? "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+                  ? "border-orange-400 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200"
                   : "border-stone-300 text-stone-600 hover:border-stone-400 hover:text-stone-900 dark:border-stone-600 dark:text-stone-400 dark:hover:text-stone-200"
               }`}
             >
@@ -112,7 +112,7 @@ export function ResearchChatComposer({
                   onClick={() =>
                     setSelectedRecipientIds(personas.map((p) => p.id))
                   }
-                  className="font-medium text-amber-700 hover:underline dark:text-amber-400"
+                  className="font-medium text-orange-700 hover:underline dark:text-orange-400"
                 >
                   Select all ({personas.length})
                 </button>
@@ -146,7 +146,7 @@ export function ResearchChatComposer({
                     key={persona.id}
                     className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
                       isChecked
-                        ? "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+                        ? "border-orange-400 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200"
                         : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-400"
                     }`}
                   >
@@ -155,7 +155,7 @@ export function ResearchChatComposer({
                       checked={isChecked}
                       onChange={() => toggleRecipient(persona.id)}
                       disabled={isSending}
-                      className="size-3.5 accent-amber-600"
+                      className="size-3.5 accent-orange-600"
                     />
                     <span>{persona.name}</span>
                   </label>
@@ -197,7 +197,7 @@ export function ResearchChatComposer({
               : "Type your message…"
         }
         disabled={isSending}
-        className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+        className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
       />
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <p

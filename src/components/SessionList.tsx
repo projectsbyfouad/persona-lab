@@ -82,7 +82,7 @@ export function SessionList({ sessions }: SessionListProps) {
                   key={session.id}
                   className={`rounded-xl border px-4 py-3 transition ${
                     isActive
-                      ? "border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40"
+                      ? "border-orange-300 bg-orange-50 dark:border-orange-700 dark:bg-orange-950/40"
                       : "border-stone-200 hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:hover:border-stone-600 dark:hover:bg-stone-800"
                   }`}
                 >
@@ -95,7 +95,7 @@ export function SessionList({ sessions }: SessionListProps) {
                       <p
                         className={`font-medium ${
                           isActive
-                            ? "text-amber-900 dark:text-amber-200"
+                            ? "text-orange-900 dark:text-orange-200"
                             : "text-stone-900 dark:text-stone-100"
                         }`}
                       >

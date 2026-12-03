@@ -96,7 +96,7 @@ export function SessionTopicEditor({
           maxLength={MAX_TOPIC_LENGTH}
           aria-describedby={`session-topic-count-${sessionId}`}
           placeholder="Subscription pricing for a productivity app"
-          className="w-full max-w-2xl rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm leading-6 text-stone-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+          className="w-full max-w-2xl rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm leading-6 text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
         <CharacterCounter id={`session-topic-count-${sessionId}`} value={topic} maxLength={MAX_TOPIC_LENGTH} />
         <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">

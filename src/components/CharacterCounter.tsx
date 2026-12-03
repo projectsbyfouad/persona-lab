@@ -13,7 +13,7 @@ export function CharacterCounter({ value, maxLength, id }: CharacterCounterProps
     <p
       id={id}
       className={`mt-1 text-xs ${
-        isNearLimit ? "text-amber-700 dark:text-amber-400" : "text-stone-400 dark:text-stone-500"
+        isNearLimit ? "text-orange-700 dark:text-orange-400" : "text-stone-400 dark:text-stone-500"
       }`}
       aria-live="polite"
     >
