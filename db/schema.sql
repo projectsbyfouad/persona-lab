@@ -179,6 +179,28 @@ ALTER TABLE messages
     ADD COLUMN IF NOT EXISTS parent_message_id BIGINT REFERENCES messages (id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS thread_root_id BIGINT REFERENCES messages (id) ON DELETE SET NULL;
 
+-- Upgrade messages_check from legacy "user must have persona_id" to channel-broadcast rules.
+-- Why: CREATE TABLE IF NOT EXISTS leaves the old constraint on existing Railway databases.
+ALTER TABLE messages
+    DROP CONSTRAINT IF EXISTS messages_check;
+
+ALTER TABLE messages
+    ADD CONSTRAINT messages_check CHECK (
+        (role = 'persona' AND persona_id IS NOT NULL)
+        OR (
+            role = 'user'
+            AND (
+                persona_id IS NOT NULL
+                OR (
+                    persona_id IS NULL
+                    AND parent_message_id IS NULL
+                    AND thread_root_id IS NULL
+                )
+            )
+        )
+        OR (role NOT IN ('user', 'persona') AND persona_id IS NULL)
+    );
+
 -- Redundant single-column index is covered by idx_messages_session_created (session_id, created_at).
 DROP INDEX IF EXISTS idx_messages_session;
 CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id, created_at, id);
