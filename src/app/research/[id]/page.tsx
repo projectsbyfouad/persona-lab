@@ -89,7 +89,7 @@ export default async function ResearchSessionPage({
         <div>
           <Link
             href="/research"
-            className="text-sm font-medium text-cerulean hover:text-tropical-teal dark:text-tropical-teal dark:hover:text-soft-apricot"
+            className="text-sm font-medium text-honey-bronze hover:text-metallic-gold dark:text-metallic-gold dark:hover:text-pale-slate"
           >
             ← Back to research
           </Link>

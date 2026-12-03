@@ -27,7 +27,7 @@ export default function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-16">
       <section className="rounded-[2rem] border border-stone-200 bg-white px-8 py-12 shadow-sm dark:border-stone-700 dark:bg-stone-900 md:px-12 md:py-16">
-        <p className="text-sm font-medium uppercase tracking-[0.25em] text-cerulean dark:text-tropical-teal">
+        <p className="text-sm font-medium uppercase tracking-[0.25em] text-honey-bronze dark:text-metallic-gold">
           Synthetic user research
         </p>
         <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 md:text-5xl">

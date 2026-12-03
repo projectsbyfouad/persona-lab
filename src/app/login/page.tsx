@@ -17,7 +17,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md px-6 py-16">
       <div className="rounded-2xl border border-stone-200 bg-white p-8 shadow-sm dark:border-stone-700 dark:bg-stone-900">
-        <p className="text-sm font-medium uppercase tracking-[0.2em] text-cerulean dark:text-tropical-teal">
+        <p className="text-sm font-medium uppercase tracking-[0.2em] text-honey-bronze dark:text-metallic-gold">
           Persona Lab
         </p>
         <h1 className="mt-3 text-2xl font-semibold text-stone-900 dark:text-stone-100">Sign in</h1>

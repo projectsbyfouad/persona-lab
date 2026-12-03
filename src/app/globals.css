@@ -5,30 +5,30 @@
 
 @theme inline {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-heading: var(--font-heading), Georgia, serif;
-  --color-cerulean: #0081a7;
-  --color-tropical-teal: #00afb9;
-  --color-light-yellow: #fdfcdc;
-  --color-soft-apricot: #fed9b7;
-  --color-vibrant-coral: #f07167;
+  --font-heading: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-pale-slate: #bfbdc1;
+  --color-dim-grey: #6d6a75;
+  --color-shadow-grey: #37323e;
+  --color-metallic-gold: #deb841;
+  --color-honey-bronze: #de9e36;
 }
 
 :root {
-  --background: #fdfcdc;
-  --foreground: #1c1917;
-  --focus-ring: #0081a7;
-  --cerulean: #0081a7;
-  --tropical-teal: #00afb9;
-  --light-yellow: #fdfcdc;
-  --soft-apricot: #fed9b7;
-  --vibrant-coral: #f07167;
+  --background: #bfbdc1;
+  --foreground: #37323e;
+  --focus-ring: #de9e36;
+  --pale-slate: #bfbdc1;
+  --dim-grey: #6d6a75;
+  --shadow-grey: #37323e;
+  --metallic-gold: #deb841;
+  --honey-bronze: #de9e36;
   color-scheme: light;
 }
 
 .dark {
-  --background: #1c1917;
-  --foreground: #fdfcdc;
-  --focus-ring: #00afb9;
+  --background: #37323e;
+  --foreground: #bfbdc1;
+  --focus-ring: #deb841;
   color-scheme: dark;
 }
 
@@ -50,7 +50,7 @@ body {
   h4,
   h5,
   h6 {
-    font-family: var(--font-heading), Georgia, serif;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   }
 
   a {

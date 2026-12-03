@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Lato, Taviraj } from "next/font/google";
+import { Lato } from "next/font/google";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -12,13 +12,6 @@ const sansFont = Lato({
   weight: ["300", "400", "700", "900"],
   display: "swap",
   variable: "--font-sans",
-});
-
-const headingFont = Taviraj({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-heading",
 });
 
 export const metadata: Metadata = {
@@ -58,7 +51,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sansFont.variable} ${headingFont.variable}`}
+      className={sansFont.variable}
       suppressHydrationWarning
     >
       <body className={`${sansFont.className} min-h-screen antialiased`}>
