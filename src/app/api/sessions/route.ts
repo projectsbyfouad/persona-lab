@@ -35,6 +35,14 @@ export async function POST(request: Request) {
       personaIds?: number[];
     };
 
+    const trimmedTitle = body.title?.trim() ?? "";
+    if (!trimmedTitle) {
+      return NextResponse.json(
+        { error: "Session name is required" },
+        { status: 400 },
+      );
+    }
+
     if (!body.personaIds || body.personaIds.length === 0) {
       return NextResponse.json(
         { error: "Select at least one persona" },
@@ -43,7 +51,7 @@ export async function POST(request: Request) {
     }
 
     const session = await createSession({
-      title: body.title,
+      title: trimmedTitle,
       topic: body.topic,
       personaIds: body.personaIds,
     });

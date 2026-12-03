@@ -74,10 +74,19 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
     );
   }
 
+  const trimmedTitle = title.trim();
+  const canStartSession =
+    selectedIds.length > 0 && trimmedTitle.length > 0 && !isCreating;
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (selectedIds.length === 0 || isCreating) {
+    if (!canStartSession) {
+      if (selectedIds.length === 0) {
+        setError("Select at least one persona.");
+      } else if (trimmedTitle.length === 0) {
+        setError("Enter a name for this session.");
+      }
       return;
     }
 
@@ -89,7 +98,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: title.trim() || undefined,
+          title: trimmedTitle,
           topic: topic.trim() || undefined,
           personaIds: selectedIds,
         }),
@@ -138,18 +147,26 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
     >
       <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">New research session</h2>
       <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-        Choose personas and optional context before starting the chat.
+        Name the session, choose personas, and add optional context before starting the chat.
       </p>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <label className="block text-sm">
-          <span className="font-medium text-stone-700 dark:text-stone-300">Session title</span>
+          <span className="font-medium text-stone-700 dark:text-stone-300">
+            Session name <span className="font-normal text-stone-500 dark:text-stone-400">(required)</span>
+          </span>
           <input
             id="new-session-title"
             value={title}
             aria-describedby="new-session-title-count"
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              if (error === "Enter a name for this session.") {
+                setError(null);
+              }
+            }}
             maxLength={MAX_TITLE_LENGTH}
+            required
             disabled={isCreating}
             placeholder="Pricing experiment"
             className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-stone-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
@@ -260,14 +277,18 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
 
       <button
         type="submit"
-        disabled={selectedIds.length === 0 || isCreating}
+        disabled={!canStartSession}
         className="mt-6 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-400 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-600"
       >
         {isCreating ? <><LoadingSpinner label="Creating research session" /> <span className="ml-2">Creating session…</span></> : error ? "Retry creating session" : "Start research session"}
       </button>
-      {selectedIds.length === 0 ? (
+      {!canStartSession && !isCreating ? (
         <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-          {personas.length === 0 ? "Add a persona first." : "Select at least one persona to start a session."}
+          {personas.length === 0
+            ? "Add a persona first."
+            : trimmedTitle.length === 0
+              ? "Enter a session name to continue."
+              : "Select at least one persona to start a session."}
         </p>
       ) : null}
     </form>

@@ -95,7 +95,7 @@ export interface ListSessionsOptions {
 }
 
 export interface CreateSessionInput {
-  title?: string;
+  title: string;
   topic?: string;
   personaIds: number[];
 }

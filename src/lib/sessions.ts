@@ -87,7 +87,7 @@ export async function createSession(
       `INSERT INTO research_sessions (title, topic)
        VALUES ($1, $2)
        RETURNING ${SESSION_COLUMNS}`,
-      [input.title ?? null, input.topic ?? null],
+      [input.title, input.topic ?? null],
     );
 
     const session = sessionResult.rows[0];

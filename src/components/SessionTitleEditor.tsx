@@ -40,6 +40,12 @@ export function SessionTitleEditor({
     const trimmed = nextTitle.trim();
     const previousTitle = title;
 
+    if (!trimmed) {
+      setError("Session name cannot be empty.");
+      setIsEditing(true);
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
 
@@ -47,7 +53,7 @@ export function SessionTitleEditor({
       const response = await fetch(`/api/sessions/${sessionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: trimmed || null }),
+        body: JSON.stringify({ title: trimmed }),
       });
 
       const data = await response.json();

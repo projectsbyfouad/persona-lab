@@ -56,8 +56,19 @@ export async function PATCH(
       );
     }
 
+    if (body.title !== undefined) {
+      const trimmedTitle = body.title?.trim() ?? "";
+      if (!trimmedTitle) {
+        return NextResponse.json(
+          { error: "Session name cannot be empty" },
+          { status: 400 },
+        );
+      }
+    }
+
     const updated = await updateSession(sessionId, {
-      title: body.title,
+      title:
+        body.title !== undefined ? (body.title as string).trim() : undefined,
       topic: body.topic,
     });
 
