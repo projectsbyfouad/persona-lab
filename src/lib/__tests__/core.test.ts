@@ -21,6 +21,14 @@ import {
 } from "@/lib/persona-generation";
 import { formatDateTime } from "@/lib/date-format";
 import {
+  canonicalEducation,
+  ALLOWED_EDUCATION_LEVELS,
+} from "@/lib/persona-education";
+import {
+  compareIncomeBracketOptions,
+  compareTechSavvinessOptions,
+} from "@/lib/persona-filter-sort";
+import {
   canonicalGender,
   formatIncomeRange,
   formatLocation,
@@ -158,6 +166,37 @@ describe("persona-filters", () => {
     assert.deepEqual(options.gender, ["Female", "Male"]);
   });
 
+  it("sorts tech, income, and education filters in logical order", () => {
+    const techOptions = getPersonaFilterOptions([
+      { ...samplePersonas[0], tech_savviness: "expert" },
+      { ...samplePersonas[1], tech_savviness: "low" },
+      { ...samplePersonas[0], id: 3, tech_savviness: "high" },
+    ] as typeof samplePersonas).tech_savviness;
+    assert.deepEqual(techOptions, ["low", "high", "expert"]);
+
+    const incomeOptions = getPersonaFilterOptions([
+      { ...samplePersonas[0], income_bracket: "$100k-$140k" },
+      { ...samplePersonas[1], income_bracket: "<$20k" },
+      { ...samplePersonas[0], id: 3, income_bracket: "$40k-$60k" },
+    ] as typeof samplePersonas).income_bracket;
+    assert.ok(
+      incomeOptions &&
+        compareIncomeBracketOptions(incomeOptions[0], incomeOptions[1]) < 0 &&
+        compareIncomeBracketOptions(incomeOptions[1], incomeOptions[2]) < 0,
+    );
+
+    const educationOptions = getPersonaFilterOptions([
+      { ...samplePersonas[0], education: "BFA Photography" },
+      { ...samplePersonas[1], education: "High school" },
+      { ...samplePersonas[0], id: 3, education: "MBA" },
+    ] as typeof samplePersonas).education;
+    assert.deepEqual(educationOptions, [
+      "High school diploma",
+      "Bachelor's degree",
+      "Master's degree",
+    ]);
+  });
+
   it("canonicalizes synonymous gender values into one filter option", () => {
     const variants = [
       { ...samplePersonas[0], gender: "woman" },
@@ -185,6 +224,18 @@ describe("persona-filters", () => {
         1,
       );
     }
+  });
+});
+
+describe("persona-education", () => {
+  it("maps degree variants to standard levels", () => {
+    assert.equal(canonicalEducation("B.F.A. in Graphic Design"), "Bachelor's degree");
+    assert.equal(canonicalEducation("BFA Design"), "Bachelor's degree");
+    assert.equal(ALLOWED_EDUCATION_LEVELS.includes("Bachelor's degree"), true);
+    assert.equal(
+      compareTechSavvinessOptions("moderate", "expert") < 0,
+      true,
+    );
   });
 });
 
@@ -312,6 +363,7 @@ describe("generated persona validation", () => {
     const [validated] = validateGeneratedPersonas([completePersona]);
     assert.equal(validated.gender, "Female");
     assert.equal(validated.income_bracket, "$60k–$80k");
+    assert.equal(validated.education, "Bachelor's degree");
     assert.deepEqual(
       ALLOWED_INCOME_BRACKETS.includes(validated.income_bracket as (typeof ALLOWED_INCOME_BRACKETS)[number]),
       true,

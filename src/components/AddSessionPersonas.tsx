@@ -214,7 +214,7 @@ export function AddSessionPersonas({
             ) : null}
 
             <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
-              <div className="w-full shrink-0 lg:w-56">
+              <aside className="custom-scrollbar flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-6 lg:w-80 lg:max-h-[calc(100dvh-10rem)] lg:self-start lg:overflow-y-auto">
                 <PersonaFolderNav
                   tree={folderTree}
                   view={folderView}
@@ -222,16 +222,16 @@ export function AddSessionPersonas({
                   personaCounts={personaCounts}
                   readOnly
                 />
-              </div>
-
-              <div className="min-w-0 flex-1 space-y-3">
                 <PersonaFilterBar
+                  layout="sidebar"
                   personas={folderScopedPersonas}
                   filters={filters}
                   onFiltersChange={setFilters}
                   filteredCount={filteredPersonas.length}
                 />
+              </aside>
 
+              <div className="min-w-0 flex-1">
                 <PersonaMasterDetail
                   personas={filteredPersonas}
                   activePersonaId={activePersonaId}

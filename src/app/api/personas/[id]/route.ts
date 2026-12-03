@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
 import {
+  canonicalEducation,
+  isAllowedEducationLevel,
+} from "@/lib/persona-education";
+import {
   deletePersona,
   getPersonaById,
   movePersonaToFolder,
@@ -207,7 +211,17 @@ function parsePersonaProfile(value: unknown): CreatePersonaInput {
     gender: optionalString("gender", 100),
     occupation: optionalString("occupation", 200),
     location: optionalString("location", 200),
-    education: optionalString("education", 200),
+    education: (() => {
+      const raw = optionalString("education", 200);
+      if (!raw) {
+        return null;
+      }
+      const level = canonicalEducation(raw);
+      if (!isAllowedEducationLevel(level)) {
+        throw new Error("Choose a valid education level from the list");
+      }
+      return level;
+    })(),
     income_bracket: optionalString("income_bracket", 100),
     marital_status: optionalString("marital_status", 100),
     tech_savviness: (techValue || null) as TechSavviness | null,

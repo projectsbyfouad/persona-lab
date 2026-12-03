@@ -1,4 +1,5 @@
 import type { AttributeCategory, PersonaWithAttributes } from "@/lib/types";
+import { formatEducation } from "@/lib/persona-education";
 import { formatPersonaField } from "@/lib/persona-format";
 import { formatDateTime } from "@/lib/date-format";
 import { HighlightedText } from "@/components/HighlightedText";
@@ -59,7 +60,7 @@ export function PersonaDetailContent({
     { label: "Gender", value: formatPersonaField("gender", persona.gender) },
     { label: "Occupation", value: persona.occupation },
     { label: "Location", value: formatPersonaField("location", persona.location) },
-    { label: "Education", value: persona.education },
+    { label: "Education", value: formatEducation(persona.education) || null },
     { label: "Income", value: formatPersonaField("income_bracket", persona.income_bracket) },
     { label: "Marital status", value: formatPersonaField("marital_status", persona.marital_status) },
     { label: "Tech savviness", value: persona.tech_savviness },

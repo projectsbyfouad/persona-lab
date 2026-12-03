@@ -15,6 +15,8 @@ interface PersonaFilterBarProps {
   filters: PersonaFilters;
   onFiltersChange: (filters: PersonaFilters) => void;
   filteredCount: number;
+  /** Vertical stack for the library sidebar; default is the full-width bar above the list. */
+  layout?: "bar" | "sidebar";
 }
 
 /**
@@ -26,7 +28,9 @@ export function PersonaFilterBar({
   filters,
   onFiltersChange,
   filteredCount,
+  layout = "bar",
 }: PersonaFilterBarProps) {
+  const isSidebar = layout === "sidebar";
   const filterOptions = getPersonaFilterOptions(personas);
   const structuredFields = Object.keys(filterOptions) as Array<
     keyof typeof filterOptions
@@ -61,8 +65,18 @@ export function PersonaFilterBar({
   }
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800/50">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div
+      className={`rounded-2xl border border-stone-200 bg-stone-50 dark:border-stone-700 dark:bg-stone-800/50 ${
+        isSidebar ? "p-3" : "p-4"
+      }`}
+    >
+      <div
+        className={
+          isSidebar
+            ? "flex flex-col gap-2"
+            : "flex flex-wrap items-end justify-between gap-3"
+        }
+      >
         <div>
           <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">Filter personas</h3>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
@@ -79,7 +93,9 @@ export function PersonaFilterBar({
           <button
             type="button"
             onClick={() => onFiltersChange(EMPTY_PERSONA_FILTERS)}
-            className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:bg-stone-700"
+            className={`rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:bg-stone-700 ${
+              isSidebar ? "self-start" : ""
+            }`}
           >
             Reset all
           </button>
@@ -108,8 +124,18 @@ export function PersonaFilterBar({
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        <label className="block text-sm sm:col-span-2 lg:col-span-3 xl:col-span-4">
+      <div
+        className={
+          isSidebar
+            ? "mt-3 flex flex-col gap-3"
+            : "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        }
+      >
+        <label
+          className={`block text-sm ${
+            isSidebar ? "" : "sm:col-span-2 lg:col-span-3 xl:col-span-4"
+          }`}
+        >
           <span className="font-medium text-stone-700 dark:text-stone-300">Keywords</span>
           <input
             type="search"

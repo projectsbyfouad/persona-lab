@@ -1,4 +1,9 @@
 import { generateText } from "@/lib/ai";
+import {
+  ALLOWED_EDUCATION_LEVELS,
+  canonicalEducation,
+  isAllowedEducationLevel,
+} from "@/lib/persona-education";
 import { canonicalGender, formatIncomeRange } from "@/lib/persona-format";
 import type {
   AttributeCategory,
@@ -98,6 +103,7 @@ export async function generatePersonasFromDescription(
     '    "attribute": string } ] } ] }',
     "",
     `Required income bracket: choose exactly one of ${ALLOWED_INCOME_BRACKETS.join(", ")}.`,
+    `Required education level: choose exactly one of ${ALLOWED_EDUCATION_LEVELS.join("; ")}. Do not include major, field of study, or school name.`,
     "Every structured demographic field must be present and non-empty (age, gender, occupation, location, education, income_bracket, marital_status, tech_savviness).",
     "Age must be a plausible integer from 18 through 100. Gender must be Female, Male, or Non-binary.",
     "All narrative fields (backstory, motivations, biases, communication_style) must be specific and non-empty.",
@@ -197,6 +203,12 @@ export function validateGeneratedPersonas(
     if (!(ALLOWED_INCOME_BRACKETS as readonly string[]).includes(income)) {
       throw new Error(`Generated persona "${persona.name}" has an income bracket outside the allowed bands.`);
     }
+
+    const education = canonicalEducation(persona.education);
+    if (!education || !isAllowedEducationLevel(education)) {
+      throw new Error(`Generated persona "${persona.name}" must use one of the standard education levels.`);
+    }
+
     if (!persona.tech_savviness || !TECH_SAVVINESS_VALUES.includes(persona.tech_savviness)) {
       throw new Error(`Generated persona "${persona.name}" is missing tech savviness.`);
     }
@@ -220,7 +232,7 @@ export function validateGeneratedPersonas(
       );
     }
     seen.add(identityKey);
-    return { ...persona, gender, income_bracket: income };
+    return { ...persona, gender, income_bracket: income, education };
   });
 }
 
@@ -300,7 +312,10 @@ export function normalizeGeneratedPersona(raw: unknown): CreatePersonaInput {
     gender: normalizeOptionalString(persona.gender),
     occupation: normalizeOptionalString(persona.occupation),
     location: normalizeOptionalString(persona.location),
-    education: normalizeOptionalString(persona.education),
+    education: (() => {
+      const raw = normalizeOptionalString(persona.education);
+      return raw ? canonicalEducation(raw) || raw : null;
+    })(),
     income_bracket: normalizeOptionalString(persona.income_bracket),
     marital_status: normalizeOptionalString(persona.marital_status),
     tech_savviness: techSavviness,

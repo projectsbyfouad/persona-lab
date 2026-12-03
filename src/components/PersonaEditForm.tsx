@@ -5,6 +5,10 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useToast } from "@/components/ToastProvider";
+import {
+  ALLOWED_EDUCATION_LEVELS,
+  canonicalEducation,
+} from "@/lib/persona-education";
 import type {
   AttributeCategory,
   CreatePersonaInput,
@@ -40,7 +44,7 @@ function getDraft(persona: PersonaWithAttributes) {
     gender: persona.gender ?? "",
     occupation: persona.occupation ?? "",
     location: persona.location ?? "",
-    education: persona.education ?? "",
+    education: canonicalEducation(persona.education) || "",
     income_bracket: persona.income_bracket ?? "",
     marital_status: persona.marital_status ?? "",
     tech_savviness: persona.tech_savviness ?? "",
@@ -114,7 +118,10 @@ export function PersonaEditForm({
       gender: draft.gender.trim() || null,
       occupation: draft.occupation.trim() || null,
       location: draft.location.trim() || null,
-      education: draft.education.trim() || null,
+      education: (() => {
+        const level = canonicalEducation(draft.education.trim());
+        return level || null;
+      })(),
       income_bracket: draft.income_bracket.trim() || null,
       marital_status: draft.marital_status.trim() || null,
       tech_savviness: (draft.tech_savviness || null) as TechSavviness | null,
@@ -200,7 +207,18 @@ export function PersonaEditForm({
         </label>
         <label className={labelClass}>
           Education
-          <input className={fieldClass} value={draft.education} maxLength={200} onChange={(event) => updateDraft("education", event.target.value)} />
+          <select
+            className={fieldClass}
+            value={draft.education}
+            onChange={(event) => updateDraft("education", event.target.value)}
+          >
+            <option value="">Not specified</option>
+            {ALLOWED_EDUCATION_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
         </label>
         <label className={labelClass}>
           Income range

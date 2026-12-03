@@ -1,3 +1,5 @@
+import { canonicalEducation } from "@/lib/persona-education";
+import { sortFilterFieldOptions } from "@/lib/persona-filter-sort";
 import type { PersonaWithAttributes } from "@/lib/types";
 import { canonicalGender, formatPersonaField } from "@/lib/persona-format";
 
@@ -91,16 +93,16 @@ export function getPersonaFilterOptions(
               field === "income_bracket" ||
               field === "marital_status"
             ? formatPersonaField(field, persona[field])
-            : persona[field];
+            : field === "education"
+              ? canonicalEducation(persona.education)
+              : persona[field];
       if (value) {
         values.add(value);
       }
     }
 
     if (values.size > 0) {
-      options[field] = [...values].sort((left, right) =>
-        left.localeCompare(right, undefined, { sensitivity: "base" }),
-      );
+      options[field] = sortFilterFieldOptions(field, [...values]);
     }
   }
 
@@ -150,7 +152,9 @@ export function filterPersonas(
                   field === "income_bracket" ||
                   field === "marital_status"
                 ? formatPersonaField(field, persona[field])
-                : persona[field] ?? "";
+                : field === "education"
+                  ? canonicalEducation(persona.education)
+                  : persona[field] ?? "";
           return value.localeCompare(selected, undefined, { sensitivity: "base" }) === 0;
         })
       ) {

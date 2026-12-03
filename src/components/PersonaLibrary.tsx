@@ -197,23 +197,23 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
       />
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="w-full shrink-0 lg:w-56">
+        <aside className="custom-scrollbar flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-6 lg:w-80 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto">
           <PersonaFolderNav
             tree={folderTree}
             view={folderView}
             onViewChange={handleFolderViewChange}
             personaCounts={personaCounts}
           />
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-4">
           <PersonaFilterBar
+            layout="sidebar"
             personas={folderScopedPersonas}
             filters={filters}
             onFiltersChange={handleFiltersChange}
             filteredCount={filteredPersonas.length}
           />
+        </aside>
 
+        <div className="min-w-0 flex-1">
           <PersonaMasterDetail
             personas={filteredPersonas}
             activePersonaId={activePersonaId}
