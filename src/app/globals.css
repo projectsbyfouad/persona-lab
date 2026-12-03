@@ -14,9 +14,9 @@
 }
 
 :root {
-  --background: #bfbdc1;
-  --foreground: #37323e;
-  --focus-ring: #de9e36;
+  --background: #f5f4f6;
+  --foreground: #231f28;
+  --focus-ring: #9a6700;
   --pale-slate: #bfbdc1;
   --dim-grey: #6d6a75;
   --shadow-grey: #37323e;
@@ -26,8 +26,8 @@
 }
 
 .dark {
-  --background: #37323e;
-  --foreground: #bfbdc1;
+  --background: #2b2730;
+  --foreground: #f1f0f2;
   --focus-ring: #deb841;
   color-scheme: dark;
 }

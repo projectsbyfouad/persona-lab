@@ -9,7 +9,7 @@ import "./globals.css";
 
 const sansFont = Lato({
   subsets: ["latin"],
-  weight: ["300", "400", "700", "900"],
+  weight: ["400", "700", "900"],
   display: "swap",
   variable: "--font-sans",
 });
