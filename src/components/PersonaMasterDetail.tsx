@@ -125,7 +125,7 @@ export function PersonaMasterDetail({
               <li key={persona.id}>
                 <div
                   className={`flex items-start gap-3 px-4 py-3 transition ${
-                    isActive ? "bg-sky-50 dark:bg-sky-950" : "hover:bg-stone-50 dark:hover:bg-stone-800"
+                    isActive ? "bg-orange-50 dark:bg-orange-950/40" : "hover:bg-stone-50 dark:hover:bg-stone-800"
                   } ${index > 0 ? "border-t border-stone-200 dark:border-stone-700" : ""}`}
                 >
                   {selectionEnabled ? (
@@ -322,13 +322,13 @@ function getMatchSources(persona: PersonaWithAttributes, query: string): string[
 }
 
 const AVATAR_COLOR_CLASSES = [
-  "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200",
+  "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200",
+  "bg-stone-200 text-stone-800 dark:bg-stone-700 dark:text-stone-200",
   "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
   "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",
   "bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200",
-  "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200",
-  "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200",
-  "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200",
+  "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200",
+  "bg-lime-100 text-lime-800 dark:bg-lime-900/50 dark:text-lime-200",
 ];
 
 function getAvatarColorClass(personaId: number): string {

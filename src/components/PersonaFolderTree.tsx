@@ -36,7 +36,7 @@ function FolderTreeItem({
         onClick={() => onViewChange({ type: "folder", folderId: node.id })}
         className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
           isSelected
-            ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
+            ? "bg-orange-100 font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200"
             : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
         }`}
         style={{ paddingLeft: `${8 + depth * 12}px` }}
@@ -82,7 +82,7 @@ export function PersonaFolderTree({
             onClick={() => onViewChange({ type: "all" })}
             className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
               view.type === "all"
-                ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
+                ? "bg-orange-100 font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200"
                 : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
             }`}
           >
@@ -98,7 +98,7 @@ export function PersonaFolderTree({
             onClick={() => onViewChange({ type: "unfiled" })}
             className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${
               view.type === "unfiled"
-                ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-900 dark:text-sky-200"
+                ? "bg-orange-100 font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200"
                 : "text-stone-700 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
             }`}
           >

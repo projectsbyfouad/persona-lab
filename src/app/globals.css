@@ -10,13 +10,13 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #36454f;
+  --foreground: #2d2d2d;
   --focus-ring: #ea580c;
   color-scheme: light;
 }
 
 .dark {
-  --background: #36454f;
+  --background: #1c1917;
   --foreground: #ffffff;
   --focus-ring: #fb923c;
   color-scheme: dark;
