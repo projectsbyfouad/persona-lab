@@ -11,7 +11,7 @@ import type {
 
 const SESSION_COLUMNS = `id, title, topic, summary, status, created_at, updated_at`;
 const SESSION_LIST_COLUMNS = `${SESSION_COLUMNS}, (SELECT COUNT(*)::int FROM session_personas sp WHERE sp.session_id = research_sessions.id) AS persona_count`;
-const MESSAGE_COLUMNS = `id, session_id, role, persona_id, content, model, temperature, prompt_version, input_tokens, output_tokens, created_at`;
+const MESSAGE_COLUMNS = `id, session_id, role, persona_id, parent_message_id, thread_root_id, content, model, temperature, prompt_version, input_tokens, output_tokens, created_at`;
 
 const DEFAULT_SESSIONS_LIMIT = 50;
 const MAX_SESSIONS_LIMIT = 200;
@@ -24,6 +24,12 @@ function normalizeMessage(message: Message): Message {
     session_id: Number(message.session_id),
     persona_id:
       message.persona_id != null ? Number(message.persona_id) : null,
+    parent_message_id:
+      message.parent_message_id != null
+        ? Number(message.parent_message_id)
+        : null,
+    thread_root_id:
+      message.thread_root_id != null ? Number(message.thread_root_id) : null,
   };
 }
 
@@ -150,16 +156,28 @@ export async function getSessionById(
  * How: Fetches the session row, linked persona IDs, and only the last N messages
  * for the target persona thread(s) in parallel.
  */
+export interface SessionTurnContextOptions {
+  historyLimit?: number;
+  /** When set, load history for this thread branch instead of the main channel. */
+  threadRootId?: number | null;
+}
+
 export async function getSessionTurnContext(
   sessionId: number,
   personaIds: number[],
-  historyLimit = DEFAULT_THREAD_HISTORY_LIMIT,
+  options: SessionTurnContextOptions | number = {},
   executor: Pick<PoolClient, "query"> = getPool(),
 ): Promise<{
   session: ResearchSession;
   sessionPersonaIds: number[];
   historyByPersonaId: Map<number, Message[]>;
 } | null> {
+  const resolvedOptions: SessionTurnContextOptions =
+    typeof options === "number" ? { historyLimit: options } : options;
+  const historyLimit =
+    resolvedOptions.historyLimit ?? DEFAULT_THREAD_HISTORY_LIMIT;
+  const threadRootId = resolvedOptions.threadRootId ?? null;
+
   const [sessionResult, personaIdsResult, historyResult] = await Promise.all([
     executor.query<ResearchSession>(
       `SELECT ${SESSION_COLUMNS} FROM research_sessions WHERE id = $1`,
@@ -173,7 +191,7 @@ export async function getSessionTurnContext(
       [sessionId],
     ),
     personaIds.length > 0
-       ? executor.query<Message>(
+      ? executor.query<Message>(
           `SELECT ${MESSAGE_COLUMNS}
            FROM (
              SELECT ${MESSAGE_COLUMNS},
@@ -185,10 +203,15 @@ export async function getSessionTurnContext(
              WHERE session_id = $1
                AND persona_id = ANY($2::bigint[])
                AND role IN ('user', 'persona')
+               AND (
+                 ($4::bigint IS NULL AND thread_root_id IS NULL)
+                 OR thread_root_id = $4
+                 OR ($4::bigint IS NOT NULL AND id = $4)
+               )
            ) ranked
            WHERE rn <= $3
            ORDER BY created_at ASC, id ASC`,
-          [sessionId, personaIds, historyLimit],
+          [sessionId, personaIds, historyLimit, threadRootId],
         )
       : Promise.resolve({ rows: [] as Message[] }),
   ]);
@@ -252,6 +275,8 @@ export interface InsertMessageInput {
   role: Message["role"];
   content: string;
   personaId?: number | null;
+  parentMessageId?: number | null;
+  threadRootId?: number | null;
   model?: string | null;
   temperature?: number | null;
   promptVersion?: string | null;
@@ -264,15 +289,17 @@ export async function insertMessage(
 ): Promise<Message> {
   const result = await getPool().query<Message>(
     `INSERT INTO messages (
-       session_id, role, persona_id, content,
+       session_id, role, persona_id, parent_message_id, thread_root_id, content,
        model, temperature, prompt_version, input_tokens, output_tokens
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING ${MESSAGE_COLUMNS}`,
     [
       input.sessionId,
       input.role,
       input.personaId ?? null,
+      input.parentMessageId ?? null,
+      input.threadRootId ?? null,
       input.content,
       input.model ?? null,
       input.temperature ?? null,
@@ -317,37 +344,61 @@ export async function insertChatTurnPair(input: {
   }
 }
 
+export interface ChatTurnPairInput {
+  sessionId: number;
+  personaId: number;
+  userContent: string;
+  personaContent: string;
+  model: string;
+  temperature: number;
+  promptVersion: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  parentMessageId?: number | null;
+  threadRootId?: number | null;
+  /** Channel broadcast uses one user row for everyone (persona_id null). */
+  channelBroadcastUser?: boolean;
+}
+
 /** Persist a chat pair inside a caller-owned transaction. */
 export async function insertChatTurnPairInTransaction(
   client: PoolClient,
-  input: {
-    sessionId: number;
-    personaId: number;
-    userContent: string;
-    personaContent: string;
-    model: string;
-    temperature: number;
-    promptVersion: string;
-    inputTokens: number | null;
-    outputTokens: number | null;
-  },
+  input: ChatTurnPairInput,
 ): Promise<{ userMessage: Message; personaMessage: Message }> {
+  const userPersonaId = input.channelBroadcastUser ? null : input.personaId;
+
   const userResult = await client.query<Message>(
-    `INSERT INTO messages (session_id, role, persona_id, content)
-     VALUES ($1, 'user', $2, $3)
+    `INSERT INTO messages (
+       session_id, role, persona_id, parent_message_id, thread_root_id, content
+     )
+     VALUES ($1, 'user', $2, $3, $4, $5)
      RETURNING ${MESSAGE_COLUMNS}`,
-    [input.sessionId, input.personaId, input.userContent],
+    [
+      input.sessionId,
+      userPersonaId,
+      input.parentMessageId ?? null,
+      input.threadRootId ?? null,
+      input.userContent,
+    ],
   );
+  const userMessage = normalizeMessage(userResult.rows[0]);
+
+  const personaParentId = input.channelBroadcastUser
+    ? userMessage.id
+  : (input.parentMessageId ?? userMessage.id);
+
   const personaResult = await client.query<Message>(
     `INSERT INTO messages (
-       session_id, role, persona_id, content,
+       session_id, role, persona_id, parent_message_id, thread_root_id, content,
        model, temperature, prompt_version, input_tokens, output_tokens
      )
-     VALUES ($1, 'persona', $2, $3, $4, $5, $6, $7, $8)
+     VALUES ($1, 'persona', $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING ${MESSAGE_COLUMNS}`,
     [
       input.sessionId,
       input.personaId,
+      personaParentId,
+      input.threadRootId ?? null,
       input.personaContent,
       input.model,
       input.temperature,
@@ -361,9 +412,89 @@ export async function insertChatTurnPairInTransaction(
     [input.sessionId],
   );
   return {
-    userMessage: normalizeMessage(userResult.rows[0]),
+    userMessage,
     personaMessage: normalizeMessage(personaResult.rows[0]),
   };
+}
+
+/**
+ * Insert a single channel broadcast user question shared by all persona replies.
+ *
+ * Why: Slack-style "message everyone" is one line in the channel, not N duplicate user rows.
+ */
+export async function insertChannelBroadcastUserMessage(
+  client: PoolClient,
+  sessionId: number,
+  userContent: string,
+): Promise<Message> {
+  const userResult = await client.query<Message>(
+    `INSERT INTO messages (session_id, role, persona_id, content)
+     VALUES ($1, 'user', NULL, $2)
+     RETURNING ${MESSAGE_COLUMNS}`,
+    [sessionId, userContent],
+  );
+  await client.query(
+    `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+    [sessionId],
+  );
+  return normalizeMessage(userResult.rows[0]);
+}
+
+/** Insert one persona reply under an existing channel broadcast user message. */
+export async function insertPersonaReplyInTransaction(
+  client: PoolClient,
+  input: {
+    sessionId: number;
+    personaId: number;
+    parentMessageId: number;
+    personaContent: string;
+    model: string;
+    temperature: number;
+    promptVersion: string;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    threadRootId?: number | null;
+  },
+): Promise<Message> {
+  const personaResult = await client.query<Message>(
+    `INSERT INTO messages (
+       session_id, role, persona_id, parent_message_id, thread_root_id, content,
+       model, temperature, prompt_version, input_tokens, output_tokens
+     )
+     VALUES ($1, 'persona', $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING ${MESSAGE_COLUMNS}`,
+    [
+      input.sessionId,
+      input.personaId,
+      input.parentMessageId,
+      input.threadRootId ?? null,
+      input.personaContent,
+      input.model,
+      input.temperature,
+      input.promptVersion,
+      input.inputTokens,
+      input.outputTokens,
+    ],
+  );
+  await client.query(
+    `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+    [input.sessionId],
+  );
+  return normalizeMessage(personaResult.rows[0]);
+}
+
+/** Load a message by id scoped to a session (for validating thread roots). */
+export async function getSessionMessageById(
+  sessionId: number,
+  messageId: number,
+): Promise<Message | null> {
+  const result = await getPool().query<Message>(
+    `SELECT ${MESSAGE_COLUMNS}
+     FROM messages
+     WHERE session_id = $1 AND id = $2`,
+    [sessionId, messageId],
+  );
+  return result.rows[0] ? normalizeMessage(result.rows[0]) : null;
 }
 
 /**

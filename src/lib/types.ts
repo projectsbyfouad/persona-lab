@@ -66,6 +66,8 @@ export interface Message {
   session_id: number;
   role: MessageRole;
   persona_id: number | null;
+  parent_message_id?: number | null;
+  thread_root_id?: number | null;
   content: string;
   model?: string | null;
   temperature?: number | null;
@@ -73,6 +75,12 @@ export interface Message {
   input_tokens?: number | null;
   output_tokens?: number | null;
   created_at: string;
+}
+
+/** One channel-visible exchange: a user question and persona replies in the main timeline. */
+export interface ChannelTurn {
+  userMessage: Message;
+  personaReplies: Message[];
 }
 
 export interface SessionWithDetails extends ResearchSession {

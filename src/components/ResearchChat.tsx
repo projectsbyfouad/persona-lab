@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
+import { PersonaProfileNameButton } from "@/components/PersonaProfileNameButton";
 import { ResearchChatComposer } from "@/components/ResearchChatComposer";
 import { ResearchSynthesis } from "@/components/ResearchSynthesis";
 import { ResearchThreadMessageList } from "@/components/ResearchThreadMessageList";
@@ -43,6 +44,7 @@ export function ResearchChat({
   const [messages, setMessages] = useState(initialMessages);
   const [sessionMode, setSessionMode] = useState<SessionMode>("conversations");
   const [activePersonaId, setActivePersonaId] = useState(personas[0]?.id ?? 0);
+  const [profilePersonaId, setProfilePersonaId] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sendingStartedAt, setSendingStartedAt] = useState<number | null>(null);
@@ -60,6 +62,23 @@ export function ResearchChat({
     () => personas.find((persona) => persona.id === activePersonaId),
     [personas, activePersonaId],
   );
+
+  const profilePersona = useMemo(
+    () =>
+      profilePersonaId != null
+        ? personas.find((persona) => persona.id === profilePersonaId)
+        : undefined,
+    [personas, profilePersonaId],
+  );
+
+  useEffect(() => {
+    if (
+      profilePersonaId != null &&
+      !personas.some((persona) => persona.id === profilePersonaId)
+    ) {
+      setProfilePersonaId(null);
+    }
+  }, [personas, profilePersonaId]);
 
   const activePersonaIndex = useMemo(
     () => Math.max(0, personas.findIndex((persona) => persona.id === activePersonaId)),
@@ -290,7 +309,11 @@ export function ResearchChat({
           role="tabpanel"
           id="session-mode-conversations"
           aria-labelledby="session-tab-conversations"
-          className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]"
+          className={`grid gap-6 ${
+            profilePersona
+              ? "lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]"
+              : ""
+          }`}
         >
           <section className="flex flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
             <div className="border-b border-stone-100 px-5 py-4 dark:border-stone-800">
@@ -299,8 +322,26 @@ export function ResearchChat({
               </h2>
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 Chat with each persona in their own thread, or send a message to
-                multiple selected personas at once.
+                multiple selected personas at once. Click a persona&apos;s name to
+                view their profile.
               </p>
+              {personas.length > 0 ? (
+                <p className="mt-3 text-sm text-stone-600 dark:text-stone-300">
+                  <span className="font-medium text-stone-700 dark:text-stone-200">
+                    In this session:{" "}
+                  </span>
+                  {personas.map((persona, index) => (
+                    <span key={persona.id}>
+                      {index > 0 ? ", " : null}
+                      <PersonaProfileNameButton
+                        persona={persona}
+                        onOpenProfile={setProfilePersonaId}
+                        className="text-sm font-medium text-orange-800 dark:text-orange-300"
+                      />
+                    </span>
+                  ))}
+                </p>
+              ) : null}
             </div>
 
             <div
@@ -321,26 +362,39 @@ export function ResearchChat({
                 const count = messageCounts.get(persona.id) ?? 0;
 
                 return (
-                  <button
+                  <div
                     key={persona.id}
-                    type="button"
                     role="tab"
                     tabIndex={isActive ? 0 : -1}
                     aria-selected={isActive}
                     aria-controls={`persona-panel-${persona.id}`}
                     id={`persona-tab-${persona.id}`}
                     onClick={() => setActivePersonaId(persona.id)}
-                    className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition ${
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setActivePersonaId(persona.id);
+                      }
+                    }}
+                    className={`flex shrink-0 cursor-pointer items-center border-b-2 px-4 py-3 text-sm font-medium transition ${
                       isActive
                         ? "border-orange-600 text-orange-800 dark:text-orange-300"
                         : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
                     }`}
                   >
-                    {persona.name}
+                    <PersonaProfileNameButton
+                      persona={persona}
+                      onOpenProfile={setProfilePersonaId}
+                      className={
+                        isActive
+                          ? "text-orange-800 dark:text-orange-300"
+                          : "text-stone-500 dark:text-stone-400"
+                      }
+                    />
                     {count > 0 ? (
                       <span className="ml-1.5 text-xs opacity-60">({count})</span>
                     ) : null}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -351,6 +405,7 @@ export function ResearchChat({
               activePersona={activePersona}
               threadMessages={threadMessages}
               isWaitingInActiveThread={isWaitingInActiveThread}
+              onOpenPersonaProfile={setProfilePersonaId}
             />
 
             <ResearchChatComposer
@@ -365,30 +420,42 @@ export function ResearchChat({
             />
           </section>
 
-          <aside className="lg:sticky lg:top-24 lg:self-start">
-            <section className="custom-scrollbar max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
-              {activePersona ? (
-                <>
-                  <PersonaDetailContent persona={activePersona} />
-                  {personas.length > 1 ? (
-                    <div className="mt-6 border-t border-stone-200 pt-4 dark:border-stone-700">
-                      <button
-                        type="button"
-                        onClick={() => setPersonaToRemove(activePersona)}
-                        className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 active:bg-red-100 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
-                      >
-                        Remove from session
-                      </button>
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <p className="text-sm text-stone-500 dark:text-stone-400">
-                  Select a persona to view their profile.
-                </p>
-              )}
-            </section>
-          </aside>
+          {profilePersona ? (
+            <aside className="lg:sticky lg:top-24 lg:self-start">
+              <section
+                aria-labelledby="session-persona-profile-heading"
+                className="custom-scrollbar max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900"
+              >
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <h3
+                    id="session-persona-profile-heading"
+                    className="text-sm font-semibold text-stone-900 dark:text-stone-100"
+                  >
+                    Persona profile
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setProfilePersonaId(null)}
+                    className="shrink-0 rounded-full border border-stone-200 px-3 py-1 text-xs font-medium text-stone-600 transition hover:bg-stone-50 hover:text-stone-900 dark:border-stone-600 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
+                  >
+                    Close
+                  </button>
+                </div>
+                <PersonaDetailContent persona={profilePersona} />
+                {personas.length > 1 ? (
+                  <div className="mt-6 border-t border-stone-200 pt-4 dark:border-stone-700">
+                    <button
+                      type="button"
+                      onClick={() => setPersonaToRemove(profilePersona)}
+                      className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 active:bg-red-100 dark:border-red-800 dark:text-red-400 dark:hover:border-red-700 dark:hover:bg-red-950/50"
+                    >
+                      Remove from session
+                    </button>
+                  </div>
+                ) : null}
+              </section>
+            </aside>
+          ) : null}
         </div>
       ) : (
         <div

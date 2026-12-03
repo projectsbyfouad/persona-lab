@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 
 import { MessageContent } from "@/components/MessageContent";
+import { PersonaProfileNameButton } from "@/components/PersonaProfileNameButton";
 import type { Message, PersonaWithAttributes } from "@/lib/types";
 
 interface ResearchThreadMessageListProps {
@@ -11,6 +12,7 @@ interface ResearchThreadMessageListProps {
   activePersona: PersonaWithAttributes | undefined;
   threadMessages: Message[];
   isWaitingInActiveThread: boolean;
+  onOpenPersonaProfile?: (personaId: number) => void;
 }
 
 function formatMessageMetadata(message: Message): string | null {
@@ -50,6 +52,7 @@ export function ResearchThreadMessageList({
   activePersona,
   threadMessages,
   isWaitingInActiveThread,
+  onOpenPersonaProfile,
 }: ResearchThreadMessageListProps) {
   return (
     <div
@@ -65,8 +68,16 @@ export function ResearchThreadMessageList({
       {threadMessages.length === 0 && !isWaitingInActiveThread ? (
         <p className="text-sm text-stone-500 dark:text-stone-400">
           Start a conversation with{" "}
-          {activePersona?.name ?? "this persona"}. Ask how they would react to
-          an idea, feature, or message.
+          {activePersona && onOpenPersonaProfile ? (
+            <PersonaProfileNameButton
+              persona={activePersona}
+              onOpenProfile={onOpenPersonaProfile}
+              className="font-semibold text-stone-700 dark:text-stone-200"
+            />
+          ) : (
+            (activePersona?.name ?? "this persona")
+          )}
+          . Ask how they would react to an idea, feature, or message.
         </p>
       ) : (
         threadMessages.map((message) => {
@@ -82,7 +93,17 @@ export function ResearchThreadMessageList({
               }`}
             >
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
-                {message.role === "user" ? "You" : activePersona?.name}
+                {message.role === "user" ? (
+                  "You"
+                ) : activePersona && onOpenPersonaProfile ? (
+                  <PersonaProfileNameButton
+                    persona={activePersona}
+                    onOpenProfile={onOpenPersonaProfile}
+                    className="uppercase tracking-wide"
+                  />
+                ) : (
+                  activePersona?.name
+                )}
               </p>
               <MessageContent
                 content={message.content}
@@ -106,7 +127,15 @@ export function ResearchThreadMessageList({
           className="mr-8 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
         >
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
-            {activePersona?.name ?? "Persona"}
+            {activePersona && onOpenPersonaProfile ? (
+              <PersonaProfileNameButton
+                persona={activePersona}
+                onOpenProfile={onOpenPersonaProfile}
+                className="uppercase tracking-wide"
+              />
+            ) : (
+              (activePersona?.name ?? "Persona")
+            )}
           </p>
           <p className="animate-pulse text-stone-500 dark:text-stone-400">
             Thinking of a reply…

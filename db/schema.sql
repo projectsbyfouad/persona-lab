@@ -137,23 +137,35 @@ CREATE INDEX IF NOT EXISTS idx_session_personas_persona ON session_personas (per
 -- ---------------------------------------------------------------------------
 -- Messages
 -- Chat history: user questions, assistant summaries, and per-persona simulated responses.
--- persona_id on user messages identifies the target persona thread; on persona messages it is the speaker.
+-- Channel + thread layout (Slack-style): channel messages have thread_root_id NULL;
+-- thread replies share thread_root_id pointing at the persona message that opened the branch.
+-- persona_id on user messages targets one persona (thread or legacy 1:1); NULL on channel broadcasts.
+-- parent_message_id groups broadcast replies under the user question or chains thread messages.
 -- Generation metadata columns record model, temperature, prompt_version, and token counts for reproducibility.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS messages (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    session_id      BIGINT           NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
-    role            TEXT             NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'persona')),
-    persona_id      BIGINT           REFERENCES personas (id) ON DELETE SET NULL,
-    content         TEXT             NOT NULL,
-    model           TEXT,
-    temperature     DOUBLE PRECISION,
-    prompt_version  TEXT,
-    input_tokens    INTEGER,
-    output_tokens   INTEGER,
-    created_at      TIMESTAMPTZ      NOT NULL DEFAULT NOW(),
+    id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    session_id          BIGINT           NOT NULL REFERENCES research_sessions (id) ON DELETE CASCADE,
+    role                TEXT             NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'persona')),
+    persona_id          BIGINT           REFERENCES personas (id) ON DELETE SET NULL,
+    parent_message_id   BIGINT           REFERENCES messages (id) ON DELETE SET NULL,
+    thread_root_id      BIGINT           REFERENCES messages (id) ON DELETE SET NULL,
+    content             TEXT             NOT NULL,
+    model               TEXT,
+    temperature         DOUBLE PRECISION,
+    prompt_version      TEXT,
+    input_tokens        INTEGER,
+    output_tokens       INTEGER,
+    created_at          TIMESTAMPTZ      NOT NULL DEFAULT NOW(),
     CHECK (
-        (role IN ('user', 'persona') AND persona_id IS NOT NULL)
+        (role = 'persona' AND persona_id IS NOT NULL)
+        OR (
+            role = 'user'
+            AND (
+                persona_id IS NOT NULL
+                OR (persona_id IS NULL AND parent_message_id IS NULL AND thread_root_id IS NULL)
+            )
+        )
         OR (role NOT IN ('user', 'persona') AND persona_id IS NULL)
     )
 );
@@ -163,13 +175,17 @@ ALTER TABLE messages
     ADD COLUMN IF NOT EXISTS temperature DOUBLE PRECISION,
     ADD COLUMN IF NOT EXISTS prompt_version TEXT,
     ADD COLUMN IF NOT EXISTS input_tokens INTEGER,
-    ADD COLUMN IF NOT EXISTS output_tokens INTEGER;
+    ADD COLUMN IF NOT EXISTS output_tokens INTEGER,
+    ADD COLUMN IF NOT EXISTS parent_message_id BIGINT REFERENCES messages (id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS thread_root_id BIGINT REFERENCES messages (id) ON DELETE SET NULL;
 
 -- Redundant single-column index is covered by idx_messages_session_created (session_id, created_at).
 DROP INDEX IF EXISTS idx_messages_session;
 CREATE INDEX IF NOT EXISTS idx_messages_session_created ON messages (session_id, created_at, id);
 CREATE INDEX IF NOT EXISTS idx_messages_session_persona_created ON messages (session_id, persona_id, created_at, id);
 CREATE INDEX IF NOT EXISTS idx_messages_persona ON messages (persona_id);
+CREATE INDEX IF NOT EXISTS idx_messages_thread_root ON messages (session_id, thread_root_id, created_at, id);
+CREATE INDEX IF NOT EXISTS idx_messages_parent ON messages (parent_message_id);
 
 -- ---------------------------------------------------------------------------
 -- Triggers — keep updated_at in sync on row changes

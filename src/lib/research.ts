@@ -8,10 +8,14 @@ import {
   getPersonasByIds,
 } from "@/lib/personas";
 import {
+  getSessionMessageById,
   getSessionTurnContext,
+  insertChannelBroadcastUserMessage,
   insertChatTurnPairInTransaction,
+  insertPersonaReplyInTransaction,
   withSessionPersonaLock,
 } from "@/lib/sessions";
+import { getThreadPersonaId } from "@/lib/thread-messages";
 import {
   completeSynthesisReport,
   claimSynthesisReport,
@@ -45,25 +49,46 @@ export async function runResearchTurn(
   return runMultiPersonaResearchTurn(sessionId, userQuestion, [personaId]);
 }
 
+export interface MultiPersonaResearchTurnOptions {
+  /** When set, message applies only within this thread branch (one persona). */
+  threadRootId?: number | null;
+}
+
 /**
- * Simulate replies from one or more selected personas in parallel (bounded concurrency).
+ * Simulate replies from one or more session personas (channel broadcast or thread branch).
  *
- * Why: Researchers often want to pose the same question to a subset of session personas
- *      without running a full group synthesis report.
- * How: Validates membership once, loads each target persona's recent thread history,
- *      queries the configured AI provider with concurrency limit 3, and persists each (user, persona) pair.
+ * Why: Channel default is one user line + all persona replies; threads branch 1:1 from a reply.
+ * How: Validates membership, loads channel or thread-scoped history, persists with concurrency 3.
  */
 export async function runMultiPersonaResearchTurn(
   sessionId: number,
   userQuestion: string,
   personaIds: number[],
+  options: MultiPersonaResearchTurnOptions = {},
 ): Promise<ChatResult> {
   const uniquePersonaIds = Array.from(new Set(personaIds));
   if (uniquePersonaIds.length === 0) {
     throw new Error("Select at least one persona");
   }
 
-  const context = await getSessionTurnContext(sessionId, uniquePersonaIds);
+  const threadRootId = options.threadRootId ?? null;
+
+  if (threadRootId != null) {
+    if (uniquePersonaIds.length !== 1) {
+      throw new Error("Thread replies target exactly one persona");
+    }
+    const root = await getSessionMessageById(sessionId, threadRootId);
+    if (!root) {
+      throw new Error("Thread not found");
+    }
+    if (root.thread_root_id != null && root.id !== threadRootId) {
+      throw new Error("Invalid thread root");
+    }
+  }
+
+  const context = await getSessionTurnContext(sessionId, uniquePersonaIds, {
+    threadRootId,
+  });
   if (!context) {
     throw new Error("Session not found");
   }
@@ -71,6 +96,16 @@ export async function runMultiPersonaResearchTurn(
   for (const personaId of uniquePersonaIds) {
     if (!context.sessionPersonaIds.includes(personaId)) {
       throw new Error("Persona is not part of this session");
+    }
+  }
+
+  if (threadRootId != null) {
+    const expectedPersona = await resolveThreadPersonaId(
+      sessionId,
+      threadRootId,
+    );
+    if (expectedPersona != null && expectedPersona !== uniquePersonaIds[0]) {
+      throw new Error("Persona does not match this thread");
     }
   }
 
@@ -83,6 +118,19 @@ export async function runMultiPersonaResearchTurn(
     }
   }
 
+  const isChannelBroadcast =
+    threadRootId == null && uniquePersonaIds.length > 1;
+
+  let broadcastUserMessage: Message | null = null;
+  if (isChannelBroadcast) {
+    broadcastUserMessage = await withSessionPersonaLock(
+      sessionId,
+      uniquePersonaIds[0]!,
+      async (client) =>
+        insertChannelBroadcastUserMessage(client, sessionId, userQuestion),
+    );
+  }
+
   const turnPairs = await mapWithConcurrency(
     uniquePersonaIds,
     AI_CONCURRENCY_LIMIT,
@@ -92,7 +140,7 @@ export async function runMultiPersonaResearchTurn(
         const latestContext = await getSessionTurnContext(
           sessionId,
           [personaId],
-          undefined,
+          { threadRootId },
           client,
         );
         if (!latestContext) throw new Error("Session not found");
@@ -108,6 +156,24 @@ export async function runMultiPersonaResearchTurn(
           threadHistory,
         );
 
+        if (isChannelBroadcast && broadcastUserMessage) {
+          const personaMessage = await insertPersonaReplyInTransaction(client, {
+            sessionId,
+            personaId: persona.id,
+            parentMessageId: broadcastUserMessage.id,
+            personaContent: simulated.content,
+            model: simulated.model,
+            temperature: simulated.temperature,
+            promptVersion: PERSONA_CHAT_PROMPT_VERSION,
+            inputTokens: simulated.inputTokens,
+            outputTokens: simulated.outputTokens,
+          });
+          return {
+            userMessage: broadcastUserMessage,
+            personaMessage,
+          };
+        }
+
         return insertChatTurnPairInTransaction(client, {
           sessionId,
           personaId: persona.id,
@@ -118,20 +184,44 @@ export async function runMultiPersonaResearchTurn(
           promptVersion: PERSONA_CHAT_PROMPT_VERSION,
           inputTokens: simulated.inputTokens,
           outputTokens: simulated.outputTokens,
+          threadRootId,
+          parentMessageId: threadRootId,
         });
       });
     },
   );
 
-  const userMessages = turnPairs.map((pair) => pair.userMessage);
+  const userMessages = isChannelBroadcast
+    ? broadcastUserMessage
+      ? [broadcastUserMessage]
+      : []
+    : turnPairs.map((pair) => pair.userMessage);
   const personaMessages = turnPairs.map((pair) => pair.personaMessage);
 
   return {
-    userMessage: userMessages[0],
+    userMessage: userMessages[0]!,
     userMessages,
     personaMessages,
     session: context.session,
   };
+}
+
+async function resolveThreadPersonaId(
+  sessionId: number,
+  threadRootId: number,
+): Promise<number | null> {
+  const root = await getSessionMessageById(sessionId, threadRootId);
+  if (!root) {
+    return null;
+  }
+  const session = await getSessionTurnContext(sessionId, [], {});
+  if (!session) {
+    return null;
+  }
+  return getThreadPersonaId(
+    [{ ...root, session_id: sessionId }],
+    threadRootId,
+  );
 }
 
 /**
