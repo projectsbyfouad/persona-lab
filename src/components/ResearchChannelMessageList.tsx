@@ -18,33 +18,6 @@ interface ResearchChannelMessageListProps {
   onOpenPersonaProfile: (personaId: number) => void;
 }
 
-function formatMessageMetadata(message: Message): string | null {
-  if (message.role !== "persona") {
-    return null;
-  }
-
-  const parts: string[] = [];
-  if (message.model) {
-    parts.push(message.model);
-  }
-  if (typeof message.temperature === "number") {
-    parts.push(`temp ${message.temperature}`);
-  }
-  if (message.prompt_version) {
-    parts.push(message.prompt_version);
-  }
-  if (
-    typeof message.input_tokens === "number" ||
-    typeof message.output_tokens === "number"
-  ) {
-    const inTok = message.input_tokens ?? "?";
-    const outTok = message.output_tokens ?? "?";
-    parts.push(`${inTok}→${outTok} tok`);
-  }
-
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
 /**
  * Main session channel timeline: one feed with grouped persona replies per question.
  */
@@ -128,8 +101,6 @@ export function ResearchChannelMessageList({
                     : undefined;
                 const threadCount = countThreadReplies(messages, reply.id);
                 const isThreadOpen = activeThreadRootId === reply.id;
-                const metadataLabel = formatMessageMetadata(reply);
-
                 return (
                   <article
                     key={reply.id}
@@ -151,11 +122,6 @@ export function ResearchChannelMessageList({
                       )}
                     </p>
                     <MessageContent content={reply.content} format="plain" tone="light" />
-                    {metadataLabel ? (
-                      <p className="mt-2 border-t border-stone-200/80 pt-1.5 font-mono text-[11px] text-stone-400 dark:border-stone-700 dark:text-stone-500">
-                        {metadataLabel}
-                      </p>
-                    ) : null}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"

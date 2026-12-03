@@ -15,36 +15,8 @@ interface ResearchThreadMessageListProps {
   onOpenPersonaProfile?: (personaId: number) => void;
 }
 
-function formatMessageMetadata(message: Message): string | null {
-  if (message.role !== "persona") {
-    return null;
-  }
-
-  const parts: string[] = [];
-  if (message.model) {
-    parts.push(message.model);
-  }
-  if (typeof message.temperature === "number") {
-    parts.push(`temp ${message.temperature}`);
-  }
-  if (message.prompt_version) {
-    parts.push(message.prompt_version);
-  }
-  if (
-    typeof message.input_tokens === "number" ||
-    typeof message.output_tokens === "number"
-  ) {
-    const inTok = message.input_tokens ?? "?";
-    const outTok = message.output_tokens ?? "?";
-    parts.push(`${inTok}→${outTok} tok`);
-  }
-
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
 /**
- * Scrollable conversation panel for the active persona tab, including generation
- * metadata on persona replies and a live typing status indicator.
+ * Scrollable conversation panel for the active persona tab and a live typing status indicator.
  */
 export function ResearchThreadMessageList({
   threadScrollRef,
@@ -81,8 +53,6 @@ export function ResearchThreadMessageList({
         </p>
       ) : (
         threadMessages.map((message) => {
-          const metadataLabel = formatMessageMetadata(message);
-
           return (
             <article
               key={message.id}
@@ -110,11 +80,6 @@ export function ResearchThreadMessageList({
                 format="plain"
                 tone={message.role === "user" ? "dark" : "light"}
               />
-              {metadataLabel ? (
-                <p className="mt-2 border-t border-stone-200/80 pt-1.5 font-mono text-[11px] text-stone-400 dark:border-stone-700 dark:text-stone-500">
-                  {metadataLabel}
-                </p>
-              ) : null}
             </article>
           );
         })
