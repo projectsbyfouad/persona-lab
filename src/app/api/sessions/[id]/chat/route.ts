@@ -22,6 +22,7 @@ export async function POST(
       message?: string;
       personaId?: number;
       personaIds?: number[];
+      threadRootId?: number | null;
     };
     const message = body.message?.trim();
 
@@ -42,7 +43,12 @@ export async function POST(
       .map((pid) => Number(pid))
       .filter((pid) => Number.isInteger(pid) && pid > 0);
 
-    if (personaIds.length === 0) {
+    const threadRootId =
+      body.threadRootId != null && Number.isInteger(Number(body.threadRootId))
+        ? Number(body.threadRootId)
+        : null;
+
+    if (personaIds.length === 0 && threadRootId == null) {
       return NextResponse.json(
         { error: "personaId or personaIds is required" },
         { status: 400 },
@@ -67,6 +73,7 @@ export async function POST(
       sessionId,
       message,
       personaIds,
+      { threadRootId },
     );
     return NextResponse.json(result);
   } catch (error) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { IconSend } from "@tabler/icons-react";
-import { useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -9,168 +8,92 @@ import type { PersonaWithAttributes } from "@/lib/types";
 
 const MAX_MESSAGE_LENGTH = 4000;
 
+export interface ResearchChatSendPayload {
+  personaIds: number[];
+  threadRootId?: number | null;
+}
+
 interface ResearchChatComposerProps {
+  mode: "channel" | "thread";
   personas: PersonaWithAttributes[];
-  activePersona: PersonaWithAttributes | undefined;
+  threadPersona?: PersonaWithAttributes;
+  threadRootId?: number | null;
   input: string;
   onInputChange: (value: string) => void;
   isSending: boolean;
   error: string | null;
   elapsedMs: number | null;
-  onSend: (targetPersonaIds: number[]) => void;
+  pendingPersonaCount: number;
+  onSend: (payload: ResearchChatSendPayload) => void;
 }
 
 /**
- * Chat message composer supporting both single-persona replies and multi-persona
- * broadcast turns ("Send to selected personas").
+ * Channel composer messages everyone; thread composer targets one persona branch.
  */
 export function ResearchChatComposer({
+  mode,
   personas,
-  activePersona,
+  threadPersona,
+  threadRootId,
   input,
   onInputChange,
   isSending,
   error,
   elapsedMs,
+  pendingPersonaCount,
   onSend,
 }: ResearchChatComposerProps) {
-  const [multiSendEnabled, setMultiSendEnabled] = useState(false);
-  const [selectedRecipientIds, setSelectedRecipientIds] = useState<number[]>(
-    [],
-  );
-
-  function toggleMultiSend() {
-    setMultiSendEnabled((enabled) => {
-      const next = !enabled;
-      if (next && selectedRecipientIds.length === 0 && activePersona) {
-        setSelectedRecipientIds([activePersona.id]);
-      }
-      return next;
-    });
-  }
-
-  function toggleRecipient(personaId: number) {
-    setSelectedRecipientIds((current) =>
-      current.includes(personaId)
-        ? current.filter((id) => id !== personaId)
-        : [...current, personaId],
-    );
-  }
-
-  const targetPersonaIds = multiSendEnabled
-    ? selectedRecipientIds
-    : activePersona
-      ? [activePersona.id]
-      : [];
+  const targetPersonaIds =
+    mode === "thread"
+      ? threadPersona
+        ? [threadPersona.id]
+        : []
+      : personas.map((persona) => persona.id);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!input.trim() || isSending || targetPersonaIds.length === 0) {
       return;
     }
-    onSend(targetPersonaIds);
+    onSend({
+      personaIds: targetPersonaIds,
+      threadRootId:
+        mode === "thread" && threadRootId != null ? threadRootId : null,
+    });
   }
 
   const submitLabel = isSending
     ? "Waiting for reply…"
-    : multiSendEnabled
-      ? `Send to ${targetPersonaIds.length} selected ${targetPersonaIds.length === 1 ? "persona" : "personas"}`
-      : `Send to ${activePersona?.name ?? "persona"}`;
-  const disabledReason = !input.trim()
-    ? "Enter a message to send."
-    : targetPersonaIds.length === 0
-      ? "Select at least one persona to receive this message."
-      : null;
+    : mode === "thread"
+      ? `Reply to ${threadPersona?.name ?? "persona"}`
+      : personas.length === 1
+        ? `Message ${personas[0]?.name ?? "persona"}`
+        : `Message all ${personas.length} personas`;
+
+  const placeholder =
+    mode === "thread"
+      ? threadPersona
+        ? `Reply to ${threadPersona.name} in this thread…`
+        : "Type your reply…"
+      : personas.length === 1
+        ? `Message ${personas[0]?.name ?? "the persona"}…`
+        : `Message everyone in this session…`;
 
   return (
     <form
       onSubmit={handleSubmit}
       className="border-t border-stone-100 p-5 dark:border-stone-800"
     >
-      {personas.length > 1 ? (
-        <div className="mb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={toggleMultiSend}
-              aria-pressed={multiSendEnabled}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                multiSendEnabled
-                  ? "border-orange-400 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200"
-                  : "border-stone-300 text-stone-600 hover:border-stone-400 hover:text-stone-900 dark:border-stone-600 dark:text-stone-400 dark:hover:text-stone-200"
-              }`}
-            >
-              {multiSendEnabled
-                ? "Sending to multiple personas"
-                : "Send to multiple personas…"}
-            </button>
-
-            {multiSendEnabled ? (
-              <div className="flex items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedRecipientIds(personas.map((p) => p.id))
-                  }
-                  className="font-medium text-orange-700 hover:underline dark:text-orange-400"
-                >
-                  Select all ({personas.length})
-                </button>
-                <span className="text-stone-300 dark:text-stone-600">·</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedRecipientIds(
-                      activePersona ? [activePersona.id] : [],
-                    )
-                  }
-                  className="text-stone-500 hover:underline dark:text-stone-400"
-                >
-                  Only current
-                </button>
-              </div>
-            ) : null}
-          </div>
-
-          {multiSendEnabled ? (
-            <div
-              role="group"
-              aria-label="Select personas to receive this message"
-              className="mt-2.5 flex flex-wrap gap-1.5"
-            >
-              {personas.map((persona) => {
-                const isChecked = selectedRecipientIds.includes(persona.id);
-
-                return (
-                  <label
-                    key={persona.id}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                      isChecked
-                        ? "border-orange-400 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200"
-                        : "border-stone-200 bg-stone-50 text-stone-600 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-400"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => toggleRecipient(persona.id)}
-                      disabled={isSending}
-                      className="size-3.5 accent-orange-600"
-                    />
-                    <span>{persona.name}</span>
-                  </label>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">
+        {mode === "thread"
+          ? "Only this persona sees messages in the thread."
+          : "Your message appears in the channel and each persona replies below it."}
+      </p>
 
       <label htmlFor="research-question" className="sr-only">
-        Message for{" "}
-        {multiSendEnabled
-          ? "selected personas"
-          : (activePersona?.name ?? "persona")}
+        {mode === "thread"
+          ? `Thread reply to ${threadPersona?.name ?? "persona"}`
+          : "Message for everyone in the session"}
       </label>
       <textarea
         id="research-question"
@@ -189,13 +112,7 @@ export function ResearchChatComposer({
         rows={3}
         maxLength={MAX_MESSAGE_LENGTH}
         aria-describedby="chat-shortcut-hint chat-message-count"
-        placeholder={
-          multiSendEnabled
-            ? `Message ${targetPersonaIds.length} selected ${targetPersonaIds.length === 1 ? "persona" : "personas"}…`
-            : activePersona
-              ? `Message ${activePersona.name}…`
-              : "Type your message…"
-        }
+        placeholder={placeholder}
         disabled={isSending}
         className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
       />
@@ -208,12 +125,22 @@ export function ResearchChatComposer({
           <kbd className="font-sans font-medium">Shift + Enter</kbd> for a new
           line
         </p>
-        <CharacterCounter id="chat-message-count" value={input} maxLength={MAX_MESSAGE_LENGTH} />
+        <CharacterCounter
+          id="chat-message-count"
+          value={input}
+          maxLength={MAX_MESSAGE_LENGTH}
+        />
       </div>
       {error ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="text-sm text-red-600" role="alert">{error}</p>
-          {input.trim() ? <span className="text-xs text-stone-500 dark:text-stone-400">Your message is ready to retry.</span> : null}
+          <p className="text-sm text-red-600" role="alert">
+            {error}
+          </p>
+          {input.trim() ? (
+            <span className="text-xs text-stone-500 dark:text-stone-400">
+              Your message is ready to retry.
+            </span>
+          ) : null}
         </div>
       ) : null}
       <button
@@ -223,7 +150,7 @@ export function ResearchChatComposer({
       >
         {isSending ? (
           <>
-            <LoadingSpinner label="Waiting for persona reply" />{" "}
+            <LoadingSpinner label="Waiting for persona reply" />
             <span>{submitLabel}</span>
           </>
         ) : (
@@ -234,13 +161,14 @@ export function ResearchChatComposer({
         )}
       </button>
       {isSending ? (
-        <p aria-live="off" className="mt-2 text-xs text-stone-600 dark:text-stone-400">
-          Waiting for {targetPersonaIds.length} persona{targetPersonaIds.length === 1 ? "" : "s"} · elapsed{" "}
+        <p
+          aria-live="off"
+          className="mt-2 text-xs text-stone-600 dark:text-stone-400"
+        >
+          Waiting for {pendingPersonaCount} persona
+          {pendingPersonaCount === 1 ? "" : "s"} · elapsed{" "}
           {elapsedMs == null ? "…" : formatElapsed(elapsedMs)}
         </p>
-      ) : null}
-      {!isSending && disabledReason ? (
-        <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">{disabledReason}</p>
       ) : null}
     </form>
   );

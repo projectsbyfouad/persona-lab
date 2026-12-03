@@ -44,7 +44,8 @@ import {
   formatSynthesisReportAsMarkdown,
   downloadTextFile,
 } from "@/lib/synthesis-export";
-import { getThreadMessages } from "@/lib/thread-messages";
+import { buildChannelTurns } from "@/lib/channel-messages";
+import { getThreadBranchMessages, getThreadMessages } from "@/lib/thread-messages";
 import type {
   Message,
   PersonaFolderTreeNode,
@@ -292,6 +293,77 @@ describe("thread-messages", () => {
     assert.deepEqual(
       mayaThread.map((m) => m.id),
       [1, 2],
+    );
+  });
+});
+
+describe("channel-messages", () => {
+  it("groups broadcast persona replies under a single user message", () => {
+    const messages: Message[] = [
+      {
+        id: 10,
+        session_id: 1,
+        role: "user",
+        persona_id: null,
+        content: "What do you think?",
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: 11,
+        session_id: 1,
+        role: "persona",
+        persona_id: 1,
+        parent_message_id: 10,
+        content: "I like it",
+        created_at: "2026-01-01T00:00:01.000Z",
+      },
+      {
+        id: 12,
+        session_id: 1,
+        role: "persona",
+        persona_id: 2,
+        parent_message_id: 10,
+        content: "Not sure",
+        created_at: "2026-01-01T00:00:02.000Z",
+      },
+    ];
+
+    const turns = buildChannelTurns(messages);
+    assert.equal(turns.length, 1);
+    assert.equal(turns[0]?.userMessage.id, 10);
+    assert.deepEqual(
+      turns[0]?.personaReplies.map((reply) => reply.id),
+      [11, 12],
+    );
+  });
+});
+
+describe("thread-messages branches", () => {
+  it("collects messages sharing a thread root id", () => {
+    const messages: Message[] = [
+      {
+        id: 50,
+        session_id: 1,
+        role: "persona",
+        persona_id: 3,
+        content: "Channel reply",
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: 51,
+        session_id: 1,
+        role: "user",
+        persona_id: 3,
+        thread_root_id: 50,
+        content: "Follow up",
+        created_at: "2026-01-01T00:00:01.000Z",
+      },
+    ];
+
+    const branch = getThreadBranchMessages(messages, 50);
+    assert.deepEqual(
+      branch.map((message) => message.id),
+      [50, 51],
     );
   });
 });

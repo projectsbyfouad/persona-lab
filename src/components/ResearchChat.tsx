@@ -6,12 +6,16 @@ import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
 import { PersonaProfileNameButton } from "@/components/PersonaProfileNameButton";
-import { ResearchChatComposer } from "@/components/ResearchChatComposer";
+import {
+  ResearchChatComposer,
+  type ResearchChatSendPayload,
+} from "@/components/ResearchChatComposer";
+import { ResearchChannelMessageList } from "@/components/ResearchChannelMessageList";
 import { ResearchSynthesis } from "@/components/ResearchSynthesis";
-import { ResearchThreadMessageList } from "@/components/ResearchThreadMessageList";
+import { ResearchThreadSidePanel } from "@/components/ResearchThreadSidePanel";
 import { useToast } from "@/components/ToastProvider";
 import { handleTabListKeyDown } from "@/lib/tab-keyboard";
-import { getThreadMessages } from "@/lib/thread-messages";
+import { getThreadPersonaId } from "@/lib/thread-messages";
 import type {
   Message,
   PersonaWithAttributes,
@@ -43,7 +47,9 @@ export function ResearchChat({
   const { showToast } = useToast();
   const [messages, setMessages] = useState(initialMessages);
   const [sessionMode, setSessionMode] = useState<SessionMode>("conversations");
-  const [activePersonaId, setActivePersonaId] = useState(personas[0]?.id ?? 0);
+  const [activeThreadRootId, setActiveThreadRootId] = useState<number | null>(
+    null,
+  );
   const [profilePersonaId, setProfilePersonaId] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -55,13 +61,9 @@ export function ResearchChat({
     null,
   );
   const [isRemovingPersona, setIsRemovingPersona] = useState(false);
+  const channelScrollRef = useRef<HTMLDivElement>(null);
   const threadScrollRef = useRef<HTMLDivElement>(null);
-  const previousPersonaIdRef = useRef<number | null>(null);
-
-  const activePersona = useMemo(
-    () => personas.find((persona) => persona.id === activePersonaId),
-    [personas, activePersonaId],
-  );
+  const previousThreadRootRef = useRef<number | null>(null);
 
   const profilePersona = useMemo(
     () =>
@@ -69,6 +71,22 @@ export function ResearchChat({
         ? personas.find((persona) => persona.id === profilePersonaId)
         : undefined,
     [personas, profilePersonaId],
+  );
+
+  const threadPersonaId = useMemo(
+    () =>
+      activeThreadRootId != null
+        ? getThreadPersonaId(messages, activeThreadRootId)
+        : null,
+    [messages, activeThreadRootId],
+  );
+
+  const threadPersona = useMemo(
+    () =>
+      threadPersonaId != null
+        ? personas.find((persona) => persona.id === threadPersonaId)
+        : undefined,
+    [personas, threadPersonaId],
   );
 
   useEffect(() => {
@@ -80,28 +98,25 @@ export function ResearchChat({
     }
   }, [personas, profilePersonaId]);
 
-  const activePersonaIndex = useMemo(
-    () => Math.max(0, personas.findIndex((persona) => persona.id === activePersonaId)),
-    [personas, activePersonaId],
-  );
+  useEffect(() => {
+    if (
+      activeThreadRootId != null &&
+      !messages.some((message) => message.id === activeThreadRootId)
+    ) {
+      setActiveThreadRootId(null);
+    }
+  }, [messages, activeThreadRootId]);
 
   const activeModeIndex = SESSION_MODES.indexOf(sessionMode);
 
-  const threadMessages = useMemo(
-    () => getThreadMessages(messages, activePersonaId),
-    [messages, activePersonaId],
-  );
+  const isChannelSendInFlight =
+    isSending && activeThreadRootId == null;
+  const isWaitingInThread =
+    isSending &&
+    activeThreadRootId != null &&
+    threadPersonaId != null &&
+    pendingPersonaIds.includes(threadPersonaId);
 
-  const messageCounts = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const persona of personas) {
-      counts.set(persona.id, getThreadMessages(messages, persona.id).length);
-    }
-    return counts;
-  }, [messages, personas]);
-
-  const isWaitingInActiveThread =
-    isSending && pendingPersonaIds.includes(activePersonaId);
   const sendingElapsedMs =
     sendingStartedAt != null && chatClockNow != null
       ? Math.max(0, chatClockNow - sendingStartedAt)
@@ -118,42 +133,88 @@ export function ResearchChat({
   }, [isSending]);
 
   useLayoutEffect(() => {
+    const container = channelScrollRef.current;
+    if (!container || activeThreadRootId != null) {
+      return;
+    }
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [messages, isChannelSendInFlight, activeThreadRootId]);
+
+  useLayoutEffect(() => {
     const container = threadScrollRef.current;
-    if (!container) {
+    if (!container || activeThreadRootId == null) {
       return;
     }
 
-    const personaChanged = previousPersonaIdRef.current !== activePersonaId;
-    previousPersonaIdRef.current = activePersonaId;
+    const threadChanged = previousThreadRootRef.current !== activeThreadRootId;
+    previousThreadRootRef.current = activeThreadRootId;
 
     container.scrollTo({
       top: container.scrollHeight,
-      behavior: personaChanged ? "instant" : "smooth",
+      behavior: threadChanged ? "instant" : "smooth",
     });
-  }, [threadMessages, activePersonaId, isWaitingInActiveThread]);
+  }, [messages, activeThreadRootId, isWaitingInThread]);
 
-  async function handleSend(targetPersonaIds: number[]) {
+  async function handleSend({
+    personaIds,
+    threadRootId,
+  }: ResearchChatSendPayload) {
     const question = input.trim();
-    if (!question || isSending || targetPersonaIds.length === 0) {
+    const uniquePersonaIds = Array.from(new Set(personaIds));
+    if (!question || isSending || uniquePersonaIds.length === 0) {
       return;
     }
 
+    const inThread = threadRootId != null && threadRootId > 0;
+    const isBroadcast = !inThread && uniquePersonaIds.length > 1;
     const baseOptimisticId = -Date.now();
-    const optimisticMessages: Message[] = targetPersonaIds.map(
-      (personaId, index) => ({
-        id: baseOptimisticId - index,
-        session_id: sessionId,
-        role: "user",
-        persona_id: personaId,
-        content: question,
-        created_at: new Date().toISOString(),
-      }),
-    );
+
+    let optimisticMessages: Message[];
+    if (inThread) {
+      optimisticMessages = [
+        {
+          id: baseOptimisticId,
+          session_id: sessionId,
+          role: "user",
+          persona_id: uniquePersonaIds[0] ?? null,
+          thread_root_id: threadRootId,
+          parent_message_id: threadRootId,
+          content: question,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    } else if (isBroadcast) {
+      optimisticMessages = [
+        {
+          id: baseOptimisticId,
+          session_id: sessionId,
+          role: "user",
+          persona_id: null,
+          content: question,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    } else {
+      optimisticMessages = [
+        {
+          id: baseOptimisticId,
+          session_id: sessionId,
+          role: "user",
+          persona_id: uniquePersonaIds[0] ?? null,
+          content: question,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    }
+
     const optimisticIds = new Set(optimisticMessages.map((msg) => msg.id));
 
     setIsSending(true);
     setSendingStartedAt(Date.now());
-    setPendingPersonaIds(targetPersonaIds);
+    setPendingPersonaIds(uniquePersonaIds);
     setError(null);
     setInput("");
     setMessages((current) => [...current, ...optimisticMessages]);
@@ -165,7 +226,7 @@ export function ResearchChat({
         signal: AbortSignal.timeout(
           Math.max(
             5 * 60 * 1000,
-            Math.ceil(targetPersonaIds.length / 3) *
+            Math.ceil(uniquePersonaIds.length / 3) *
               (CHAT_PROVIDER_TIMEOUT_MS * (CHAT_RETRY_COUNT + 1) +
                 INITIAL_RETRY_BACKOFF_BUDGET_MS +
                 CHAT_REQUEST_TIMEOUT_BUFFER_MS),
@@ -173,7 +234,8 @@ export function ResearchChat({
         ),
         body: JSON.stringify({
           message: question,
-          personaIds: targetPersonaIds,
+          personaIds: uniquePersonaIds,
+          threadRootId: inThread ? threadRootId : undefined,
         }),
       });
 
@@ -199,10 +261,17 @@ export function ResearchChat({
         ...persistedPersonaMessages,
       ]);
 
-      showToast(
-        `Received ${persistedPersonaMessages.length === 1 ? "a reply" : "replies"} from ${persistedPersonaMessages.length} ${persistedPersonaMessages.length === 1 ? "persona" : "personas"}.`,
-        "success",
-      );
+      if (inThread) {
+        showToast(
+          `Received a reply from ${threadPersona?.name ?? "persona"}.`,
+          "success",
+        );
+      } else {
+        showToast(
+          `Received ${persistedPersonaMessages.length === 1 ? "a reply" : "replies"} from ${persistedPersonaMessages.length} ${persistedPersonaMessages.length === 1 ? "persona" : "personas"}.`,
+          "success",
+        );
+      }
     } catch (submitError) {
       setMessages((current) =>
         current.filter((message) => !optimisticIds.has(message.id)),
@@ -215,10 +284,7 @@ export function ResearchChat({
             ? submitError.message
             : "Something went wrong";
       setError(failureMessage);
-      showToast(
-        failureMessage,
-        "error",
-      );
+      showToast(failureMessage, "error");
     } finally {
       setIsSending(false);
       setSendingStartedAt(null);
@@ -259,6 +325,13 @@ export function ResearchChat({
       setIsRemovingPersona(false);
     }
   }
+
+  const gridColumns =
+    activeThreadRootId != null && profilePersona
+      ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,360px)_minmax(260px,280px)]"
+      : activeThreadRootId != null || profilePersona
+        ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,360px)]"
+        : "";
 
   return (
     <div className="space-y-6">
@@ -309,21 +382,20 @@ export function ResearchChat({
           role="tabpanel"
           id="session-mode-conversations"
           aria-labelledby="session-tab-conversations"
-          className={`grid gap-6 ${
-            profilePersona
-              ? "lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]"
-              : ""
-          }`}
+          className={`grid gap-6 ${gridColumns}`}
         >
-          <section className="flex flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
+          <section className="flex min-w-0 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
             <div className="border-b border-stone-100 px-5 py-4 dark:border-stone-800">
               <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-                Persona conversations
+                Session channel
               </h2>
               <p className="text-sm text-stone-500 dark:text-stone-400">
-                Chat with each persona in their own thread, or send a message to
-                multiple selected personas at once. Click a persona&apos;s name to
-                view their profile.
+                Message everyone in one place. Use{" "}
+                <span className="font-medium text-stone-600 dark:text-stone-300">
+                  Reply in thread
+                </span>{" "}
+                on a persona&apos;s answer for a private follow-up. Click a name
+                to view their profile.
               </p>
               {personas.length > 0 ? (
                 <p className="mt-3 text-sm text-stone-600 dark:text-stone-300">
@@ -344,81 +416,63 @@ export function ResearchChat({
               ) : null}
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Persona chat threads"
-              onKeyDown={(event) =>
-                handleTabListKeyDown(
-                  event,
-                  personas,
-                  activePersonaIndex,
-                  (persona) => setActivePersonaId(persona.id),
-                )
-              }
-              className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-stone-100 px-5 dark:border-stone-800"
-            >
-              {personas.map((persona) => {
-                const isActive = persona.id === activePersonaId;
-                const count = messageCounts.get(persona.id) ?? 0;
-
-                return (
-                  <div
-                    key={persona.id}
-                    role="tab"
-                    tabIndex={isActive ? 0 : -1}
-                    aria-selected={isActive}
-                    aria-controls={`persona-panel-${persona.id}`}
-                    id={`persona-tab-${persona.id}`}
-                    onClick={() => setActivePersonaId(persona.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setActivePersonaId(persona.id);
-                      }
-                    }}
-                    className={`flex shrink-0 cursor-pointer items-center border-b-2 px-4 py-3 text-sm font-medium transition ${
-                      isActive
-                        ? "border-orange-600 text-orange-800 dark:text-orange-300"
-                        : "border-transparent text-stone-500 hover:border-stone-200 hover:text-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200"
-                    }`}
-                  >
-                    <PersonaProfileNameButton
-                      persona={persona}
-                      onOpenProfile={setProfilePersonaId}
-                      className={
-                        isActive
-                          ? "text-orange-800 dark:text-orange-300"
-                          : "text-stone-500 dark:text-stone-400"
-                      }
-                    />
-                    {count > 0 ? (
-                      <span className="ml-1.5 text-xs opacity-60">({count})</span>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-
-            <ResearchThreadMessageList
-              threadScrollRef={threadScrollRef}
-              activePersonaId={activePersonaId}
-              activePersona={activePersona}
-              threadMessages={threadMessages}
-              isWaitingInActiveThread={isWaitingInActiveThread}
+            <ResearchChannelMessageList
+              channelScrollRef={channelScrollRef}
+              messages={messages}
+              personas={personas}
+              pendingPersonaIds={pendingPersonaIds}
+              isChannelSendInFlight={isChannelSendInFlight}
+              activeThreadRootId={activeThreadRootId}
+              onOpenThread={setActiveThreadRootId}
               onOpenPersonaProfile={setProfilePersonaId}
             />
 
-            <ResearchChatComposer
-              personas={personas}
-              activePersona={activePersona}
-              input={input}
-              onInputChange={setInput}
-              isSending={isSending}
-              error={error}
-              elapsedMs={sendingElapsedMs}
-              onSend={(targetIds) => void handleSend(targetIds)}
-            />
+            {activeThreadRootId == null ? (
+              <ResearchChatComposer
+                mode="channel"
+                personas={personas}
+                input={input}
+                onInputChange={setInput}
+                isSending={isSending}
+                error={error}
+                elapsedMs={sendingElapsedMs}
+                pendingPersonaCount={pendingPersonaIds.length}
+                onSend={(payload) => void handleSend(payload)}
+              />
+            ) : null}
           </section>
+
+          {activeThreadRootId != null ? (
+            <motionClass className="flex min-w-0 flex-col gap-0">
+              <ResearchThreadSidePanel
+                threadScrollRef={threadScrollRef}
+                messages={messages}
+                threadRootId={activeThreadRootId}
+                threadPersona={threadPersona}
+                isWaitingInThread={isWaitingInThread}
+                onClose={() => setActiveThreadRootId(null)}
+                onOpenPersonaProfile={setProfilePersonaId}
+              />
+              <ResearchChatComposer
+                mode="thread"
+                personas={personas}
+                threadPersona={threadPersona}
+                threadRootId={activeThreadRootId}
+                input={input}
+                onInputChange={setInput}
+                isSending={isSending}
+                error={error}
+                elapsedMs={sendingElapsedMs}
+                pendingPersonaCount={pendingPersonaIds.length}
+                onSend={(payload) =>
+                  void handleSend({
+                    ...payload,
+                    threadRootId: activeThreadRootId,
+                  })
+                }
+              />
+            </motionClass>
+          ) : null}
 
           {profilePersona ? (
             <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -488,6 +542,22 @@ export function ResearchChat({
           }
         }}
       />
+    </div>
+  );
+}
+
+function motionClass({
+  children,
+  className,
+  id,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+}) {
+  return (
+    <div id={id} className={className}>
+      {children}
     </div>
   );
 }

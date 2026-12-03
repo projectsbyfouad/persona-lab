@@ -15,7 +15,6 @@ import {
   insertPersonaReplyInTransaction,
   withSessionPersonaLock,
 } from "@/lib/sessions";
-import { getThreadPersonaId } from "@/lib/thread-messages";
 import {
   completeSynthesisReport,
   claimSynthesisReport,
@@ -214,14 +213,10 @@ async function resolveThreadPersonaId(
   if (!root) {
     return null;
   }
-  const session = await getSessionTurnContext(sessionId, [], {});
-  if (!session) {
-    return null;
+  if (root.role === "persona" && root.persona_id != null) {
+    return root.persona_id;
   }
-  return getThreadPersonaId(
-    [{ ...root, session_id: sessionId }],
-    threadRootId,
-  );
+  return null;
 }
 
 /**
