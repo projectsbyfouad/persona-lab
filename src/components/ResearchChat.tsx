@@ -443,7 +443,7 @@ export function ResearchChat({
           </section>
 
           {activeThreadRootId != null ? (
-            <motionClass className="flex min-w-0 flex-col gap-0">
+            <div className="flex min-w-0 flex-col gap-0">
               <ResearchThreadSidePanel
                 threadScrollRef={threadScrollRef}
                 messages={messages}
@@ -471,7 +471,7 @@ export function ResearchChat({
                   })
                 }
               />
-            </motionClass>
+            </div>
           ) : null}
 
           {profilePersona ? (
@@ -542,22 +542,6 @@ export function ResearchChat({
           }
         }}
       />
-    </div>
-  );
-}
-
-function motionClass({
-  children,
-  className,
-  id,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  id?: string;
-}) {
-  return (
-    <div id={id} className={className}>
-      {children}
     </div>
   );
 }

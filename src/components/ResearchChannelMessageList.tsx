@@ -79,7 +79,7 @@ export function ResearchChannelMessageList({
       ) : null}
 
       {isChannelSendInFlight && channelTurns.length === 0 ? (
-        <motionTurn className="space-y-3">
+        <div className="space-y-3">
           {personas
             .filter((persona) => pendingPersonaIds.includes(persona.id))
             .map((persona) => (
@@ -94,7 +94,7 @@ export function ResearchChannelMessageList({
                 <p className="animate-pulse text-stone-500">Thinking of a reply…</p>
               </article>
             ))}
-        </motionTurn>
+        </div>
       ) : null}
 
       {channelTurns.map((turn) => {
@@ -102,7 +102,7 @@ export function ResearchChannelMessageList({
         const showUserBubble = isBroadcast || turn.userMessage.id > 0;
 
         return (
-          <motionTurn
+          <div
             key={turn.userMessage.id}
             className="space-y-3 border-b border-stone-100 pb-6 last:border-b-0 last:pb-0 dark:border-stone-800"
           >
@@ -120,7 +120,7 @@ export function ResearchChannelMessageList({
               </article>
             ) : null}
 
-            <motionTurn className="space-y-3">
+            <div className="space-y-3">
               {turn.personaReplies.map((reply) => {
                 const persona =
                   reply.persona_id != null
@@ -175,7 +175,7 @@ export function ResearchChannelMessageList({
                   </article>
                 );
               })}
-            </motionTurn>
+            </div>
 
             {isChannelSendInFlight &&
             isBroadcast &&
@@ -198,20 +198,9 @@ export function ResearchChannelMessageList({
                   ))}
               </div>
             ) : null}
-          </motionTurn>
+          </div>
         );
       })}
     </div>
   );
-}
-
-/** Avoid extra DOM noise — plain fragment substitute for grouping. */
-function motionTurn({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <div className={className}>{children}</div>;
 }
