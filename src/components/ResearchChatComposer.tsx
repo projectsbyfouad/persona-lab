@@ -102,7 +102,7 @@ export function ResearchChatComposer({
       className={
         appearance === "thread-panel"
           ? "shrink-0 border-t border-stone-200 bg-stone-50/80 px-4 py-3 dark:border-stone-700 dark:bg-stone-900/80"
-          : "border-t border-stone-100 p-5 dark:border-stone-800"
+          : "shrink-0 border-t border-stone-100 p-5 dark:border-stone-800"
       }
     >
       {appearance === "standard" ? (

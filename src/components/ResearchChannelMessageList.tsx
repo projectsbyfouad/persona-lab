@@ -41,7 +41,7 @@ export function ResearchChannelMessageList({
       aria-live="polite"
       aria-relevant="additions"
       aria-busy={isChannelSendInFlight}
-      className="custom-scrollbar max-h-[min(32rem,60dvh)] min-h-[16rem] flex-1 space-y-6 overflow-y-auto px-5 py-5"
+      className="custom-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5"
     >
       {channelTurns.length === 0 && !isChannelSendInFlight ? (
         <p className="text-sm text-stone-500 dark:text-stone-400">

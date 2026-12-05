@@ -350,14 +350,14 @@ export function ResearchChat({
         : "";
 
   return (
-    <div className="space-y-6">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
       <div
         role="tablist"
         aria-label="Session mode"
         onKeyDown={(event) =>
           handleTabListKeyDown(event, SESSION_MODES, activeModeIndex, setSessionMode)
         }
-        className="flex gap-1 border-b border-stone-200 dark:border-stone-700"
+        className="flex shrink-0 gap-1 border-b border-stone-200 dark:border-stone-700"
       >
         <button
           type="button"
@@ -398,14 +398,10 @@ export function ResearchChat({
           role="tabpanel"
           id="session-mode-conversations"
           aria-labelledby="session-tab-conversations"
-          className={`grid items-stretch gap-6 ${gridColumns}`}
+          className={`grid min-h-0 flex-1 items-stretch gap-6 overflow-hidden ${gridColumns}`}
         >
-          <section
-            className={`flex min-w-0 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900 ${
-              activeThreadRootId != null ? "lg:min-h-[min(36rem,70dvh)]" : ""
-            }`}
-          >
-            <div className="border-b border-stone-100 px-5 py-4 dark:border-stone-800">
+          <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
+            <div className="custom-scrollbar max-h-[min(12rem,28vh)] shrink-0 overflow-y-auto border-b border-stone-100 px-5 py-4 dark:border-stone-800">
               <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Session channel
               </h2>
@@ -489,10 +485,10 @@ export function ResearchChat({
           ) : null}
 
           {profilePersona ? (
-            <aside className="lg:sticky lg:top-24 lg:self-start">
+            <aside className="flex min-h-0 min-w-0 flex-col lg:max-h-full">
               <section
                 aria-labelledby="session-persona-profile-heading"
-                className="custom-scrollbar max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900"
+                className="custom-scrollbar min-h-0 flex-1 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900"
               >
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <h3
@@ -530,6 +526,7 @@ export function ResearchChat({
           role="tabpanel"
           id="session-mode-synthesis"
           aria-labelledby="session-tab-synthesis"
+          className="custom-scrollbar min-h-0 flex-1 overflow-y-auto"
         >
           <ResearchSynthesis
             sessionId={sessionId}

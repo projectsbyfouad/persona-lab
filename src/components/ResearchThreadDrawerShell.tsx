@@ -67,7 +67,7 @@ export function ResearchThreadDrawerShell({
       role="dialog"
       aria-modal={isMobileLayout}
       aria-labelledby="research-thread-panel-heading"
-      className={`fixed inset-0 z-[60] flex min-h-0 flex-col bg-white pt-[env(safe-area-inset-top)] outline-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out dark:bg-stone-900 max-lg:shadow-2xl max-lg:pb-[env(safe-area-inset-bottom)] lg:static lg:z-auto lg:min-w-0 lg:bg-transparent lg:pt-0 lg:shadow-none lg:pb-0 ${
+      className={`fixed inset-0 z-[60] flex min-h-0 flex-col bg-white pt-[env(safe-area-inset-top)] outline-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out dark:bg-stone-900 max-lg:shadow-2xl max-lg:pb-[env(safe-area-inset-bottom)] lg:static lg:z-auto lg:h-full lg:max-h-full lg:min-h-0 lg:min-w-0 lg:bg-transparent lg:pt-0 lg:shadow-none lg:pb-0 ${
         hasEntered ? "max-lg:translate-x-0" : "max-lg:translate-x-full"
       }`}
     >

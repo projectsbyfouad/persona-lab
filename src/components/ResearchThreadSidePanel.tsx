@@ -58,7 +58,7 @@ export function ResearchThreadSidePanel({
   return (
     <section
       aria-labelledby="research-thread-panel-heading"
-      className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 max-lg:h-full max-lg:rounded-none max-lg:border-0 max-lg:shadow-none lg:min-h-[min(36rem,70dvh)] lg:rounded-2xl lg:rounded-l-xl lg:border lg:border-l-2 lg:border-l-stone-200 lg:shadow-sm lg:shadow-md dark:lg:border-l-stone-600 ${className}`}
+      className={`flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 max-lg:h-full max-lg:rounded-none max-lg:border-0 max-lg:shadow-none lg:max-h-full lg:rounded-2xl lg:rounded-l-xl lg:border lg:border-l-2 lg:border-l-stone-200 lg:shadow-sm lg:shadow-md dark:lg:border-l-stone-600 ${className}`}
     >
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-200 px-4 py-3 dark:border-stone-700">
         <div className="min-w-0">

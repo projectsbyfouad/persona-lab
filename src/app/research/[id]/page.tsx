@@ -84,8 +84,8 @@ export default async function ResearchSessionPage({
   const personaKey = session.persona_ids.join(",");
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto grid h-[calc(100dvh-4.5rem)] max-w-6xl grid-rows-[auto_auto_minmax(0,1fr)] gap-6 overflow-hidden px-6 py-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link
             href="/research"
