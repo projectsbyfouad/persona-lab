@@ -49,6 +49,27 @@ export async function claimSynthesisReport(reportId: number): Promise<boolean> {
 const SYNTHESIS_REPORT_COLUMNS = `id, session_id, question, report, status, error_message, created_at, updated_at`;
 const SYNTHESIS_RESPONSE_COLUMNS = `id, synthesis_report_id, persona_id, content, model, temperature, input_tokens, output_tokens, created_at`;
 
+/** pg returns BIGINT ids as strings; normalize so route comparisons stay strict. */
+function normalizeSynthesisReport(row: SynthesisReport): SynthesisReport {
+  return {
+    ...row,
+    id: Number(row.id),
+    session_id: Number(row.session_id),
+  };
+}
+
+function normalizeSynthesisResponse(row: SynthesisResponse): SynthesisResponse {
+  return {
+    ...row,
+    id: Number(row.id),
+    synthesis_report_id: Number(row.synthesis_report_id),
+    persona_id: Number(row.persona_id),
+    temperature: row.temperature != null ? Number(row.temperature) : null,
+    input_tokens: row.input_tokens != null ? Number(row.input_tokens) : null,
+    output_tokens: row.output_tokens != null ? Number(row.output_tokens) : null,
+  };
+}
+
 export interface SynthesisResponseInput {
   personaId: number;
   content: string;
@@ -76,7 +97,8 @@ export async function listSynthesisReports(
     return [];
   }
 
-  const reportIds = reportsResult.rows.map((report) => report.id);
+  const reports = reportsResult.rows.map(normalizeSynthesisReport);
+  const reportIds = reports.map((report) => report.id);
   const responsesResult = await getPool().query<SynthesisResponse>(
     `SELECT ${SYNTHESIS_RESPONSE_COLUMNS}
      FROM synthesis_responses
@@ -86,13 +108,13 @@ export async function listSynthesisReports(
   );
 
   const responsesByReport = new Map<number, SynthesisResponse[]>();
-  for (const response of responsesResult.rows) {
+  for (const response of responsesResult.rows.map(normalizeSynthesisResponse)) {
     const existing = responsesByReport.get(response.synthesis_report_id) ?? [];
     existing.push(response);
     responsesByReport.set(response.synthesis_report_id, existing);
   }
 
-  return reportsResult.rows.map((report) => ({
+  return reports.map((report) => ({
     ...report,
     responses: responsesByReport.get(report.id) ?? [],
   }));
@@ -125,8 +147,8 @@ export async function getSynthesisReportById(
   );
 
   return {
-    ...report,
-    responses: responsesResult.rows,
+    ...normalizeSynthesisReport(report),
+    responses: responsesResult.rows.map(normalizeSynthesisResponse),
   };
 }
 
@@ -153,7 +175,7 @@ export async function createPendingSynthesisReport(input: {
   );
 
   return {
-    ...reportResult.rows[0],
+    ...normalizeSynthesisReport(reportResult.rows[0]),
     responses: [],
   };
 }
@@ -212,13 +234,13 @@ export async function completeSynthesisReport(input: {
           response.outputTokens ?? null,
         ],
       );
-      responses.push(responseResult.rows[0]);
+      responses.push(normalizeSynthesisResponse(responseResult.rows[0]));
     }
 
     await client.query("COMMIT");
 
     return {
-      ...report,
+      ...normalizeSynthesisReport(report),
       responses,
     };
   } catch (error) {
@@ -285,7 +307,7 @@ export async function saveSynthesisResponse(
       [reportId],
     );
     await client.query("COMMIT");
-    return result.rows[0];
+    return normalizeSynthesisResponse(result.rows[0]);
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

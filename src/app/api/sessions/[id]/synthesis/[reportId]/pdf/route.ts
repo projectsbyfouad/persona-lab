@@ -22,7 +22,7 @@ export async function GET(
     }
 
     const report = await getSynthesisReportById(reportId);
-    if (!report || report.session_id !== sessionId) {
+    if (!report || Number(report.session_id) !== sessionId) {
       return NextResponse.json({ error: "Synthesis report not found" }, { status: 404 });
     }
 
