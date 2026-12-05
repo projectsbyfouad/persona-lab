@@ -17,6 +17,8 @@ interface PersonaFilterBarProps {
   filteredCount: number;
   /** Vertical stack for the library sidebar; default is the full-width bar above the list. */
   layout?: "bar" | "sidebar";
+  /** When false, hides the keyword field (e.g. when search lives in a parent toolbar). */
+  showKeyword?: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function PersonaFilterBar({
   onFiltersChange,
   filteredCount,
   layout = "bar",
+  showKeyword = true,
 }: PersonaFilterBarProps) {
   const isSidebar = layout === "sidebar";
   const filterOptions = getPersonaFilterOptions(personas);
@@ -131,20 +134,22 @@ export function PersonaFilterBar({
             : "mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         }
       >
-        <label
-          className={`block text-sm ${
-            isSidebar ? "" : "sm:col-span-2 lg:col-span-3 xl:col-span-4"
-          }`}
-        >
-          <span className="font-medium text-stone-700 dark:text-stone-300">Keywords</span>
-          <input
-            type="search"
-            value={filters.keyword}
-            onChange={(event) => updateFilter("keyword", event.target.value)}
-            placeholder="Search name, backstory, attributes..."
-            className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
-          />
-        </label>
+        {showKeyword ? (
+          <label
+            className={`block text-sm ${
+              isSidebar ? "" : "sm:col-span-2 lg:col-span-3 xl:col-span-4"
+            }`}
+          >
+            <span className="font-medium text-stone-700 dark:text-stone-300">Keywords</span>
+            <input
+              type="search"
+              value={filters.keyword}
+              onChange={(event) => updateFilter("keyword", event.target.value)}
+              placeholder="Search name, backstory, attributes..."
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+            />
+          </label>
+        ) : null}
 
         {structuredFields.map((field) => {
           const options = filterOptions[field];

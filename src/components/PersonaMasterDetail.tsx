@@ -27,6 +27,10 @@ interface PersonaMasterDetailProps {
   onPersonaMoved?: () => void;
   emptyMessage?: string;
   searchQuery?: string;
+  /** Selection UIs start with the list only; the library opens details by default. */
+  initialDetailOpen?: boolean;
+  /** Shorter master-detail height for embedded pickers (session setup, add personas). */
+  compact?: boolean;
 }
 
 /** Secondary lines shown under each persona name in the master list. */
@@ -54,8 +58,10 @@ export function PersonaMasterDetail({
   onPersonaMoved,
   emptyMessage = "No personas match your filters.",
   searchQuery = "",
+  initialDetailOpen = true,
+  compact = false,
 }: PersonaMasterDetailProps) {
-  const [isDetailOpen, setIsDetailOpen] = useState(true);
+  const [isDetailOpen, setIsDetailOpen] = useState(initialDetailOpen);
   const [isEditingPersona, setIsEditingPersona] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
@@ -114,7 +120,13 @@ export function PersonaMasterDetail({
   const selectionEnabled = selectedIds != null && onToggleSelect != null;
 
   return (
-    <div className="flex min-h-[34rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:min-h-[42rem] lg:max-h-[calc(100dvh-7rem)] lg:flex-row lg:items-stretch">
+    <div
+      className={`flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 lg:flex-row lg:items-stretch ${
+        compact
+          ? "min-h-[28rem] lg:min-h-[32rem] lg:max-h-[calc(100dvh-12rem)]"
+          : "min-h-[34rem] lg:min-h-[42rem] lg:max-h-[calc(100dvh-7rem)]"
+      }`}
+    >
       <div className="flex max-h-64 min-h-0 flex-col overflow-hidden border-b border-stone-200 dark:border-stone-700 lg:max-h-none lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
         <ul className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {personas.map((persona, index) => {

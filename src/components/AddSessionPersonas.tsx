@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { PersonaFolderNav } from "@/components/PersonaFolderNav";
-import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
+import { PersonaPickerBrowseTools } from "@/components/PersonaPickerBrowseTools";
 import {
   buildPersonaCounts,
   filterByFolderView,
@@ -121,12 +120,25 @@ export function AddSessionPersonas({
     return null;
   }
 
+  const structuredFiltersActive =
+    filters.gender.length > 0 ||
+    filters.location.length > 0 ||
+    filters.income_bracket.length > 0 ||
+    filters.occupation.length > 0 ||
+    filters.education.length > 0 ||
+    filters.marital_status.length > 0 ||
+    filters.tech_savviness.length > 0;
+
   const emptyMessage =
-    folderView.type === "folder"
-      ? "No available personas in this folder."
-      : folderView.type === "unfiled"
-        ? "No available unfiled personas."
-        : "No available personas match your filters.";
+    filteredPersonas.length === 0 && filters.keyword.trim()
+      ? `No available personas match “${filters.keyword.trim()}”. Clear the search or adjust filters.`
+      : filteredPersonas.length === 0 && structuredFiltersActive
+        ? "No available personas match the active filters."
+        : folderView.type === "folder"
+          ? "No available personas in this folder."
+          : folderView.type === "unfiled"
+            ? "No available unfiled personas."
+            : "No available personas match your filters.";
 
   return (
     <div className="mb-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-700 dark:bg-stone-900">
@@ -213,34 +225,30 @@ export function AddSessionPersonas({
               </div>
             ) : null}
 
-            <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
-              <aside className="custom-scrollbar flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-6 lg:w-80 lg:max-h-[calc(100dvh-10rem)] lg:self-start lg:overflow-y-auto">
-                <PersonaFolderNav
-                  tree={folderTree}
-                  view={folderView}
-                  onViewChange={setFolderView}
-                  personaCounts={personaCounts}
-                  readOnly
-                />
-                <PersonaFilterBar
-                  layout="sidebar"
-                  personas={folderScopedPersonas}
-                  filters={filters}
-                  onFiltersChange={setFilters}
-                  filteredCount={filteredPersonas.length}
-                />
-              </aside>
+            <div className="mt-3 space-y-3">
+              <PersonaPickerBrowseTools
+                panelId="add-session-personas-browse-tools"
+                folderTree={folderTree}
+                folderView={folderView}
+                onFolderViewChange={setFolderView}
+                personaCounts={personaCounts}
+                folderScopedPersonas={folderScopedPersonas}
+                filters={filters}
+                onFiltersChange={setFilters}
+                filteredCount={filteredPersonas.length}
+              />
 
-              <div className="min-w-0 flex-1">
-                <PersonaMasterDetail
-                  personas={filteredPersonas}
-                  activePersonaId={activePersonaId}
-                  onActivePersonaChange={setActivePersonaId}
-                  selectedIds={selectedIds}
-                  onToggleSelect={togglePersona}
-                  emptyMessage={emptyMessage}
-                />
-              </div>
+              <PersonaMasterDetail
+                personas={filteredPersonas}
+                activePersonaId={activePersonaId}
+                onActivePersonaChange={setActivePersonaId}
+                selectedIds={selectedIds}
+                onToggleSelect={togglePersona}
+                emptyMessage={emptyMessage}
+                searchQuery={filters.keyword}
+                initialDetailOpen={false}
+                compact
+              />
             </div>
           </fieldset>
 
