@@ -120,8 +120,11 @@ export function ResearchSynthesis({
     if (!activeReport || isExportingPdf) return;
     setIsExportingPdf(true);
     try {
+      const timeZone = encodeURIComponent(
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      );
       const response = await fetch(
-        `/api/sessions/${sessionId}/synthesis/${activeReport.id}/pdf`,
+        `/api/sessions/${sessionId}/synthesis/${activeReport.id}/pdf?tz=${timeZone}`,
       );
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));

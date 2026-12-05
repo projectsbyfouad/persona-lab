@@ -36,6 +36,8 @@ const PAGE = {
 } as const;
 
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
+const LIST_INDENT = 18;
+const LIST_TEXT_WIDTH = CONTENT_WIDTH - LIST_INDENT;
 const BRAND_BAR_HEIGHT = 6;
 const FOOTER_Y = PAGE.height - 36;
 
@@ -47,6 +49,8 @@ export interface SynthesisPdfInput {
   report: SynthesisReportWithResponses;
   personaNames: ReadonlyMap<number, string>;
   sessionTitle?: string | null;
+  /** IANA timezone from the exporting browser so created_at matches in-app display. */
+  timeZone?: string;
 }
 
 interface RegisteredFonts {
@@ -56,8 +60,14 @@ interface RegisteredFonts {
 }
 
 export interface MarkdownLine {
-  kind: "heading1" | "heading" | "body" | "spacer";
+  kind: "heading1" | "heading" | "body" | "bullet" | "ordered" | "spacer";
   text: string;
+  /** Present for ordered lists, e.g. "1." */
+  marker?: string;
+  /** Bold lead-in before the first colon in a list item */
+  label?: string;
+  /** Remainder of the list item after `label:` */
+  body?: string;
 }
 
 function fontDir(): string {
@@ -98,6 +108,52 @@ function inlineMarkdownToPlain(text: string): string {
 }
 
 /**
+ * Split "Label: explanation" list copy so the label can render bold in PDF.
+ * Skips lines with no colon or with an unreasonably long prefix.
+ */
+export function parseListItemLabel(plain: string): { label?: string; body: string } {
+  const colonIndex = plain.indexOf(":");
+  if (colonIndex === -1) {
+    return { body: plain };
+  }
+
+  const label = plain.slice(0, colonIndex).trim();
+  const body = plain.slice(colonIndex + 1).trimStart();
+  if (!label || !body || label.length > 100) {
+    return { body: plain };
+  }
+
+  return { label, body };
+}
+
+function styledLineToPlain(line: MarkdownLine): string {
+  if (line.kind === "spacer") {
+    return "";
+  }
+  if (line.kind === "bullet") {
+    const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
+    return `• ${inner}`;
+  }
+  if (line.kind === "ordered") {
+    const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
+    return `${line.marker ?? ""} ${inner}`.trim();
+  }
+  return line.text;
+}
+
+function listPlainForMeasure(line: MarkdownLine): string {
+  if (line.kind === "bullet") {
+    const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
+    return `• ${inner}`;
+  }
+  if (line.kind === "ordered") {
+    const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
+    return `${line.marker} ${inner}`;
+  }
+  return line.text;
+}
+
+/**
  * Parse markdown into styled lines so PDF headings stay black and distinct.
  */
 export function markdownToStyledLines(markdown: string): MarkdownLine[] {
@@ -114,6 +170,11 @@ export function markdownToStyledLines(markdown: string): MarkdownLine[] {
       continue;
     }
 
+    // Markdown section dividers; omit from PDF (headings already structure the report).
+    if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(trimmed)) {
+      continue;
+    }
+
     const heading = trimmed.match(/^(#{1,6})\s+(.+)$/);
     if (heading) {
       const level = heading[1].length;
@@ -126,15 +187,27 @@ export function markdownToStyledLines(markdown: string): MarkdownLine[] {
 
     const bullet = trimmed.match(/^[-*+]\s+(.+)$/);
     if (bullet) {
-      output.push({ kind: "body", text: `• ${inlineMarkdownToPlain(bullet[1])}` });
+      const plain = inlineMarkdownToPlain(bullet[1]);
+      const parsed = parseListItemLabel(plain);
+      output.push({
+        kind: "bullet",
+        text: plain,
+        label: parsed.label,
+        body: parsed.body,
+      });
       continue;
     }
 
     const ordered = trimmed.match(/^(\d+)\.\s+(.+)$/);
     if (ordered) {
+      const plain = inlineMarkdownToPlain(ordered[2]);
+      const parsed = parseListItemLabel(plain);
       output.push({
-        kind: "body",
-        text: `${ordered[1]}. ${inlineMarkdownToPlain(ordered[2])}`,
+        kind: "ordered",
+        marker: `${ordered[1]}.`,
+        text: plain,
+        label: parsed.label,
+        body: parsed.body,
       });
       continue;
     }
@@ -147,7 +220,7 @@ export function markdownToStyledLines(markdown: string): MarkdownLine[] {
 
 /** Strip common markdown markers while preserving paragraph breaks. */
 export function markdownToPlainLines(markdown: string): string[] {
-  return markdownToStyledLines(markdown).map((line) => line.text);
+  return markdownToStyledLines(markdown).map((line) => styledLineToPlain(line));
 }
 
 interface DrawTextOptions {
@@ -175,6 +248,30 @@ function styleForLine(
   return body;
 }
 
+function drawListLine(
+  doc: PDFKit.PDFDocument,
+  line: MarkdownLine,
+  x: number,
+  y: number,
+  fonts: RegisteredFonts,
+  body: DrawTextOptions,
+): void {
+  const lineGap = body.lineGap ?? 4;
+  const listX = x + LIST_INDENT;
+  const marker = line.kind === "ordered" ? `${line.marker} ` : "• ";
+
+  doc.font(body.font).fontSize(body.fontSize).fillColor(body.color ?? COLORS.text);
+
+  if (line.label && line.body !== undefined) {
+    doc.text(marker, listX, y, { width: LIST_TEXT_WIDTH, continued: true, lineGap });
+    doc.font(fonts.bold).text(`${line.label}:`, { continued: true, lineGap });
+    doc.font(body.font).text(` ${line.body}`, { width: LIST_TEXT_WIDTH, lineGap });
+    return;
+  }
+
+  doc.text(`${marker}${line.text}`, listX, y, { width: LIST_TEXT_WIDTH, lineGap });
+}
+
 /**
  * Draw styled lines across pages. Re-applies fillColor after `onNewPage` so
  * orange section labels cannot leak into body copy on continued pages.
@@ -197,11 +294,14 @@ function drawStyledLinesFlowing(
     applyTextStyle(doc, options);
 
     const isSpacer = line.kind === "spacer";
+    const isList = line.kind === "bullet" || line.kind === "ordered";
     const headingGap = line.kind === "heading" || line.kind === "heading1" ? 8 : 0;
     const lineGap = options.lineGap ?? 4;
+    const textWidth = isList ? LIST_TEXT_WIDTH : CONTENT_WIDTH;
+    const measureText = isList ? listPlainForMeasure(line) : line.text;
     const blockHeight = isSpacer
       ? body.fontSize * 0.55
-      : headingGap + doc.heightOfString(line.text, { width: CONTENT_WIDTH, lineGap });
+      : headingGap + doc.heightOfString(measureText, { width: textWidth, lineGap });
 
     if (currentY + blockHeight > bottomY) {
       addWhitePage(doc);
@@ -217,7 +317,11 @@ function drawStyledLinesFlowing(
 
     currentY += headingGap;
     applyTextStyle(doc, options);
-    doc.text(line.text, x, currentY, { width: CONTENT_WIDTH, lineGap });
+    if (isList) {
+      drawListLine(doc, line, x, currentY, fonts, body);
+    } else {
+      doc.text(line.text, x, currentY, { width: CONTENT_WIDTH, lineGap });
+    }
     currentY += blockHeight - headingGap;
   }
 
@@ -409,8 +513,8 @@ function skipMatchingTitle(lines: MarkdownLine[], title: string): MarkdownLine[]
  * Generate a PDF buffer for a completed synthesis report.
  */
 export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise<Buffer> {
-  const { report, personaNames, sessionTitle } = input;
-  const createdLabel = formatDateTime(report.created_at);
+  const { report, personaNames, sessionTitle, timeZone } = input;
+  const createdLabel = formatDateTime(report.created_at, timeZone ? { timeZone } : undefined);
   const sessionLabel = sessionTitle?.trim() || `Session ${report.session_id}`;
   const personaCount = report.responses.length;
   const title = getSynthesisReportTitle(report);
@@ -442,7 +546,6 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
   };
 
   let y = drawCoverHeader(doc, fonts, title, [
-    `Report #${report.id}`,
     createdLabel,
     sessionLabel,
     `${personaCount} persona${personaCount === 1 ? "" : "s"}`,

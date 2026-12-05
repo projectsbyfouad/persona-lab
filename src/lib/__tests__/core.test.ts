@@ -19,7 +19,7 @@ import {
   normalizeGeneratedPersona,
   validateGeneratedPersonas,
 } from "@/lib/persona-generation";
-import { formatDateTime } from "@/lib/date-format";
+import { formatDateTime, isValidIanaTimeZone } from "@/lib/date-format";
 import {
   canonicalEducation,
   ALLOWED_EDUCATION_LEVELS,
@@ -56,6 +56,7 @@ import {
   buildSynthesisReportPdf,
   markdownToPlainLines,
   markdownToStyledLines,
+  parseListItemLabel,
 } from "@/lib/synthesis-pdf";
 import { buildChannelTurns } from "@/lib/channel-messages";
 import { getThreadBranchMessages, getThreadMessages } from "@/lib/thread-messages";
@@ -500,6 +501,24 @@ describe("date-format", () => {
     assert.equal(formatDateTime(sample), expected);
     assert.equal(formatDateTime("not a timestamp"), "Unknown date");
   });
+
+  it("formats timestamps in a requested IANA timezone", () => {
+    const sample = "2026-12-05T23:06:00.000Z";
+    assert.equal(
+      formatDateTime(sample, { timeZone: "America/New_York" }),
+      new Intl.DateTimeFormat(undefined, {
+        month: "2-digit",
+        day: "2-digit",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+        timeZone: "America/New_York",
+      }).format(new Date(sample)),
+    );
+    assert.equal(isValidIanaTimeZone("America/New_York"), true);
+    assert.equal(isValidIanaTimeZone("Not/A_Zone"), false);
+  });
 });
 
 describe("synthesisReportNeedsProcessing", () => {
@@ -713,6 +732,32 @@ describe("synthesis-pdf", () => {
     assert.equal(lines[0]?.text, "Pricing synthesis");
     assert.equal(lines[2]?.kind, "heading");
     assert.equal(lines[4]?.kind, "body");
+  });
+
+  it("drops markdown horizontal rule lines from PDF text", () => {
+    const lines = markdownToPlainLines("## Themes\n\n---\n\n- One item");
+    assert.equal(lines[0], "Themes");
+    assert.equal(lines[1], "");
+    assert.doesNotMatch(lines.join("\n"), /^---$/m);
+    assert.match(lines[2] ?? "", /One item/);
+  });
+
+  it("parses bullet labels before colons and keeps ordered list markers", () => {
+    assert.deepEqual(parseListItemLabel("Preservation of Data Structure: David Kim notes"), {
+      label: "Preservation of Data Structure",
+      body: "David Kim notes",
+    });
+    assert.deepEqual(parseListItemLabel("No colon line"), { body: "No colon line" });
+
+    const lines = markdownToStyledLines(
+      "- **Granular Audit Trails:** Required for compliance.\n\n1. First step: Do this.",
+    );
+    assert.equal(lines[0]?.kind, "bullet");
+    assert.equal(lines[0]?.label, "Granular Audit Trails");
+    assert.equal(lines[0]?.body, "Required for compliance.");
+    assert.equal(lines[2]?.kind, "ordered");
+    assert.equal(lines[2]?.marker, "1.");
+    assert.equal(lines[2]?.label, "First step");
   });
 
   it("builds a non-empty PDF buffer with a PDF header", async () => {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isValidIanaTimeZone } from "@/lib/date-format";
 import { getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 import { getSynthesisReportById } from "@/lib/synthesis";
@@ -15,10 +16,14 @@ import { buildSynthesisReportPdf } from "@/lib/synthesis-pdf";
  * Filename matches the report title (the markdown H1).
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string; reportId: string }> },
 ) {
   try {
+    const timeZoneParam = new URL(request.url).searchParams.get("tz")?.trim();
+    const timeZone =
+      timeZoneParam && isValidIanaTimeZone(timeZoneParam) ? timeZoneParam : undefined;
+
     const { id, reportId: reportIdParam } = await context.params;
     const sessionId = Number(id);
     const reportId = Number(reportIdParam);
@@ -48,6 +53,7 @@ export async function GET(
       report,
       personaNames,
       sessionTitle: session?.title,
+      timeZone,
     });
 
     const filename = synthesisExportFilename(getSynthesisReportTitle(report), "pdf");
