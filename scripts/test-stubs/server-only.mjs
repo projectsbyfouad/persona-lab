@@ -1,0 +1,1 @@
+/** No-op stub so Node unit tests can import server-only modules indirectly. */

@@ -10,11 +10,12 @@ import { useToast } from "@/components/ToastProvider";
 import { formatPersonaField } from "@/lib/persona-format";
 import { formatDateTime } from "@/lib/date-format";
 import {
+  downloadBlob,
   downloadTextFile,
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
 } from "@/lib/synthesis-export";
-import { mergePolledSynthesisReports } from "@/lib/synthesis";
+import { mergePolledSynthesisReports } from "@/lib/synthesis-merge";
 import type {
   PersonaWithAttributes,
   SynthesisReportStatus,
@@ -70,6 +71,7 @@ export function ResearchSynthesis({
   );
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clockNow, setClockNow] = useState<number | null>(null);
   const previousStatusByIdRef = useRef<Map<number, SynthesisReportStatus>>(
@@ -110,6 +112,38 @@ export function ResearchSynthesis({
           new Date(activeReport.updated_at).getTime() - activeReportStart,
         )
       : null;
+
+  async function exportActiveReportPdf() {
+    if (!activeReport || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const response = await fetch(
+        `/api/sessions/${sessionId}/synthesis/${activeReport.id}/pdf`,
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          typeof data.error === "string" ? data.error : "Could not generate PDF",
+        );
+      }
+      const blob = await response.blob();
+      const downloaded = downloadBlob(
+        `synthesis-report-${activeReport.id}.pdf`,
+        blob,
+      );
+      if (!downloaded) throw new Error("The browser could not start the download.");
+      showToast("Synthesis report exported as PDF.", "success");
+    } catch (exportError) {
+      showToast(
+        exportError instanceof Error
+          ? `Could not export PDF: ${exportError.message}`
+          : "Could not export PDF. Please try again.",
+        "error",
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
 
   function exportActiveReport(format: "markdown" | "csv") {
     if (!activeReport) return;
@@ -389,6 +423,24 @@ export function ResearchSynthesis({
                         >
                           <IconDownload className="size-3.5" stroke={1.75} aria-hidden />
                           Export CSV
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void exportActiveReportPdf()}
+                          disabled={isExportingPdf}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-3 py-1 text-xs font-medium text-orange-900 transition hover:border-orange-400 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200 dark:hover:bg-orange-950/60"
+                        >
+                          {isExportingPdf ? (
+                            <>
+                              <LoadingSpinner label="Exporting PDF" />
+                              <span>Exporting PDF…</span>
+                            </>
+                          ) : (
+                            <>
+                              <IconDownload className="size-3.5" stroke={1.75} aria-hidden />
+                              Export PDF
+                            </>
+                          )}
                         </button>
                       </div>
                     </div>

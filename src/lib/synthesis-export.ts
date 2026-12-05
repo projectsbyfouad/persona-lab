@@ -133,6 +133,36 @@ export function formatSynthesisReportAsCsv(
 /**
  * Trigger a browser download for a string payload.
  */
+/**
+ * Trigger a browser download for binary content (e.g. PDF from an API route).
+ */
+export function downloadBlob(filename: string, blob: Blob): boolean {
+  if (typeof document === "undefined" || typeof URL.createObjectURL !== "function") {
+    return false;
+  }
+  let url: string | null = null;
+  let anchor: HTMLAnchorElement | null = null;
+  try {
+    url = URL.createObjectURL(blob);
+    anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    return true;
+  } catch (error) {
+    console.error("Failed to download blob export:", error);
+    return false;
+  } finally {
+    try {
+      anchor?.remove();
+      if (url) URL.revokeObjectURL(url);
+    } catch (cleanupError) {
+      console.warn("Failed to clean up blob download:", cleanupError);
+    }
+  }
+}
+
 export function downloadTextFile(
   filename: string,
   content: string,

@@ -41,13 +41,18 @@ import {
 import {
   mergePolledSynthesisReports,
   synthesisReportNeedsProcessing,
-} from "@/lib/synthesis";
+} from "@/lib/synthesis-merge";
 import { buildPersonaTurnHistory } from "@/lib/turn-history";
 import {
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
   downloadTextFile,
+  downloadBlob,
 } from "@/lib/synthesis-export";
+import {
+  buildSynthesisReportPdf,
+  markdownToPlainLines,
+} from "@/lib/synthesis-pdf";
 import { buildChannelTurns } from "@/lib/channel-messages";
 import { getThreadBranchMessages, getThreadMessages } from "@/lib/thread-messages";
 import type {
@@ -478,8 +483,17 @@ describe("generated persona validation", () => {
 });
 
 describe("date-format", () => {
-  it("formats timestamps consistently in UTC and handles invalid dates", () => {
-    assert.equal(formatDateTime("2026-02-01T12:00:00.000Z"), "02/01/2026, 12:00 PM UTC");
+  it("formats timestamps in the local timezone and handles invalid dates", () => {
+    const sample = "2026-02-01T12:00:00.000Z";
+    const expected = new Intl.DateTimeFormat(undefined, {
+      month: "2-digit",
+      day: "2-digit",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date(sample));
+    assert.equal(formatDateTime(sample), expected);
     assert.equal(formatDateTime("not a timestamp"), "Unknown date");
   });
 });
@@ -679,6 +693,45 @@ describe("persona-folder-view", () => {
   });
 });
 
+describe("synthesis-pdf", () => {
+  it("converts markdown headings and bullets to plain lines", () => {
+    const lines = markdownToPlainLines("## Themes\n\n- **Price** sensitivity\n- Annual billing");
+    assert.equal(lines[0], "Themes");
+    assert.equal(lines[1], "");
+    assert.match(lines[2], /•.*Price/);
+  });
+
+  it("builds a non-empty PDF buffer with a PDF header", async () => {
+    const report: SynthesisReportWithResponses = {
+      id: 42,
+      session_id: 3,
+      question: "Would you subscribe at $15/month?",
+      report: "## Summary\nMost personas wanted a trial first.",
+      status: "completed",
+      error_message: null,
+      created_at: "2026-02-01T12:00:00.000Z",
+      updated_at: "2026-02-01T12:01:00.000Z",
+      responses: [
+        {
+          id: 2,
+          synthesis_report_id: 42,
+          persona_id: 5,
+          content: "I would try it if there is a free week.",
+          model: "test-model",
+          temperature: 0.8,
+          input_tokens: 50,
+          output_tokens: 12,
+          created_at: "2026-02-01T12:00:30.000Z",
+        },
+      ],
+    };
+    const names = new Map([[5, "Jordan Lee"]]);
+    const buffer = await buildSynthesisReportPdf({ report, personaNames: names, sessionTitle: "Pricing study" });
+    assert.ok(buffer.length > 500);
+    assert.equal(buffer.subarray(0, 4).toString("utf8"), "%PDF");
+  });
+});
+
 describe("synthesis-export", () => {
   it("formats synthesis reports as Markdown and CSV", () => {
     const report: SynthesisReportWithResponses = {
@@ -705,24 +758,31 @@ describe("synthesis-export", () => {
       ],
     };
     const names = new Map([[1, "Maya Lin"]]);
+    const reportCreated = formatDateTime(report.created_at);
+    const responseCreated = formatDateTime(report.responses[0]!.created_at);
 
     const markdown = formatSynthesisReportAsMarkdown(report, names);
     assert.match(markdown, /# Group Synthesis Report #9/);
-    assert.match(markdown, /02\/01\/2026, 12:00 PM UTC/);
+    assert.match(markdown, new RegExp(reportCreated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.match(markdown, /Most preferred annual billing/);
     assert.match(markdown, /### Maya Lin/);
-    assert.match(markdown, /02\/01\/2026, 12:00 PM UTC/);
+    assert.match(markdown, new RegExp(responseCreated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.match(markdown, /test-model · temp 0\.8 · 120→35 tok/);
 
     const csv = formatSynthesisReportAsCsv(report, names);
     assert.match(csv, /report_id,created_at,row_type/);
     assert.match(csv, /Maya Lin/);
-    assert.match(csv, /02\/01\/2026, 12:00 PM UTC/);
+    assert.match(csv, new RegExp(reportCreated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.match(csv, /Most preferred annual billing/);
     assert.equal(
       downloadTextFile("report.csv", "content", "text/csv"),
       false,
       "download attempts outside a browser should fail gracefully",
+    );
+    assert.equal(
+      downloadBlob("report.pdf", new Blob()),
+      false,
+      "blob download attempts outside a browser should fail gracefully",
     );
     assert.match(csv, /test-model,0\.8,120,35/);
     assert.match(csv, /"No, ""\$15"" is too steep\."/);

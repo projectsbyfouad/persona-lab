@@ -15,8 +15,14 @@ function resolveCandidate(basePath) {
   return null;
 }
 
+const serverOnlyStub = join(rootDir, "scripts", "test-stubs", "server-only.mjs");
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "server-only") {
+      return { url: pathToFileURL(serverOnlyStub).href, shortCircuit: true };
+    }
+
     if (specifier.startsWith("@/")) {
       const target = resolveCandidate(join(srcDir, specifier.slice(2)));
       if (target) {

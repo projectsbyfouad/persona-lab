@@ -11,6 +11,7 @@
     "test": "node --import ./scripts/ts-alias-loader.mjs --test src/lib/__tests__/*.test.ts"
   },
   "dependencies": {
+    "@fontsource/lato": "^5.2.7",
     "@google/genai": "^2.13.0",
     "@tabler/icons-react": "^3.53.0",
     "@tailwindcss/oxide-linux-x64-gnu": "^4.1.11",
@@ -20,11 +21,13 @@
     "lightningcss-linux-x64-musl": "^1.32.0",
     "next": "^15.5.29",
     "next-themes": "^0.4.6",
+    "pdfkit": "^0.17.2",
     "pg": "^8.16.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "server-only": "^0.0.1",
     "tailwindcss": "^4.1.11"
   },
   "overrides": {
@@ -35,6 +38,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
     "@types/node": "^24.0.0",
+    "@types/pdfkit": "^0.17.3",
     "@types/pg": "^8.15.5",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
