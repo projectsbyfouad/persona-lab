@@ -30,7 +30,7 @@ export async function GET(
 }
 
 /**
- * Update session metadata (title, topic).
+ * Update session metadata (title, description stored as topic).
  */
 export async function PATCH(
   request: Request,

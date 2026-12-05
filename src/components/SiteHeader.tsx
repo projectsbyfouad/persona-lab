@@ -27,7 +27,7 @@ export async function SiteHeader() {
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-orange-700 dark:text-orange-400">
             Persona Lab
           </p>
-          <p className="text-sm text-stone-500 transition group-hover:text-stone-700 dark:text-stone-400 dark:group-hover:text-stone-200">
+          <p className="text-sm text-stone-500 transition group-hover:text-stone-700 dark:text-stone-300 dark:group-hover:text-stone-100">
             Synthetic user research
           </p>
         </Link>

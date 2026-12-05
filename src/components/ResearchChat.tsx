@@ -452,8 +452,8 @@ export function ResearchChat({
                 </p>
               </div>
               {personas.length > 0 ? (
-                <p className="mt-1 truncate text-xs text-stone-600 dark:text-stone-300">
-                  <span className="font-medium text-stone-700 dark:text-stone-200">
+                <p className="mt-1 truncate text-xs text-stone-600 dark:text-stone-200">
+                  <span className="font-medium text-stone-700 dark:text-stone-100">
                     In session:{" "}
                   </span>
                   {personas.map((persona, index) => (

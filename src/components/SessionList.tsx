@@ -60,7 +60,7 @@ export function SessionList({ sessions }: SessionListProps) {
             setSearchQuery(event.target.value);
             setVisibleCount(PAGE_SIZE);
           }}
-          placeholder="Search sessions by title or topic…"
+          placeholder="Search sessions by title or description…"
           className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
       </label>
@@ -102,7 +102,7 @@ export function SessionList({ sessions }: SessionListProps) {
                         {title}
                       </p>
                       <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-                        {session.topic ?? "No topic set"}
+                        {session.topic ?? "No description set"}
                       </p>
                       <p className="mt-2 text-xs text-stone-400 dark:text-stone-500">
                         Created {formatDateTime(session.created_at)} · Last activity {formatDateTime(session.updated_at)} · {session.persona_count ?? 0} {session.persona_count === 1 ? "persona" : "personas"}

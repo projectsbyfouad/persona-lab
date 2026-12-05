@@ -145,7 +145,7 @@ export function AddSessionPersonas({
       <button
         type="button"
         onClick={() => setIsExpanded(true)}
-        className="text-sm font-medium text-orange-700 transition hover:text-orange-800 hover:underline dark:text-orange-400 dark:hover:text-orange-300"
+        className="text-xs font-medium text-orange-700 transition hover:text-orange-800 hover:underline dark:text-orange-400 dark:hover:text-orange-300"
       >
         + Add personas to this session
       </button>

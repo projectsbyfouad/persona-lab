@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AddSessionPersonas } from "@/components/AddSessionPersonas";
 import { ResearchChat } from "@/components/ResearchChat";
-import { SessionDeleteButton } from "@/components/SessionDeleteButton";
-import { SessionTitleEditor } from "@/components/SessionTitleEditor";
-import { SessionTopicEditor } from "@/components/SessionTopicEditor";
+import { SessionDetailHeader } from "@/components/SessionDetailHeader";
 import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas, getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
@@ -84,35 +81,15 @@ export default async function ResearchSessionPage({
   const personaKey = session.persona_ids.join(",");
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-4.5rem)] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden px-6 py-3">
-      <div className="custom-scrollbar min-h-0 max-h-[min(9rem,34vh)] shrink-0 space-y-1 overflow-y-auto">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <div className="min-w-0 flex-1">
-            <Link
-              href="/research"
-              className="text-xs font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-stone-300"
-            >
-              ← Back to research
-            </Link>
-            <div className="mt-0.5">
-              <SessionTitleEditor
-                sessionId={session.id}
-                initialTitle={session.title}
-                fallbackTitle={`Session ${session.id}`}
-                compact
-              />
-            </div>
-            <SessionTopicEditor
-              sessionId={session.id}
-              initialTopic={session.topic}
-              compact
-            />
-          </div>
-          <SessionDeleteButton
-            sessionId={session.id}
-            sessionTitle={sessionTitle}
-          />
-        </div>
+    <div className="mx-auto grid h-[calc(100dvh-4.5rem)] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-1 overflow-hidden px-6 py-2">
+      <div className="custom-scrollbar min-h-0 max-h-[min(5.5rem,17vh)] shrink-0 space-y-0.5 overflow-y-auto">
+        <SessionDetailHeader
+          sessionId={session.id}
+          initialTitle={session.title}
+          fallbackTitle={`Session ${session.id}`}
+          sessionTitle={sessionTitle}
+          initialDescription={session.topic}
+        />
 
         <AddSessionPersonas
           sessionId={session.id}

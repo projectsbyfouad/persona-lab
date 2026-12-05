@@ -167,7 +167,7 @@ export function SessionTitleEditor({
           setIsEditing(true);
         }}
         disabled={isSaving}
-        className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
+        className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:text-stone-100"
       >
         <IconPencil className="size-3.5" stroke={1.75} aria-hidden />
         {isSaving ? "Saving…" : "Rename"}

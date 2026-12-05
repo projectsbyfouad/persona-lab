@@ -61,10 +61,12 @@ export function ResearchChannelMessageList({
                 role="status"
                 className="mr-4 rounded-xl border border-dashed border-stone-200 bg-stone-50/80 px-4 py-3 text-sm sm:mr-12 dark:border-stone-700 dark:bg-stone-800/80"
               >
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                   {persona.name}
                 </p>
-                <p className="animate-pulse text-stone-500">Thinking of a reply…</p>
+                <p className="animate-pulse text-stone-500 dark:text-stone-400">
+                  Thinking of a reply…
+                </p>
               </article>
             ))}
         </div>
@@ -81,10 +83,10 @@ export function ResearchChannelMessageList({
           >
             {showUserBubble ? (
               <article className="ml-4 rounded-xl bg-stone-900 px-4 py-3 text-sm leading-6 text-white sm:ml-12 dark:bg-orange-900">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70 dark:opacity-100 dark:text-orange-100/90">
                   You
                   {isBroadcast ? (
-                    <span className="ml-2 font-normal normal-case opacity-80">
+                    <span className="ml-2 font-normal normal-case opacity-80 dark:opacity-100">
                       · everyone
                     </span>
                   ) : null}
@@ -107,10 +109,10 @@ export function ResearchChannelMessageList({
                     className={`mr-4 rounded-xl border px-4 py-3 text-sm leading-6 sm:mr-12 ${
                       isThreadOpen
                         ? "border-orange-400 bg-orange-50/80 text-stone-800 dark:border-orange-700 dark:bg-orange-950/40 dark:text-stone-200"
-                        : "border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                        : "border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                     }`}
                   >
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-600 opacity-70 dark:text-stone-300 dark:opacity-100">
                       {persona ? (
                         <PersonaProfileNameButton
                           persona={persona}
@@ -130,7 +132,7 @@ export function ResearchChannelMessageList({
                         className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                           isThreadOpen
                             ? "border-orange-500 bg-orange-100 text-orange-900 dark:border-orange-600 dark:bg-orange-900/50 dark:text-orange-100"
-                            : "border-stone-200 text-stone-600 hover:border-orange-300 hover:text-orange-800 dark:border-stone-600 dark:text-stone-400 dark:hover:border-orange-700 dark:hover:text-orange-200"
+                            : "border-stone-200 text-stone-600 hover:border-orange-300 hover:text-orange-800 dark:border-stone-600 dark:text-stone-300 dark:hover:border-orange-700 dark:hover:text-orange-200"
                         }`}
                       >
                         {threadCount > 0
@@ -154,9 +156,9 @@ export function ResearchChannelMessageList({
                       key={persona.id}
                       role="status"
                       aria-label={`${persona.name} is replying`}
-                      className="mr-4 rounded-xl border border-dashed border-stone-200 bg-stone-50/80 px-4 py-3 text-sm text-stone-600 sm:mr-12 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-400"
+                      className="mr-4 rounded-xl border border-dashed border-stone-200 bg-stone-50/80 px-4 py-3 text-sm text-stone-600 sm:mr-12 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-300"
                     >
-                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-600 opacity-70 dark:text-stone-300 dark:opacity-100">
                         {persona.name}
                       </p>
                       <p className="animate-pulse">Thinking of a reply…</p>

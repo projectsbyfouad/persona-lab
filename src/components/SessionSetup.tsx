@@ -251,7 +251,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
             </label>
 
             <label className="block text-sm">
-              <span className="font-medium text-stone-700 dark:text-stone-300">Research topic</span>
+              <span className="font-medium text-stone-700 dark:text-stone-300">Description</span>
               <input
                 id="new-session-topic"
                 value={topic}
@@ -301,7 +301,7 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
                 </p>
               ) : (
                 <p className="mt-1 text-sm text-stone-500 dark:text-stone-500">
-                  No research topic added
+                  No description added
                 </p>
               )}
             </div>

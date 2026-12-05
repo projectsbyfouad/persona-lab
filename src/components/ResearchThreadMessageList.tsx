@@ -59,10 +59,16 @@ export function ResearchThreadMessageList({
               className={`rounded-xl px-4 py-3 text-sm leading-6 ${
                 message.role === "user"
                   ? "ml-8 bg-stone-900 text-white dark:bg-orange-800"
-                  : "mr-8 border border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                  : "mr-8 border border-stone-200 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
               }`}
             >
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+              <p
+                className={`mb-1 text-xs font-semibold uppercase tracking-wide opacity-70 ${
+                  message.role === "user"
+                    ? "dark:opacity-100 dark:text-orange-100/90"
+                    : "text-stone-600 dark:text-stone-300 dark:opacity-100"
+                }`}
+              >
                 {message.role === "user" ? (
                   "You"
                 ) : activePersona && onOpenPersonaProfile ? (
@@ -91,7 +97,7 @@ export function ResearchThreadMessageList({
           aria-label={`${activePersona?.name ?? "Persona"} is replying`}
           className="mr-8 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
         >
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-600 opacity-70 dark:text-stone-300 dark:opacity-100">
             {activePersona && onOpenPersonaProfile ? (
               <PersonaProfileNameButton
                 persona={activePersona}

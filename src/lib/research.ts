@@ -455,7 +455,7 @@ async function simulatePersonaResponseWithMetadata(
     });
   }
 
-  const topicPrefix = topic ? `Research topic: ${topic}\n\n` : "";
+  const topicPrefix = topic ? `Session description: ${topic}\n\n` : "";
   chatMessages.push({
     role: "user",
     content: `${topicPrefix}${question}`,
@@ -504,7 +504,7 @@ async function synthesizePersonaResponses(
       {
         role: "user",
         content: [
-          topic ? `Research topic: ${topic}` : null,
+          topic ? `Session description: ${topic}` : null,
           `Research question: ${question}`,
           "",
           "Individual persona responses:",
