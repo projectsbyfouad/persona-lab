@@ -14,8 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Synthetic user research with AI personas",
     start_url: "/",
     display: "standalone",
-    background_color: "#bfbdc1",
-    theme_color: "#de9e36",
+    background_color: "#000000",
+    theme_color: "#963d1b",
     icons: [
       {
         src: "/icons/favicon-48x48.png",
@@ -36,6 +36,18 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         src: "/icons/icon-192x192.png",
         sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable",
+      },
+      {
+        src: "/icons/icon-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/icon-512x512.png",
+        sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
       },

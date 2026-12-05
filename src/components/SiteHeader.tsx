@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 
+import { AppBrand } from "@/components/AppLogo";
 import { SiteHeaderNav } from "@/components/SiteHeaderNav";
 import {
   AUTH_COOKIE_NAME,
@@ -22,14 +23,10 @@ export async function SiteHeader() {
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <Link
           href="/"
+          aria-label="Persona Lab home"
           className="group cursor-pointer rounded-lg transition hover:opacity-90 focus-visible:outline-offset-4"
         >
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-orange-700 dark:text-orange-400">
-            Persona Lab
-          </p>
-          <p className="text-sm text-stone-500 transition group-hover:text-stone-700 dark:text-stone-300 dark:group-hover:text-stone-100">
-            Synthetic user research
-          </p>
+          <AppBrand priority />
         </Link>
 
         <SiteHeaderNav isSignedIn={isSignedIn} />
