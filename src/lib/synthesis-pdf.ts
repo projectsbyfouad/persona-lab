@@ -36,8 +36,8 @@ const PAGE = {
 } as const;
 
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
-const LIST_INDENT = 18;
-const LIST_TEXT_WIDTH = CONTENT_WIDTH - LIST_INDENT;
+/** Space between the left margin and where list copy begins (marker sits in this gutter). */
+const LIST_MARKER_GUTTER_MIN = 14;
 const BRAND_BAR_HEIGHT = 6;
 const FOOTER_Y = PAGE.height - 36;
 
@@ -141,16 +141,34 @@ function styledLineToPlain(line: MarkdownLine): string {
   return line.text;
 }
 
-function listPlainForMeasure(line: MarkdownLine): string {
-  if (line.kind === "bullet") {
-    const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
-    return `• ${inner}`;
-  }
-  if (line.kind === "ordered") {
-    const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
-    return `${line.marker} ${inner}`;
+function listMarkerText(line: MarkdownLine): string {
+  return line.kind === "ordered" ? (line.marker ?? "1.") : "•";
+}
+
+function listItemText(line: MarkdownLine): string {
+  if (line.label && line.body !== undefined) {
+    return `${line.label}: ${line.body}`;
   }
   return line.text;
+}
+
+/**
+ * Hanging-indent layout: marker flush in the gutter, body text indented so wraps
+ * align under the first line of copy (Word-style), not under the bullet.
+ */
+function listTextLayout(
+  doc: PDFKit.PDFDocument,
+  line: MarkdownLine,
+  body: DrawTextOptions,
+): { marker: string; textX: number; textWidth: number } {
+  const marker = listMarkerText(line);
+  doc.font(body.font).fontSize(body.fontSize);
+  const gutter = Math.max(
+    LIST_MARKER_GUTTER_MIN,
+    doc.widthOfString(marker) + 6,
+    doc.widthOfString("•") + 6,
+  );
+  return { marker, textX: gutter, textWidth: CONTENT_WIDTH - gutter };
 }
 
 /**
@@ -257,19 +275,28 @@ function drawListLine(
   body: DrawTextOptions,
 ): void {
   const lineGap = body.lineGap ?? 4;
-  const listX = x + LIST_INDENT;
-  const marker = line.kind === "ordered" ? `${line.marker} ` : "• ";
+  const { marker, textX, textWidth } = listTextLayout(doc, line, body);
 
   doc.font(body.font).fontSize(body.fontSize).fillColor(body.color ?? COLORS.text);
 
+  doc.text(marker, x, y, {
+    width: textX - 4,
+    align: "right",
+    lineBreak: false,
+  });
+
+  const textStartX = x + textX;
   if (line.label && line.body !== undefined) {
-    doc.text(marker, listX, y, { width: LIST_TEXT_WIDTH, continued: true, lineGap });
-    doc.font(fonts.bold).text(`${line.label}:`, { continued: true, lineGap });
-    doc.font(body.font).text(` ${line.body}`, { width: LIST_TEXT_WIDTH, lineGap });
+    doc.font(fonts.bold).text(`${line.label}:`, textStartX, y, {
+      width: textWidth,
+      continued: true,
+      lineGap,
+    });
+    doc.font(body.font).text(` ${line.body}`, { width: textWidth, lineGap });
     return;
   }
 
-  doc.text(`${marker}${line.text}`, listX, y, { width: LIST_TEXT_WIDTH, lineGap });
+  doc.font(body.font).text(line.text, textStartX, y, { width: textWidth, lineGap });
 }
 
 /**
@@ -297,8 +324,9 @@ function drawStyledLinesFlowing(
     const isList = line.kind === "bullet" || line.kind === "ordered";
     const headingGap = line.kind === "heading" || line.kind === "heading1" ? 8 : 0;
     const lineGap = options.lineGap ?? 4;
-    const textWidth = isList ? LIST_TEXT_WIDTH : CONTENT_WIDTH;
-    const measureText = isList ? listPlainForMeasure(line) : line.text;
+    const listLayout = isList ? listTextLayout(doc, line, body) : null;
+    const textWidth = listLayout ? listLayout.textWidth : CONTENT_WIDTH;
+    const measureText = isList ? listItemText(line) : line.text;
     const blockHeight = isSpacer
       ? body.fontSize * 0.55
       : headingGap + doc.heightOfString(measureText, { width: textWidth, lineGap });
