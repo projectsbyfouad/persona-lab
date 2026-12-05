@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -99,13 +100,15 @@ export default async function ResearchSessionPage({
         />
       </div>
 
-      <ResearchChat
-        key={personaKey}
-        sessionId={session.id}
-        personas={personas}
-        initialMessages={session.messages}
-        initialSynthesisReports={synthesisReports}
-      />
+      <Suspense fallback={null}>
+        <ResearchChat
+          key={personaKey}
+          sessionId={session.id}
+          personas={personas}
+          initialMessages={session.messages}
+          initialSynthesisReports={synthesisReports}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { ResearchSynthesis } from "@/components/ResearchSynthesis";
 import { ResearchThreadDrawerShell } from "@/components/ResearchThreadDrawerShell";
 import { ResearchThreadSidePanel } from "@/components/ResearchThreadSidePanel";
 import { useToast } from "@/components/ToastProvider";
+import { useUrlSyncedTab } from "@/hooks/use-url-synced-tab";
 import { handleTabListKeyDown } from "@/lib/tab-keyboard";
 import { getThreadPersonaId } from "@/lib/thread-messages";
 import type {
@@ -66,7 +67,10 @@ export function ResearchChat({
   const router = useRouter();
   const { showToast } = useToast();
   const [messages, setMessages] = useState(initialMessages);
-  const [sessionMode, setSessionMode] = useState<SessionMode>("conversations");
+  const [sessionMode, setSessionMode] = useUrlSyncedTab(
+    SESSION_MODES,
+    "conversations",
+  );
   const [activeThreadRootId, setActiveThreadRootId] = useState<number | null>(
     null,
   );

@@ -1,10 +1,9 @@
 "use client";
 
 import { IconHistory, IconPlus } from "@tabler/icons-react";
-import { useState } from "react";
-
 import { SessionList } from "@/components/SessionList";
 import { SessionSetup } from "@/components/SessionSetup";
+import { useUrlSyncedTab } from "@/hooks/use-url-synced-tab";
 import { handleTabListKeyDown } from "@/lib/tab-keyboard";
 import type { PersonaFolderTreeNode, PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
@@ -23,7 +22,7 @@ interface ResearchHubProps {
  * and browsing recent sessions — mirrors the tab pattern on session detail.
  */
 export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps) {
-  const [mode, setMode] = useState<ResearchHubMode>("new");
+  const [mode, setMode] = useUrlSyncedTab(HUB_MODES, "new");
   const activeModeIndex = HUB_MODES.indexOf(mode);
 
   return (

@@ -38,6 +38,7 @@ import {
   buildPersonaLibrarySearchParams,
   parsePersonaLibrarySearchParams,
 } from "@/lib/persona-url-state";
+import { parseTabSearchParam, withTabSearchParam } from "@/lib/tab-url-state";
 import {
   mergePolledSynthesisReports,
   synthesisReportNeedsProcessing,
@@ -657,6 +658,37 @@ describe("AI model configuration", () => {
       if (originalValues.anthropicModel === undefined) delete process.env.ANTHROPIC_MODEL;
       else process.env.ANTHROPIC_MODEL = originalValues.anthropicModel;
     }
+  });
+});
+
+describe("tab-url-state", () => {
+  const modes = ["conversations", "synthesis"] as const;
+
+  it("parses a valid tab and ignores invalid values", () => {
+    assert.equal(
+      parseTabSearchParam(new URLSearchParams("tab=synthesis"), modes, "conversations"),
+      "synthesis",
+    );
+    assert.equal(
+      parseTabSearchParam(new URLSearchParams("tab=unknown"), modes, "conversations"),
+      "conversations",
+    );
+    assert.equal(
+      parseTabSearchParam(new URLSearchParams(), modes, "conversations"),
+      "conversations",
+    );
+  });
+
+  it("omits the default tab from serialized params", () => {
+    const params = withTabSearchParam(
+      new URLSearchParams("tab=synthesis"),
+      "conversations",
+      "conversations",
+    );
+    assert.equal(params.toString(), "");
+
+    const nonDefault = withTabSearchParam(new URLSearchParams(), "synthesis", "conversations");
+    assert.equal(nonDefault.toString(), "tab=synthesis");
   });
 });
 

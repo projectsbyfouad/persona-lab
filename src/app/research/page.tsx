@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { ResearchHub } from "@/components/ResearchHub";
@@ -49,7 +50,15 @@ export default async function ResearchPage() {
           {error}
         </p>
       ) : (
-        <ResearchHub personas={personas} folderTree={folderTree} sessions={sessions} />
+        <Suspense
+          fallback={
+            <p className="text-sm text-stone-500 dark:text-stone-400">
+              Loading research…
+            </p>
+          }
+        >
+          <ResearchHub personas={personas} folderTree={folderTree} sessions={sessions} />
+        </Suspense>
       )}
     </div>
   );
