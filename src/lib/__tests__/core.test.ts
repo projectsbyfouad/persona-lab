@@ -766,8 +766,8 @@ describe("synthesis-export", () => {
     assert.match(markdown, new RegExp(reportCreated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.match(markdown, /Most preferred annual billing/);
     assert.match(markdown, /### Maya Lin/);
-    assert.match(markdown, new RegExp(responseCreated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    assert.match(markdown, /test-model · temp 0\.8 · 120→35 tok/);
+    assert.doesNotMatch(markdown, /Generation metadata/);
+    assert.doesNotMatch(markdown, /temp 0\.8/);
 
     const csv = formatSynthesisReportAsCsv(report, names);
     assert.match(csv, /report_id,created_at,row_type/);

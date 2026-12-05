@@ -1,5 +1,21 @@
-import type { SynthesisReportWithResponses } from "@/lib/types";
+import type { SynthesisReportWithResponses, SynthesisResponse } from "@/lib/types";
 import { formatDateTime } from "@/lib/date-format";
+
+/** Resolve a persona label for synthesis exports and UI (never numeric IDs). */
+export function getSynthesisPersonaDisplayName(
+  response: Pick<SynthesisResponse, "persona_id" | "persona_name">,
+  personaNames?: ReadonlyMap<number, string>,
+): string {
+  const joinedName = response.persona_name?.trim();
+  if (joinedName) {
+    return joinedName;
+  }
+  const mappedName = personaNames?.get(Number(response.persona_id))?.trim();
+  if (mappedName) {
+    return mappedName;
+  }
+  return "Unknown persona";
+}
 
 /**
  * Format a completed synthesis report and its individual persona responses as Markdown.
@@ -32,25 +48,8 @@ export function formatSynthesisReportAsMarkdown(
     lines.push("_No individual responses recorded._");
   } else {
     for (const response of report.responses) {
-      const name =
-        personaNames.get(response.persona_id) ??
-        `Persona #${response.persona_id}`;
+      const name = getSynthesisPersonaDisplayName(response, personaNames);
       lines.push(`### ${name}`);
-      lines.push("");
-      lines.push(`- **Response created:** ${formatDateTime(response.created_at)}`);
-      const metadata = [
-        response.model,
-        typeof response.temperature === "number"
-          ? `temp ${response.temperature}`
-          : null,
-        typeof response.input_tokens === "number" ||
-        typeof response.output_tokens === "number"
-          ? `${response.input_tokens ?? "?"}→${response.output_tokens ?? "?"} tok`
-          : null,
-      ].filter(Boolean);
-      if (metadata.length > 0) {
-        lines.push(`- **Generation metadata:** ${metadata.join(" · ")}`);
-      }
       lines.push("");
       lines.push(response.content.trim());
       lines.push("");
@@ -109,9 +108,7 @@ export function formatSynthesisReportAsCsv(
   ];
 
   for (const response of report.responses) {
-    const personaName =
-      personaNames.get(response.persona_id) ??
-      `Persona #${response.persona_id}`;
+    const personaName = getSynthesisPersonaDisplayName(response, personaNames);
     rows.push([
       escapeCsvCell(report.id),
       escapeCsvCell(formatDateTime(response.created_at)),

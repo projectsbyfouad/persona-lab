@@ -1,8 +1,8 @@
 /**
- * Build a two-page PDF for a completed group synthesis report.
+ * Build a multi-page PDF for a completed group synthesis report.
  *
  * Why: Researchers share synthesis outcomes outside the app; PDF preserves branding.
- * How: PDFKit with committed Lato TTFs; page 1 = synthesis, page 2 = persona quotes.
+ * How: PDFKit with committed Lato TTFs; synthesis flows across ~1.5-2 pages, then persona quotes.
  */
 
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import { join } from "node:path";
 import PDFDocument from "pdfkit";
 
 import { formatDateTime } from "@/lib/date-format";
+import { getSynthesisPersonaDisplayName } from "@/lib/synthesis-export";
 import type { SynthesisReportWithResponses } from "@/lib/types";
 
 /** Persona Lab palette aligned with Tailwind orange/stone usage in ResearchSynthesis. */
@@ -31,6 +32,11 @@ const PAGE = {
 } as const;
 
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
+const FOOTER_HEIGHT = 22;
+
+function contentBottomY(): number {
+  return PAGE.height - PAGE.margin - FOOTER_HEIGHT;
+}
 
 export interface SynthesisPdfInput {
   report: SynthesisReportWithResponses;
@@ -128,21 +134,21 @@ interface DrawTextOptions {
 }
 
 /**
- * Draw paragraphs until `maxY`, returning the final Y and whether content was truncated.
+ * Draw lines across pages without truncation; calls `onNewPage` to set Y after each break.
  */
-function drawLinesWithinHeight(
+function drawLinesFlowing(
   doc: PDFKit.PDFDocument,
   lines: string[],
   x: number,
-  y: number,
-  maxY: number,
+  startY: number,
   options: DrawTextOptions,
-): { y: number; truncated: boolean } {
-  const lineGap = options.lineGap ?? 4;
-  let currentY = y;
-  let truncated = false;
+  onNewPage: () => number,
+): number {
+  let currentY = startY;
+  const bottomY = contentBottomY();
 
   doc.font(options.font).fontSize(options.fontSize).fillColor(options.color ?? COLORS.text);
+  const lineGap = options.lineGap ?? 4;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -151,14 +157,11 @@ function drawLinesWithinHeight(
       ? options.fontSize * 0.55
       : doc.heightOfString(line, { width: CONTENT_WIDTH, lineGap });
 
-    if (currentY + blockHeight > maxY) {
-      const ellipsis = "…";
-      const remaining = maxY - currentY - options.fontSize;
-      if (remaining > options.fontSize * 1.5) {
-        doc.text(ellipsis, x, currentY, { width: CONTENT_WIDTH, lineGap });
-      }
-      truncated = true;
-      break;
+    if (currentY + blockHeight > bottomY) {
+      doc.addPage();
+      currentY = onNewPage();
+      i -= 1;
+      continue;
     }
 
     if (isSpacer) {
@@ -170,7 +173,25 @@ function drawLinesWithinHeight(
     currentY += blockHeight;
   }
 
-  return { y: currentY, truncated };
+  return currentY;
+}
+
+function stampPageFooters(doc: PDFKit.PDFDocument, fonts: RegisteredFonts): void {
+  const range = doc.bufferedPageRange();
+  const totalPages = range.count;
+  const footerY = PAGE.height - PAGE.margin + 8;
+
+  for (let index = 0; index < totalPages; index++) {
+    doc.switchToPage(range.start + index);
+    doc
+      .font(fonts.regular)
+      .fontSize(8)
+      .fillColor(COLORS.faint)
+      .text(`Page ${index + 1} of ${totalPages}`, PAGE.margin, footerY, {
+        width: CONTENT_WIDTH,
+        align: "right",
+      });
+  }
 }
 
 function drawPageHeader(
@@ -247,7 +268,7 @@ function drawQuestionBox(
 }
 
 /**
- * Generate a two-page PDF buffer for a completed synthesis report.
+ * Generate a PDF buffer for a completed synthesis report.
  */
 export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise<Buffer> {
   const { report, personaNames, sessionTitle } = input;
@@ -267,8 +288,19 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
   });
 
   const fonts = registerLatoFonts(doc);
+  const synthesisBody: DrawTextOptions = {
+    font: fonts.regular,
+    fontSize: 10.5,
+    color: COLORS.muted,
+    lineGap: 5,
+  };
+  const personaBody: DrawTextOptions = {
+    font: fonts.regular,
+    fontSize: 9.5,
+    color: COLORS.muted,
+    lineGap: 3,
+  };
 
-  // --- Page 1 ---
   let y = drawPageHeader(
     doc,
     fonts,
@@ -282,96 +314,50 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
   y = drawSectionLabel(doc, fonts, "Synthesis report", PAGE.margin, y);
 
   const synthesisLines = markdownToPlainLines(report.report?.trim() || "No synthesis report available.");
-  const pageOneMaxY = PAGE.height - PAGE.margin;
-  const synthesisResult = drawLinesWithinHeight(doc, synthesisLines, PAGE.margin, y, pageOneMaxY, {
-    font: fonts.regular,
-    fontSize: 10.5,
-    color: COLORS.muted,
-    lineGap: 5,
-  });
+  y = drawLinesFlowing(doc, synthesisLines, PAGE.margin, y, synthesisBody, () =>
+    drawSectionLabel(doc, fonts, "Synthesis report (continued)", PAGE.margin, PAGE.margin),
+  );
 
-  if (synthesisResult.truncated) {
-    doc
-      .font(fonts.regular)
-      .fontSize(8)
-      .fillColor(COLORS.faint)
-      .text(
-        "Synthesis text continues in the exported Markdown file if you need the full document.",
-        PAGE.margin,
-        pageOneMaxY - 10,
-        { width: CONTENT_WIDTH, align: "right" },
-      );
+  const bottomY = contentBottomY();
+  if (y > bottomY - 140) {
+    doc.addPage();
+    y = PAGE.margin;
+  } else {
+    y += 28;
   }
 
-  doc
-    .font(fonts.regular)
-    .fontSize(8)
-    .fillColor(COLORS.faint)
-    .text("Page 1 of 2", PAGE.margin, PAGE.height - PAGE.margin + 8, {
-      width: CONTENT_WIDTH,
-      align: "right",
-    });
-
-  // --- Page 2 ---
-  doc.addPage();
   y = drawPageHeader(doc, fonts, "Individual persona responses", report.question);
   y = drawSectionLabel(doc, fonts, "Responses", PAGE.margin, y);
 
   const responses = [...report.responses].sort((a, b) => a.persona_id - b.persona_id);
-  const footerReserve = 28;
-  const pageTwoMaxY = PAGE.height - PAGE.margin - footerReserve;
-  const available = Math.max(120, pageTwoMaxY - y);
-  const slotHeight =
-    responses.length > 0 ? Math.min(available / responses.length, 160) : available;
 
   for (const response of responses) {
-    const name =
-      personaNames.get(response.persona_id) ?? `Persona #${response.persona_id}`;
-    const cardPadding = 10;
-    const nameBand = 18;
-    const cardTop = y;
-    const cardInnerTop = cardTop + cardPadding + nameBand;
-    const cardBottom = Math.min(cardTop + slotHeight, pageTwoMaxY);
-    const cardHeight = cardBottom - cardTop;
+    const name = getSynthesisPersonaDisplayName(response, personaNames);
+    const nameBand = 20;
 
-    if (cardHeight < 40) {
-      break;
+    if (y + nameBand > bottomY) {
+      doc.addPage();
+      y = drawSectionLabel(
+        doc,
+        fonts,
+        "Responses (continued)",
+        PAGE.margin,
+        PAGE.margin,
+      );
     }
-
-    doc.roundedRect(PAGE.margin, cardTop, CONTENT_WIDTH, cardHeight, 8).fill("#fafaf9");
-    doc
-      .roundedRect(PAGE.margin, cardTop, CONTENT_WIDTH, cardHeight, 8)
-      .lineWidth(0.75)
-      .strokeColor(COLORS.border)
-      .stroke();
 
     doc
       .font(fonts.bold)
       .fontSize(10)
       .fillColor(COLORS.accent)
-      .text(name, PAGE.margin + cardPadding, cardTop + cardPadding, {
-        width: CONTENT_WIDTH - cardPadding * 2,
-      });
+      .text(name, PAGE.margin, y, { width: CONTENT_WIDTH });
+    y += nameBand;
 
     const plainLines = markdownToPlainLines(response.content.trim());
-    drawLinesWithinHeight(
-      doc,
-      plainLines,
-      PAGE.margin + cardPadding,
-      cardInnerTop,
-      cardBottom - cardPadding,
-      {
-        font: fonts.regular,
-        fontSize: 9.5,
-        color: COLORS.muted,
-        lineGap: 3,
-      },
+    y = drawLinesFlowing(doc, plainLines, PAGE.margin, y, personaBody, () =>
+      drawSectionLabel(doc, fonts, "Responses (continued)", PAGE.margin, PAGE.margin),
     );
-
-    y = cardTop + cardHeight + 10;
-    if (y > pageTwoMaxY - 30) {
-      break;
-    }
+    y += 16;
   }
 
   if (responses.length === 0) {
@@ -382,14 +368,7 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
       .text("No individual responses recorded.", PAGE.margin, y);
   }
 
-  doc
-    .font(fonts.regular)
-    .fontSize(8)
-    .fillColor(COLORS.faint)
-    .text("Page 2 of 2", PAGE.margin, PAGE.height - PAGE.margin + 8, {
-      width: CONTENT_WIDTH,
-      align: "right",
-    });
+  stampPageFooters(doc, fonts);
 
   return collectPdfBuffer(doc);
 }

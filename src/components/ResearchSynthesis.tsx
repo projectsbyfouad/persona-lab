@@ -14,6 +14,7 @@ import {
   downloadTextFile,
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
+  getSynthesisPersonaDisplayName,
 } from "@/lib/synthesis-export";
 import { mergePolledSynthesisReports } from "@/lib/synthesis-merge";
 import type {
@@ -458,12 +459,10 @@ export function ResearchSynthesis({
                           className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300"
                         >
                           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                            {personasById.get(response.persona_id)?.name ??
-                              personaNames.get(response.persona_id) ??
-                              `Persona #${response.persona_id}`}
+                            {getSynthesisPersonaDisplayName(response, personaNames)}
                           </p>
                           {(() => {
-                            const persona = personasById.get(response.persona_id);
+                            const persona = personasById.get(Number(response.persona_id));
                             const subtitle = persona
                               ? [
                                   persona.age != null ? `Age ${persona.age}` : null,
@@ -474,19 +473,9 @@ export function ResearchSynthesis({
                                   formatPersonaField("marital_status", persona.marital_status),
                                 ].filter(Boolean).join(" · ")
                               : "";
-                            const metadata = [
-                              response.model,
-                              typeof response.temperature === "number" ? `temp ${response.temperature}` : null,
-                              typeof response.input_tokens === "number" || typeof response.output_tokens === "number"
-                                ? `${response.input_tokens ?? "?"}→${response.output_tokens ?? "?"} tok`
-                                : null,
-                            ].filter(Boolean).join(" · ");
-                            return (
-                              <>
-                                {subtitle ? <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">{subtitle}</p> : null}
-                                {metadata ? <p className="mb-2 font-mono text-[11px] text-stone-400 dark:text-stone-500">{metadata}</p> : null}
-                              </>
-                            );
+                            return subtitle ? (
+                              <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">{subtitle}</p>
+                            ) : null;
                           })()}
                           <MessageContent content={response.content} format="plain" />
                         </article>

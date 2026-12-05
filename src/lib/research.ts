@@ -311,11 +311,10 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
       AI_CONCURRENCY_LIMIT,
       async (persona) => {
         const responseStartedAt = Date.now();
-        const simulated = await simulatePersonaResponseWithMetadata(
+        const simulated = await simulatePersonaSynthesisResponseWithMetadata(
           persona,
           existingReport.question,
           context.session.topic,
-          [],
         );
 
         const response = {
@@ -415,22 +414,34 @@ export async function runGroupSynthesis(
   return { report: completedReport };
 }
 
-async function simulatePersonaResponseWithMetadata(
-  persona: PersonaWithAttributes,
-  question: string,
-  topic: string | null,
-  threadHistory: Message[],
-): Promise<{
+type PersonaSimulationTurn = {
   content: string;
   model: string;
   temperature: number;
   inputTokens: number | null;
   outputTokens: number | null;
-}> {
-  const systemPrompt = [
+};
+
+function buildPersonaSimulationSystemPrompt(
+  persona: PersonaWithAttributes,
+  mode: "chat" | "synthesis",
+): string {
+  const modeInstructions =
+    mode === "chat"
+      ? [
+          "Reply like a casual chat message: 2-4 short sentences, conversational tone.",
+        ]
+      : [
+          "This is a one-shot research interview, not casual chat.",
+          "Write a thorough, detailed answer in plain paragraphs (aim for roughly 250-500 words).",
+          "Cover your immediate reaction, the reasoning behind it, personal context that shapes your view,",
+          "concerns or objections, what would win you over or change your mind, and a concrete example from your life.",
+        ];
+
+  return [
     "You are simulating a fictional user persona for synthetic user research.",
     "Stay in character. Answer in first person. Be specific and opinionated.",
-    "Reply like a casual chat message: 2-4 short sentences, conversational tone.",
+    ...modeInstructions,
     "Do not use headings, bullet lists, or markdown formatting.",
     "Do not mention that you are an AI or a simulation.",
     persona.communication_style
@@ -442,30 +453,81 @@ async function simulatePersonaResponseWithMetadata(
   ]
     .filter((line) => line !== null)
     .join("\n");
+}
+
+async function simulatePersonaResponseWithMetadata(
+  persona: PersonaWithAttributes,
+  question: string,
+  topic: string | null,
+  threadHistory: Message[],
+): Promise<PersonaSimulationTurn> {
+  return runPersonaSimulationTurn({
+    persona,
+    question,
+    topic,
+    threadHistory,
+    mode: "chat",
+    maxTokens: 1000,
+    temperature: 0.8,
+  });
+}
+
+/**
+ * One-shot persona reply for group synthesis — longer and more interview-like than chat turns.
+ */
+async function simulatePersonaSynthesisResponseWithMetadata(
+  persona: PersonaWithAttributes,
+  question: string,
+  topic: string | null,
+): Promise<PersonaSimulationTurn> {
+  return runPersonaSimulationTurn({
+    persona,
+    question,
+    topic,
+    threadHistory: [],
+    mode: "synthesis",
+    maxTokens: 3000,
+    temperature: 0.8,
+  });
+}
+
+async function runPersonaSimulationTurn(input: {
+  persona: PersonaWithAttributes;
+  question: string;
+  topic: string | null;
+  threadHistory: Message[];
+  mode: "chat" | "synthesis";
+  maxTokens: number;
+  temperature: number;
+}): Promise<PersonaSimulationTurn> {
+  const systemPrompt = buildPersonaSimulationSystemPrompt(
+    input.persona,
+    input.mode,
+  );
 
   const chatMessages: Array<{
     role: "user" | "assistant";
     content: string;
   }> = [];
 
-  for (const message of threadHistory) {
+  for (const message of input.threadHistory) {
     chatMessages.push({
       role: message.role === "user" ? "user" : "assistant",
       content: message.content,
     });
   }
 
-  const topicPrefix = topic ? `Session description: ${topic}\n\n` : "";
+  const topicPrefix = input.topic ? `Session description: ${input.topic}\n\n` : "";
   chatMessages.push({
     role: "user",
-    content: `${topicPrefix}${question}`,
+    content: `${topicPrefix}${input.question}`,
   });
 
   const result = await generateTextWithMetadata({
     system: systemPrompt,
     messages: chatMessages,
-    maxTokens: 1000,
-    temperature: 0.8,
+    maxTokens: input.maxTokens,
+    temperature: input.temperature,
   });
 
   return {
@@ -495,7 +557,11 @@ async function synthesizePersonaResponses(
     "Each persona answered the same research question independently.",
     "Synthesize findings across all personas.",
     "Identify themes, agreements, disagreements, risks, and opportunities.",
-    "Write clearly for a product team. Use short sections and bullet points when helpful.",
+    "Write clearly for a product team using markdown sections and bullet lists where helpful.",
+    "Length target: about 1.5-2 printed pages (roughly 750-1000 words). Be substantive, not terse.",
+    "Reference personas by name only — never by numeric ID.",
+    "Include sections such as: Executive summary, Key themes, Agreement and divergence,",
+    "Risks and concerns, Opportunities, and Recommended next steps.",
   ].join("\n");
 
   const content = await generateText({
@@ -510,13 +576,13 @@ async function synthesizePersonaResponses(
           "Individual persona responses:",
           feedbackBlocks.join("\n\n"),
           "",
-          "Write a combined synthesis report across all personas.",
+          "Write the combined synthesis report across all personas at the length target above.",
         ]
           .filter((line) => line !== null)
           .join("\n"),
       },
     ],
-    maxTokens: 2000,
+    maxTokens: 4500,
     temperature: 0.4,
   });
 

@@ -120,6 +120,8 @@ export interface SynthesisResponse {
   id: number;
   synthesis_report_id: number;
   persona_id: number;
+  /** Populated via JOIN when listing responses; absent on older API payloads. */
+  persona_name?: string | null;
   content: string;
   model?: string | null;
   temperature?: number | null;

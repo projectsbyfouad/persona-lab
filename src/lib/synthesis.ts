@@ -48,6 +48,7 @@ export async function claimSynthesisReport(reportId: number): Promise<boolean> {
 
 const SYNTHESIS_REPORT_COLUMNS = `id, session_id, question, report, status, error_message, created_at, updated_at`;
 const SYNTHESIS_RESPONSE_COLUMNS = `id, synthesis_report_id, persona_id, content, model, temperature, input_tokens, output_tokens, created_at`;
+const SYNTHESIS_RESPONSE_SELECT = `sr.id, sr.synthesis_report_id, sr.persona_id, p.name AS persona_name, sr.content, sr.model, sr.temperature, sr.input_tokens, sr.output_tokens, sr.created_at`;
 
 /** pg returns BIGINT ids as strings; normalize so route comparisons stay strict. */
 function normalizeSynthesisReport(row: SynthesisReport): SynthesisReport {
@@ -58,12 +59,15 @@ function normalizeSynthesisReport(row: SynthesisReport): SynthesisReport {
   };
 }
 
-function normalizeSynthesisResponse(row: SynthesisResponse): SynthesisResponse {
+function normalizeSynthesisResponse(
+  row: SynthesisResponse & { persona_name?: string | null },
+): SynthesisResponse {
   return {
     ...row,
     id: Number(row.id),
     synthesis_report_id: Number(row.synthesis_report_id),
     persona_id: Number(row.persona_id),
+    persona_name: row.persona_name?.trim() || null,
     temperature: row.temperature != null ? Number(row.temperature) : null,
     input_tokens: row.input_tokens != null ? Number(row.input_tokens) : null,
     output_tokens: row.output_tokens != null ? Number(row.output_tokens) : null,
@@ -100,10 +104,11 @@ export async function listSynthesisReports(
   const reports = reportsResult.rows.map(normalizeSynthesisReport);
   const reportIds = reports.map((report) => report.id);
   const responsesResult = await getPool().query<SynthesisResponse>(
-    `SELECT ${SYNTHESIS_RESPONSE_COLUMNS}
-     FROM synthesis_responses
-     WHERE synthesis_report_id = ANY($1::bigint[])
-     ORDER BY persona_id ASC`,
+    `SELECT ${SYNTHESIS_RESPONSE_SELECT}
+     FROM synthesis_responses sr
+     LEFT JOIN personas p ON p.id = sr.persona_id
+     WHERE sr.synthesis_report_id = ANY($1::bigint[])
+     ORDER BY sr.persona_id ASC`,
     [reportIds],
   );
 
@@ -139,10 +144,11 @@ export async function getSynthesisReportById(
   }
 
   const responsesResult = await getPool().query<SynthesisResponse>(
-    `SELECT ${SYNTHESIS_RESPONSE_COLUMNS}
-     FROM synthesis_responses
-     WHERE synthesis_report_id = $1
-     ORDER BY persona_id ASC`,
+    `SELECT ${SYNTHESIS_RESPONSE_SELECT}
+     FROM synthesis_responses sr
+     LEFT JOIN personas p ON p.id = sr.persona_id
+     WHERE sr.synthesis_report_id = $1
+     ORDER BY sr.persona_id ASC`,
     [reportId],
   );
 
