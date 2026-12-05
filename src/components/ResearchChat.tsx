@@ -12,6 +12,7 @@ import {
 } from "@/components/ResearchChatComposer";
 import { ResearchChannelMessageList } from "@/components/ResearchChannelMessageList";
 import { ResearchSynthesis } from "@/components/ResearchSynthesis";
+import { ResearchThreadDrawerShell } from "@/components/ResearchThreadDrawerShell";
 import { ResearchThreadSidePanel } from "@/components/ResearchThreadSidePanel";
 import { useToast } from "@/components/ToastProvider";
 import { handleTabListKeyDown } from "@/lib/tab-keyboard";
@@ -106,6 +107,21 @@ export function ResearchChat({
       setActiveThreadRootId(null);
     }
   }, [messages, activeThreadRootId]);
+
+  useEffect(() => {
+    if (activeThreadRootId == null) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setActiveThreadRootId(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeThreadRootId]);
 
   const activeModeIndex = SESSION_MODES.indexOf(sessionMode);
 
@@ -382,9 +398,13 @@ export function ResearchChat({
           role="tabpanel"
           id="session-mode-conversations"
           aria-labelledby="session-tab-conversations"
-          className={`grid gap-6 ${gridColumns}`}
+          className={`grid items-stretch gap-6 ${gridColumns}`}
         >
-          <section className="flex min-w-0 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
+          <section
+            className={`flex min-w-0 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900 ${
+              activeThreadRootId != null ? "lg:min-h-[min(36rem,70dvh)]" : ""
+            }`}
+          >
             <div className="border-b border-stone-100 px-5 py-4 dark:border-stone-800">
               <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 Session channel
@@ -443,7 +463,7 @@ export function ResearchChat({
           </section>
 
           {activeThreadRootId != null ? (
-            <div className="flex min-w-0 flex-col gap-0">
+            <ResearchThreadDrawerShell>
               <ResearchThreadSidePanel
                 threadScrollRef={threadScrollRef}
                 messages={messages}
@@ -452,12 +472,6 @@ export function ResearchChat({
                 isWaitingInThread={isWaitingInThread}
                 onClose={() => setActiveThreadRootId(null)}
                 onOpenPersonaProfile={setProfilePersonaId}
-              />
-              <ResearchChatComposer
-                mode="thread"
-                personas={personas}
-                threadPersona={threadPersona}
-                threadRootId={activeThreadRootId}
                 input={input}
                 onInputChange={setInput}
                 isSending={isSending}
@@ -471,7 +485,7 @@ export function ResearchChat({
                   })
                 }
               />
-            </div>
+            </ResearchThreadDrawerShell>
           ) : null}
 
           {profilePersona ? (

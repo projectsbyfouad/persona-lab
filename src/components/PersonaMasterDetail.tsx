@@ -9,6 +9,7 @@ import { PersonaMoveFolderControl } from "@/components/PersonaMoveFolderControl"
 import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
 import { formatPersonaField } from "@/lib/persona-format";
 import { HighlightedText } from "@/components/HighlightedText";
+import { PersonaAvatar } from "@/components/PersonaAvatar";
 
 interface PersonaMasterDetailProps {
   personas: PersonaWithAttributes[];
@@ -155,12 +156,7 @@ export function PersonaMasterDetail({
                      className="min-w-0 flex-1 text-left"
                    >
                      <span className="flex items-center gap-2.5">
-                       <span
-                         aria-hidden
-                         className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${getAvatarColorClass(persona.id)}`}
-                       >
-                         {getPersonaInitials(persona.name)}
-                       </span>
+                       <PersonaAvatar personaId={persona.id} name={persona.name} />
                        <span className="min-w-0 truncate font-medium text-stone-900 dark:text-stone-100">
                          <HighlightedText query={searchQuery}>{persona.name}</HighlightedText>
                        </span>
@@ -321,23 +317,3 @@ function getMatchSources(persona: PersonaWithAttributes, query: string): string[
     .map(([label]) => label);
 }
 
-const AVATAR_COLOR_CLASSES = [
-  "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200",
-  "bg-stone-200 text-stone-800 dark:bg-stone-700 dark:text-stone-200",
-  "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
-  "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",
-  "bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200",
-  "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200",
-  "bg-lime-100 text-lime-800 dark:bg-lime-900/50 dark:text-lime-200",
-];
-
-function getAvatarColorClass(personaId: number): string {
-  return AVATAR_COLOR_CLASSES[Math.abs(personaId) % AVATAR_COLOR_CLASSES.length]!;
-}
-
-function getPersonaInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ""}${words[words.length - 1]![0] ?? ""}`.toUpperCase();
-}
