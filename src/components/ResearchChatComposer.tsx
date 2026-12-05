@@ -102,14 +102,14 @@ export function ResearchChatComposer({
       className={
         appearance === "thread-panel"
           ? "shrink-0 border-t border-stone-200 bg-stone-50/80 px-4 py-3 dark:border-stone-700 dark:bg-stone-900/80"
-          : "shrink-0 border-t border-stone-100 p-5 dark:border-stone-800"
+          : "shrink-0 border-t border-stone-100 p-4 dark:border-stone-800"
       }
     >
       {appearance === "standard" ? (
-        <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">
+        <p className="mb-1.5 text-xs text-stone-500 dark:text-stone-400">
           {mode === "thread"
             ? "Only this persona sees messages in the thread."
-            : "Your message appears in the channel and each persona replies below it."}
+            : "Your message goes to the channel; each persona replies below it."}
         </p>
       ) : (
         <p className="sr-only">
@@ -188,12 +188,12 @@ export function ResearchChatComposer({
               event.currentTarget.form?.requestSubmit();
             }
           }}
-          rows={3}
+          rows={mode === "channel" ? 2 : 3}
           maxLength={MAX_MESSAGE_LENGTH}
           aria-describedby={`${hintId} ${countId}`}
           placeholder={placeholder}
           disabled={isSending}
-          className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+          className="w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
         />
       )}
 

@@ -350,7 +350,7 @@ export function ResearchChat({
         : "";
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
       <div
         role="tablist"
         aria-label="Session mode"
@@ -401,22 +401,19 @@ export function ResearchChat({
           className={`grid min-h-0 flex-1 items-stretch gap-6 overflow-hidden ${gridColumns}`}
         >
           <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
-            <div className="custom-scrollbar max-h-[min(12rem,28vh)] shrink-0 overflow-y-auto border-b border-stone-100 px-5 py-4 dark:border-stone-800">
-              <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-                Session channel
-              </h2>
-              <p className="text-sm text-stone-500 dark:text-stone-400">
-                Message everyone in one place. Use{" "}
-                <span className="font-medium text-stone-600 dark:text-stone-300">
-                  Reply in thread
-                </span>{" "}
-                on a persona&apos;s answer for a private follow-up. Click a name
-                to view their profile.
-              </p>
+            <div className="shrink-0 border-b border-stone-100 px-4 py-2 dark:border-stone-800">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <h2 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                  Session channel
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Reply in thread on a persona message for a private follow-up.
+                </p>
+              </div>
               {personas.length > 0 ? (
-                <p className="mt-3 text-sm text-stone-600 dark:text-stone-300">
+                <p className="mt-1 truncate text-xs text-stone-600 dark:text-stone-300">
                   <span className="font-medium text-stone-700 dark:text-stone-200">
-                    In this session:{" "}
+                    In session:{" "}
                   </span>
                   {personas.map((persona, index) => (
                     <span key={persona.id}>
@@ -424,7 +421,7 @@ export function ResearchChat({
                       <PersonaProfileNameButton
                         persona={persona}
                         onOpenProfile={setProfilePersonaId}
-                        className="text-sm font-medium text-orange-800 dark:text-orange-300"
+                        className="text-xs font-medium text-orange-800 dark:text-orange-300"
                       />
                     </span>
                   ))}

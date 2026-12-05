@@ -12,6 +12,8 @@ const MAX_TOPIC_LENGTH = 2000;
 interface SessionTopicEditorProps {
   sessionId: number;
   initialTopic: string | null;
+  /** Denser layout for viewport-constrained session chat pages. */
+  compact?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ interface SessionTopicEditorProps {
 export function SessionTopicEditor({
   sessionId,
   initialTopic,
+  compact = false,
 }: SessionTopicEditorProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -71,7 +74,7 @@ export function SessionTopicEditor({
 
   if (isEditing) {
     return (
-      <div className="mt-2">
+      <div className={compact ? "mt-1" : "mt-2"}>
         <label htmlFor={`session-topic-${sessionId}`} className="sr-only">
           Research topic
         </label>
@@ -92,7 +95,7 @@ export function SessionTopicEditor({
           }}
           autoFocus
           disabled={isSaving}
-          rows={3}
+          rows={compact ? 2 : 3}
           maxLength={MAX_TOPIC_LENGTH}
           aria-describedby={`session-topic-count-${sessionId}`}
           placeholder="Subscription pricing for a productivity app"
@@ -108,11 +111,18 @@ export function SessionTopicEditor({
   }
 
   return (
-    <div className="mt-2 flex flex-wrap items-start gap-3">
+    <div
+      className={`flex flex-wrap items-center gap-2 ${
+        compact ? "mt-0.5" : "mt-2 items-start gap-3"
+      }`}
+    >
       <p
-        className={`max-w-2xl text-sm leading-6 ${
+        className={`min-w-0 flex-1 ${
+          compact ? "truncate text-xs leading-5" : "max-w-2xl text-sm leading-6"
+        } ${
           topic.trim() ? "text-stone-600 dark:text-stone-400" : "text-stone-400 italic dark:text-stone-500"
         }`}
+        title={displayTopic}
       >
         {displayTopic}
       </p>

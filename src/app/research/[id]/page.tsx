@@ -84,39 +84,43 @@ export default async function ResearchSessionPage({
   const personaKey = session.persona_ids.join(",");
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-4.5rem)] max-w-6xl grid-rows-[auto_auto_minmax(0,1fr)] gap-6 overflow-hidden px-6 py-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Link
-            href="/research"
-            className="text-sm font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-stone-300"
-          >
-            ← Back to research
-          </Link>
-          <div className="mt-2">
-            <SessionTitleEditor
+    <div className="mx-auto grid h-[calc(100dvh-4.5rem)] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden px-6 py-3">
+      <div className="custom-scrollbar min-h-0 max-h-[min(9rem,34vh)] shrink-0 space-y-1 overflow-y-auto">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div className="min-w-0 flex-1">
+            <Link
+              href="/research"
+              className="text-xs font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-stone-300"
+            >
+              ← Back to research
+            </Link>
+            <div className="mt-0.5">
+              <SessionTitleEditor
+                sessionId={session.id}
+                initialTitle={session.title}
+                fallbackTitle={`Session ${session.id}`}
+                compact
+              />
+            </div>
+            <SessionTopicEditor
               sessionId={session.id}
-              initialTitle={session.title}
-              fallbackTitle={`Session ${session.id}`}
+              initialTopic={session.topic}
+              compact
             />
           </div>
-          <SessionTopicEditor
+          <SessionDeleteButton
             sessionId={session.id}
-            initialTopic={session.topic}
+            sessionTitle={sessionTitle}
           />
         </div>
-        <SessionDeleteButton
+
+        <AddSessionPersonas
           sessionId={session.id}
-          sessionTitle={sessionTitle}
+          allPersonas={allPersonas}
+          existingPersonaIds={session.persona_ids}
+          folderTree={folderTree}
         />
       </div>
-
-      <AddSessionPersonas
-        sessionId={session.id}
-        allPersonas={allPersonas}
-        existingPersonaIds={session.persona_ids}
-        folderTree={folderTree}
-      />
 
       <ResearchChat
         key={personaKey}

@@ -13,6 +13,8 @@ interface SessionTitleEditorProps {
   sessionId: number;
   initialTitle: string | null;
   fallbackTitle: string;
+  /** Denser layout for viewport-constrained session chat pages. */
+  compact?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export function SessionTitleEditor({
   sessionId,
   initialTitle,
   fallbackTitle,
+  compact = false,
 }: SessionTitleEditorProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -101,7 +104,9 @@ export function SessionTitleEditor({
           disabled={isSaving}
           maxLength={MAX_TITLE_LENGTH}
           placeholder={fallbackTitle}
-          className="w-full max-w-xl rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-3xl font-semibold text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
+          className={`w-full max-w-xl rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-semibold text-stone-900 focus:border-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100 ${
+            compact ? "text-xl" : "text-3xl"
+          }`}
         />
         <CharacterCounter id={`session-title-count-${sessionId}`} value={title} maxLength={MAX_TITLE_LENGTH} />
         {isSaving ? (
@@ -113,8 +118,14 @@ export function SessionTitleEditor({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="text-3xl font-semibold text-stone-900 dark:text-stone-100">{displayTitle}</h1>
+    <div className={`flex flex-wrap items-center ${compact ? "gap-2" : "gap-3"}`}>
+      <h1
+        className={`font-semibold text-stone-900 dark:text-stone-100 ${
+          compact ? "text-xl leading-tight" : "text-3xl"
+        }`}
+      >
+        {displayTitle}
+      </h1>
       <button
         type="button"
         onClick={() => setIsEditing(true)}
