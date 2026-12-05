@@ -15,6 +15,8 @@ import {
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
   getSynthesisPersonaDisplayName,
+  getSynthesisReportTitle,
+  synthesisExportFilename,
 } from "@/lib/synthesis-export";
 import { mergePolledSynthesisReports } from "@/lib/synthesis-merge";
 import type {
@@ -129,7 +131,7 @@ export function ResearchSynthesis({
       }
       const blob = await response.blob();
       const downloaded = downloadBlob(
-        `synthesis-report-${activeReport.id}.pdf`,
+        synthesisExportFilename(getSynthesisReportTitle(activeReport), "pdf"),
         blob,
       );
       if (!downloaded) throw new Error("The browser could not start the download.");

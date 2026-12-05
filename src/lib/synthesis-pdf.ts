@@ -1,8 +1,10 @@
 /**
  * Build a multi-page PDF for a completed group synthesis report.
  *
- * Why: Researchers share synthesis outcomes outside the app; PDF preserves branding.
- * How: PDFKit with committed Lato TTFs; synthesis flows across ~1.5-2 pages, then persona quotes.
+ * Why: Researchers share synthesis outcomes outside the app; PDF preserves branding
+ * without drowning the report in color. A prior full-width header plus un-reset
+ * fillColor after continuation labels painted continued pages orange.
+ * How: Thin accent bar + running header; black body text; PDFKit with Lato TTFs.
  */
 
 import { join } from "node:path";
@@ -10,19 +12,21 @@ import { join } from "node:path";
 import PDFDocument from "pdfkit";
 
 import { formatDateTime } from "@/lib/date-format";
-import { getSynthesisPersonaDisplayName } from "@/lib/synthesis-export";
+import {
+  getSynthesisPersonaDisplayName,
+  getSynthesisReportTitle,
+  stripLeadingMarkdownH1,
+} from "@/lib/synthesis-export";
 import type { SynthesisReportWithResponses } from "@/lib/types";
 
-/** Persona Lab palette aligned with Tailwind orange/stone usage in ResearchSynthesis. */
+/** Accent is for branding only; body copy stays black for readability. */
 const COLORS = {
   accent: "#9a3412",
   accentBright: "#ea580c",
   accentSurface: "#fff7ed",
-  text: "#1c1917",
-  muted: "#57534e",
+  text: "#000000",
   faint: "#78716c",
   border: "#e7e5e4",
-  white: "#ffffff",
 } as const;
 
 const PAGE = {
@@ -32,10 +36,11 @@ const PAGE = {
 } as const;
 
 const CONTENT_WIDTH = PAGE.width - PAGE.margin * 2;
-const FOOTER_HEIGHT = 22;
+const BRAND_BAR_HEIGHT = 6;
+const FOOTER_Y = PAGE.height - 36;
 
 function contentBottomY(): number {
-  return PAGE.height - PAGE.margin - FOOTER_HEIGHT;
+  return FOOTER_Y - 14;
 }
 
 export interface SynthesisPdfInput {
@@ -48,6 +53,11 @@ interface RegisteredFonts {
   regular: string;
   bold: string;
   black: string;
+}
+
+export interface MarkdownLine {
+  kind: "heading1" | "heading" | "body" | "spacer";
+  text: string;
 }
 
 function fontDir(): string {
@@ -77,45 +87,6 @@ function collectPdfBuffer(doc: PDFKit.PDFDocument): Promise<Buffer> {
   });
 }
 
-/** Strip common markdown markers while preserving paragraph breaks. */
-export function markdownToPlainLines(markdown: string): string[] {
-  const withoutFences = markdown.replace(/```[\s\S]*?```/g, "");
-  const lines = withoutFences.split(/\r?\n/);
-  const output: string[] = [];
-
-  for (const raw of lines) {
-    const trimmed = raw.trim();
-    if (!trimmed) {
-      if (output.length > 0 && output[output.length - 1] !== "") {
-        output.push("");
-      }
-      continue;
-    }
-
-    const heading = trimmed.match(/^#{1,6}\s+(.+)$/);
-    if (heading) {
-      output.push(heading[1].replace(/\*\*/g, "").trim());
-      continue;
-    }
-
-    const bullet = trimmed.match(/^[-*+]\s+(.+)$/);
-    if (bullet) {
-      output.push(`• ${inlineMarkdownToPlain(bullet[1])}`);
-      continue;
-    }
-
-    const ordered = trimmed.match(/^\d+\.\s+(.+)$/);
-    if (ordered) {
-      output.push(`${ordered[0].match(/^\d+/)?.[0]}. ${inlineMarkdownToPlain(ordered[1])}`);
-      continue;
-    }
-
-    output.push(inlineMarkdownToPlain(trimmed));
-  }
-
-  return output.length > 0 ? output : [""];
-}
-
 function inlineMarkdownToPlain(text: string): string {
   return text
     .replace(/\*\*(.+?)\*\*/g, "$1")
@@ -126,6 +97,59 @@ function inlineMarkdownToPlain(text: string): string {
     .trim();
 }
 
+/**
+ * Parse markdown into styled lines so PDF headings stay black and distinct.
+ */
+export function markdownToStyledLines(markdown: string): MarkdownLine[] {
+  const withoutFences = markdown.replace(/```[\s\S]*?```/g, "");
+  const lines = withoutFences.split(/\r?\n/);
+  const output: MarkdownLine[] = [];
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      if (output.length > 0 && output[output.length - 1]?.kind !== "spacer") {
+        output.push({ kind: "spacer", text: "" });
+      }
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      const level = heading[1].length;
+      output.push({
+        kind: level === 1 ? "heading1" : "heading",
+        text: inlineMarkdownToPlain(heading[2]),
+      });
+      continue;
+    }
+
+    const bullet = trimmed.match(/^[-*+]\s+(.+)$/);
+    if (bullet) {
+      output.push({ kind: "body", text: `• ${inlineMarkdownToPlain(bullet[1])}` });
+      continue;
+    }
+
+    const ordered = trimmed.match(/^(\d+)\.\s+(.+)$/);
+    if (ordered) {
+      output.push({
+        kind: "body",
+        text: `${ordered[1]}. ${inlineMarkdownToPlain(ordered[2])}`,
+      });
+      continue;
+    }
+
+    output.push({ kind: "body", text: inlineMarkdownToPlain(trimmed) });
+  }
+
+  return output.length > 0 ? output : [{ kind: "body", text: "" }];
+}
+
+/** Strip common markdown markers while preserving paragraph breaks. */
+export function markdownToPlainLines(markdown: string): string[] {
+  return markdownToStyledLines(markdown).map((line) => line.text);
+}
+
 interface DrawTextOptions {
   font: string;
   fontSize: number;
@@ -133,32 +157,54 @@ interface DrawTextOptions {
   lineGap?: number;
 }
 
+function applyTextStyle(doc: PDFKit.PDFDocument, options: DrawTextOptions): void {
+  doc.font(options.font).fontSize(options.fontSize).fillColor(options.color ?? COLORS.text);
+}
+
+function styleForLine(
+  line: MarkdownLine,
+  fonts: RegisteredFonts,
+  body: DrawTextOptions,
+): DrawTextOptions {
+  if (line.kind === "heading1") {
+    return { font: fonts.black, fontSize: 14, color: COLORS.text, lineGap: 3 };
+  }
+  if (line.kind === "heading") {
+    return { font: fonts.bold, fontSize: 12, color: COLORS.text, lineGap: 3 };
+  }
+  return body;
+}
+
 /**
- * Draw lines across pages without truncation; calls `onNewPage` to set Y after each break.
+ * Draw styled lines across pages. Re-applies fillColor after `onNewPage` so
+ * orange section labels cannot leak into body copy on continued pages.
  */
-function drawLinesFlowing(
+function drawStyledLinesFlowing(
   doc: PDFKit.PDFDocument,
-  lines: string[],
+  lines: MarkdownLine[],
   x: number,
   startY: number,
-  options: DrawTextOptions,
+  fonts: RegisteredFonts,
+  body: DrawTextOptions,
   onNewPage: () => number,
 ): number {
   let currentY = startY;
   const bottomY = contentBottomY();
 
-  doc.font(options.font).fontSize(options.fontSize).fillColor(options.color ?? COLORS.text);
-  const lineGap = options.lineGap ?? 4;
-
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const isSpacer = line === "";
+    const options = styleForLine(line, fonts, body);
+    applyTextStyle(doc, options);
+
+    const isSpacer = line.kind === "spacer";
+    const headingGap = line.kind === "heading" || line.kind === "heading1" ? 8 : 0;
+    const lineGap = options.lineGap ?? 4;
     const blockHeight = isSpacer
-      ? options.fontSize * 0.55
-      : doc.heightOfString(line, { width: CONTENT_WIDTH, lineGap });
+      ? body.fontSize * 0.55
+      : headingGap + doc.heightOfString(line.text, { width: CONTENT_WIDTH, lineGap });
 
     if (currentY + blockHeight > bottomY) {
-      doc.addPage();
+      addWhitePage(doc);
       currentY = onNewPage();
       i -= 1;
       continue;
@@ -169,8 +215,10 @@ function drawLinesFlowing(
       continue;
     }
 
-    doc.text(line, x, currentY, { width: CONTENT_WIDTH, lineGap });
-    currentY += blockHeight;
+    currentY += headingGap;
+    applyTextStyle(doc, options);
+    doc.text(line.text, x, currentY, { width: CONTENT_WIDTH, lineGap });
+    currentY += blockHeight - headingGap;
   }
 
   return currentY;
@@ -179,37 +227,122 @@ function drawLinesFlowing(
 function stampPageFooters(doc: PDFKit.PDFDocument, fonts: RegisteredFonts): void {
   const range = doc.bufferedPageRange();
   const totalPages = range.count;
-  const footerY = PAGE.height - PAGE.margin + 8;
 
   for (let index = 0; index < totalPages; index++) {
     doc.switchToPage(range.start + index);
+    // Footer sits in the bottom margin; disable auto page-break so stamping
+    // cannot create a blank extra page per real page.
+    const savedBottom = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
     doc
       .font(fonts.regular)
       .fontSize(8)
       .fillColor(COLORS.faint)
-      .text(`Page ${index + 1} of ${totalPages}`, PAGE.margin, footerY, {
+      .text(`Page ${index + 1} of ${totalPages}`, PAGE.margin, FOOTER_Y, {
         width: CONTENT_WIDTH,
         align: "right",
+        lineBreak: false,
       });
+    doc.page.margins.bottom = savedBottom;
   }
 }
 
-function drawPageHeader(
+function fillPageWhite(doc: PDFKit.PDFDocument): void {
+  doc.save();
+  doc.rect(0, 0, PAGE.width, PAGE.height).fill("#ffffff");
+  doc.restore();
+}
+
+function addWhitePage(doc: PDFKit.PDFDocument): void {
+  doc.addPage();
+  fillPageWhite(doc);
+}
+
+function drawBrandBar(doc: PDFKit.PDFDocument): void {
+  doc.save();
+  doc.rect(0, 0, PAGE.width, BRAND_BAR_HEIGHT).fill(COLORS.accent);
+  doc.restore();
+}
+
+/**
+ * Compact first-page masthead: thin accent bar, brand eyebrow, black title.
+ */
+function drawCoverHeader(
   doc: PDFKit.PDFDocument,
   fonts: RegisteredFonts,
   title: string,
-  subtitle: string,
+  metaItems: string[],
 ): number {
-  const headerHeight = 86;
-  doc.save();
-  doc.rect(0, 0, PAGE.width, headerHeight).fill(COLORS.accent);
-  doc.fillColor(COLORS.white).font(fonts.black).fontSize(22).text("Persona Lab", PAGE.margin, 26);
-  doc.font(fonts.regular).fontSize(11).text(title, PAGE.margin, 52, { width: CONTENT_WIDTH });
-  doc.font(fonts.regular).fontSize(9).fillColor("#fed7aa").text(subtitle, PAGE.margin, 68, {
-    width: CONTENT_WIDTH,
-  });
-  doc.restore();
-  return headerHeight + 20;
+  drawBrandBar(doc);
+  let y = BRAND_BAR_HEIGHT + 14;
+
+  doc
+    .font(fonts.bold)
+    .fontSize(8)
+    .fillColor(COLORS.accentBright)
+    .text("PERSONA LAB", PAGE.margin, y, {
+      width: CONTENT_WIDTH,
+      characterSpacing: 1.6,
+    });
+  y += 16;
+
+  doc.font(fonts.black).fontSize(18).fillColor(COLORS.text);
+  const titleHeight = doc.heightOfString(title, { width: CONTENT_WIDTH, lineGap: 3 });
+  doc.text(title, PAGE.margin, y, { width: CONTENT_WIDTH, lineGap: 3 });
+  y += titleHeight + 8;
+
+  doc
+    .font(fonts.regular)
+    .fontSize(9)
+    .fillColor(COLORS.faint)
+    .text(metaItems.join("   ·   "), PAGE.margin, y, { width: CONTENT_WIDTH });
+  y += 16;
+
+  doc
+    .moveTo(PAGE.margin, y)
+    .lineTo(PAGE.width - PAGE.margin, y)
+    .strokeColor(COLORS.border)
+    .lineWidth(0.6)
+    .stroke();
+
+  return y + 16;
+}
+
+/**
+ * Slim continuation header so later pages keep branding without a color block.
+ */
+function drawRunningHeader(
+  doc: PDFKit.PDFDocument,
+  fonts: RegisteredFonts,
+  label: string,
+): number {
+  drawBrandBar(doc);
+  const y = BRAND_BAR_HEIGHT + 10;
+
+  doc
+    .font(fonts.bold)
+    .fontSize(8)
+    .fillColor(COLORS.accent)
+    .text("Persona Lab", PAGE.margin, y, { width: 120 });
+  doc
+    .font(fonts.regular)
+    .fontSize(8)
+    .fillColor(COLORS.faint)
+    .text(label, PAGE.margin + 120, y, {
+      width: CONTENT_WIDTH - 120,
+      align: "right",
+      lineBreak: false,
+    });
+
+  const lineY = y + 14;
+  doc
+    .moveTo(PAGE.margin, lineY)
+    .lineTo(PAGE.width - PAGE.margin, lineY)
+    .strokeColor(COLORS.border)
+    .lineWidth(0.5)
+    .stroke();
+
+  return lineY + 14;
 }
 
 function drawSectionLabel(
@@ -227,19 +360,6 @@ function drawSectionLabel(
   return y + 16;
 }
 
-function drawMetaRow(
-  doc: PDFKit.PDFDocument,
-  fonts: RegisteredFonts,
-  items: string[],
-  x: number,
-  y: number,
-): number {
-  doc.font(fonts.regular).fontSize(9).fillColor(COLORS.faint).text(items.join("   ·   "), x, y, {
-    width: CONTENT_WIDTH,
-  });
-  return y + 18;
-}
-
 function drawQuestionBox(
   doc: PDFKit.PDFDocument,
   fonts: RegisteredFonts,
@@ -248,6 +368,7 @@ function drawQuestionBox(
   y: number,
 ): number {
   const padding = 12;
+  doc.font(fonts.regular).fontSize(11);
   const textHeight = doc.heightOfString(question, {
     width: CONTENT_WIDTH - padding * 2,
     lineGap: 3,
@@ -267,6 +388,23 @@ function drawQuestionBox(
   return y + boxHeight + 18;
 }
 
+function skipMatchingTitle(lines: MarkdownLine[], title: string): MarkdownLine[] {
+  const normalized = title.trim().toLowerCase();
+  let start = 0;
+  const first = lines[0];
+  if (
+    first &&
+    (first.kind === "heading1" || first.kind === "heading") &&
+    first.text.trim().toLowerCase() === normalized
+  ) {
+    start = 1;
+    if (lines[start]?.kind === "spacer") {
+      start += 1;
+    }
+  }
+  return lines.slice(start);
+}
+
 /**
  * Generate a PDF buffer for a completed synthesis report.
  */
@@ -275,59 +413,65 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
   const createdLabel = formatDateTime(report.created_at);
   const sessionLabel = sessionTitle?.trim() || `Session ${report.session_id}`;
   const personaCount = report.responses.length;
+  const title = getSynthesisReportTitle(report);
 
   const doc = new PDFDocument({
     size: "LETTER",
     margins: { top: PAGE.margin, bottom: PAGE.margin, left: PAGE.margin, right: PAGE.margin },
     bufferPages: true,
     info: {
-      Title: `Group Synthesis Report #${report.id}`,
+      Title: title,
       Author: "Persona Lab",
       Subject: report.question,
     },
   });
 
   const fonts = registerLatoFonts(doc);
+  fillPageWhite(doc);
   const synthesisBody: DrawTextOptions = {
     font: fonts.regular,
     fontSize: 10.5,
-    color: COLORS.muted,
+    color: COLORS.text,
     lineGap: 5,
   };
   const personaBody: DrawTextOptions = {
     font: fonts.regular,
     fontSize: 9.5,
-    color: COLORS.muted,
+    color: COLORS.text,
     lineGap: 3,
   };
 
-  let y = drawPageHeader(
-    doc,
-    fonts,
-    "Group synthesis report",
-    `Report #${report.id}  ·  ${createdLabel}`,
-  );
+  let y = drawCoverHeader(doc, fonts, title, [
+    `Report #${report.id}`,
+    createdLabel,
+    sessionLabel,
+    `${personaCount} persona${personaCount === 1 ? "" : "s"}`,
+  ]);
 
-  y = drawMetaRow(doc, fonts, [sessionLabel, `${personaCount} persona${personaCount === 1 ? "" : "s"}`], PAGE.margin, y);
   y = drawSectionLabel(doc, fonts, "Research question", PAGE.margin, y);
   y = drawQuestionBox(doc, fonts, report.question, PAGE.margin, y);
-  y = drawSectionLabel(doc, fonts, "Synthesis report", PAGE.margin, y);
 
-  const synthesisLines = markdownToPlainLines(report.report?.trim() || "No synthesis report available.");
-  y = drawLinesFlowing(doc, synthesisLines, PAGE.margin, y, synthesisBody, () =>
-    drawSectionLabel(doc, fonts, "Synthesis report (continued)", PAGE.margin, PAGE.margin),
+  const rawBody = report.report?.trim() || "No synthesis report available.";
+  const bodyWithoutTitle = stripLeadingMarkdownH1(rawBody) || rawBody;
+  const synthesisLines = skipMatchingTitle(markdownToStyledLines(bodyWithoutTitle), title);
+  y = drawStyledLinesFlowing(
+    doc,
+    synthesisLines,
+    PAGE.margin,
+    y,
+    fonts,
+    synthesisBody,
+    () => drawRunningHeader(doc, fonts, title),
   );
 
   const bottomY = contentBottomY();
   if (y > bottomY - 140) {
-    doc.addPage();
-    y = PAGE.margin;
+    addWhitePage(doc);
+    y = drawRunningHeader(doc, fonts, title);
   } else {
-    y += 28;
+    y += 24;
   }
-
-  y = drawPageHeader(doc, fonts, "Individual persona responses", report.question);
-  y = drawSectionLabel(doc, fonts, "Responses", PAGE.margin, y);
+  y = drawSectionLabel(doc, fonts, "Individual persona responses", PAGE.margin, y);
 
   const responses = [...report.responses].sort((a, b) => a.persona_id - b.persona_id);
 
@@ -336,14 +480,8 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
     const nameBand = 20;
 
     if (y + nameBand > bottomY) {
-      doc.addPage();
-      y = drawSectionLabel(
-        doc,
-        fonts,
-        "Responses (continued)",
-        PAGE.margin,
-        PAGE.margin,
-      );
+      addWhitePage(doc);
+      y = drawRunningHeader(doc, fonts, title);
     }
 
     doc
@@ -353,9 +491,15 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
       .text(name, PAGE.margin, y, { width: CONTENT_WIDTH });
     y += nameBand;
 
-    const plainLines = markdownToPlainLines(response.content.trim());
-    y = drawLinesFlowing(doc, plainLines, PAGE.margin, y, personaBody, () =>
-      drawSectionLabel(doc, fonts, "Responses (continued)", PAGE.margin, PAGE.margin),
+    const plainLines = markdownToStyledLines(response.content.trim());
+    y = drawStyledLinesFlowing(
+      doc,
+      plainLines,
+      PAGE.margin,
+      y,
+      fonts,
+      personaBody,
+      () => drawRunningHeader(doc, fonts, title),
     );
     y += 16;
   }
@@ -364,7 +508,7 @@ export async function buildSynthesisReportPdf(input: SynthesisPdfInput): Promise
     doc
       .font(fonts.regular)
       .fontSize(10)
-      .fillColor(COLORS.muted)
+      .fillColor(COLORS.text)
       .text("No individual responses recorded.", PAGE.margin, y);
   }
 

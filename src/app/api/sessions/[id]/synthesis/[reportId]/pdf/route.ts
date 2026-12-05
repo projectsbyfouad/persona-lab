@@ -2,11 +2,17 @@ import { NextResponse } from "next/server";
 
 import { getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
-import { buildSynthesisReportPdf } from "@/lib/synthesis-pdf";
 import { getSynthesisReportById } from "@/lib/synthesis";
+import {
+  contentDispositionAttachment,
+  getSynthesisReportTitle,
+  synthesisExportFilename,
+} from "@/lib/synthesis-export";
+import { buildSynthesisReportPdf } from "@/lib/synthesis-pdf";
 
 /**
- * Download a completed group synthesis report as a two-page branded PDF.
+ * Download a completed group synthesis report as a branded PDF.
+ * Filename matches the report title (the markdown H1).
  */
 export async function GET(
   _request: Request,
@@ -44,13 +50,13 @@ export async function GET(
       sessionTitle: session?.title,
     });
 
-    const filename = `synthesis-report-${reportId}.pdf`;
+    const filename = synthesisExportFilename(getSynthesisReportTitle(report), "pdf");
 
     return new NextResponse(new Uint8Array(pdf), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Disposition": contentDispositionAttachment(filename),
         "Cache-Control": "private, no-store",
       },
     });

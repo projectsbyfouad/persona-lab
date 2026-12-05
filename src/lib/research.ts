@@ -558,6 +558,8 @@ async function synthesizePersonaResponses(
     "Synthesize findings across all personas.",
     "Identify themes, agreements, disagreements, risks, and opportunities.",
     "Write clearly for a product team using markdown sections and bullet lists where helpful.",
+    // H1 is the report title for markdown export and the PDF download filename.
+    "Start with a single markdown H1 title that names this report. Do not use the research question as the title.",
     "Length target: about 1.5-2 printed pages (roughly 750-1000 words). Be substantive, not terse.",
     "Reference personas by name only — never by numeric ID.",
     "Include sections such as: Executive summary, Key themes, Agreement and divergence,",

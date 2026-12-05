@@ -48,10 +48,14 @@ import {
   formatSynthesisReportAsMarkdown,
   downloadTextFile,
   downloadBlob,
+  getSynthesisReportTitle,
+  synthesisExportFilename,
+  contentDispositionAttachment,
 } from "@/lib/synthesis-export";
 import {
   buildSynthesisReportPdf,
   markdownToPlainLines,
+  markdownToStyledLines,
 } from "@/lib/synthesis-pdf";
 import { buildChannelTurns } from "@/lib/channel-messages";
 import { getThreadBranchMessages, getThreadMessages } from "@/lib/thread-messages";
@@ -701,12 +705,23 @@ describe("synthesis-pdf", () => {
     assert.match(lines[2], /•.*Price/);
   });
 
+  it("marks H1 separately from section headings", () => {
+    const lines = markdownToStyledLines(
+      "# Pricing synthesis\n\n## Themes\n\nBody copy.",
+    );
+    assert.equal(lines[0]?.kind, "heading1");
+    assert.equal(lines[0]?.text, "Pricing synthesis");
+    assert.equal(lines[2]?.kind, "heading");
+    assert.equal(lines[4]?.kind, "body");
+  });
+
   it("builds a non-empty PDF buffer with a PDF header", async () => {
     const report: SynthesisReportWithResponses = {
       id: 42,
       session_id: 3,
       question: "Would you subscribe at $15/month?",
-      report: "## Summary\nMost personas wanted a trial first.",
+      report:
+        "# User Research Synthesis: Pricing Sensitivity\n\n## Summary\nMost personas wanted a trial first.",
       status: "completed",
       error_message: null,
       created_at: "2026-02-01T12:00:00.000Z",
@@ -729,6 +744,8 @@ describe("synthesis-pdf", () => {
     const buffer = await buildSynthesisReportPdf({ report, personaNames: names, sessionTitle: "Pricing study" });
     assert.ok(buffer.length > 500);
     assert.equal(buffer.subarray(0, 4).toString("utf8"), "%PDF");
+    const pageCount = (buffer.toString("latin1").match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
+    assert.ok(pageCount >= 1 && pageCount <= 4, `expected a compact PDF, got ${pageCount} pages`);
   });
 });
 
@@ -763,11 +780,35 @@ describe("synthesis-export", () => {
 
     const markdown = formatSynthesisReportAsMarkdown(report, names);
     assert.match(markdown, /# Group Synthesis Report #9/);
+    assert.equal(getSynthesisReportTitle(report), "Group Synthesis Report #9");
     assert.match(markdown, new RegExp(reportCreated.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.match(markdown, /Most preferred annual billing/);
     assert.match(markdown, /### Maya Lin/);
     assert.doesNotMatch(markdown, /Generation metadata/);
     assert.doesNotMatch(markdown, /temp 0\.8/);
+
+    const titled = {
+      ...report,
+      report: "# User Research Synthesis: Make-or-Break Features\n\n## Key finding\nMost preferred annual billing.",
+    };
+    const titledMarkdown = formatSynthesisReportAsMarkdown(titled, names);
+    assert.match(titledMarkdown, /^# User Research Synthesis: Make-or-Break Features/m);
+    assert.doesNotMatch(
+      titledMarkdown.split("## Synthesis Report")[1],
+      /^# User Research Synthesis/m,
+    );
+    assert.equal(
+      getSynthesisReportTitle(titled),
+      "User Research Synthesis: Make-or-Break Features",
+    );
+    assert.equal(
+      synthesisExportFilename(getSynthesisReportTitle(titled), "pdf"),
+      "User Research Synthesis - Make-or-Break Features.pdf",
+    );
+    assert.match(
+      contentDispositionAttachment("User Research Synthesis - Make-or-Break Features.pdf"),
+      /filename\*=UTF-8''User%20Research%20Synthesis%20-%20Make-or-Break%20Features\.pdf/,
+    );
 
     const csv = formatSynthesisReportAsCsv(report, names);
     assert.match(csv, /report_id,created_at,row_type/);

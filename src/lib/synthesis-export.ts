@@ -17,6 +17,57 @@ export function getSynthesisPersonaDisplayName(
   return "Unknown persona";
 }
 
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/_(.+?)_/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[(.+?)\]\([^)]+\)/g, "$1")
+    .trim();
+}
+
+/**
+ * First markdown H1 in the synthesis body, used as the document title for
+ * markdown export and the PDF filename. Falls back to a numbered label when
+ * the model omitted a title heading.
+ */
+export function getSynthesisReportTitle(
+  report: Pick<SynthesisReportWithResponses, "id" | "report">,
+): string {
+  const markdown = report.report?.trim() ?? "";
+  const heading = markdown.match(/^\s*#(?!#)\s+(.+)$/m);
+  const title = heading?.[1] ? stripInlineMarkdown(heading[1]) : "";
+  return title || `Group Synthesis Report #${report.id}`;
+}
+
+/** Drop a leading H1 so the document title is not repeated in the report body. */
+export function stripLeadingMarkdownH1(markdown: string): string {
+  return markdown.replace(/^\s*#(?!#)\s+.+\n*/, "").trimStart();
+}
+
+/**
+ * Sanitize a report title for use as a download filename (macOS/Windows-safe).
+ */
+export function synthesisExportFilename(title: string, extension: string): string {
+  const withoutColons = title.replace(/:/g, " -");
+  const withoutIllegal = withoutColons.replace(/[\u0000-\u001f<>:"/\\|?*]/g, "");
+  const collapsed = withoutIllegal.replace(/\s+/g, " ").trim();
+  const base = collapsed.slice(0, 120) || "Group Synthesis Report";
+  const ext = extension.replace(/^\./, "");
+  return `${base}.${ext}`;
+}
+
+/** RFC 5987 Content-Disposition so Unicode titles survive the download. */
+export function contentDispositionAttachment(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "'");
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
 /**
  * Format a completed synthesis report and its individual persona responses as Markdown.
  */
@@ -25,9 +76,13 @@ export function formatSynthesisReportAsMarkdown(
   personaNames: ReadonlyMap<number, string>,
 ): string {
   const createdDate = formatDateTime(report.created_at);
+  const title = getSynthesisReportTitle(report);
+  const body = report.report?.trim()
+    ? stripLeadingMarkdownH1(report.report.trim()) || "_No synthesis report available._"
+    : "_No synthesis report available._";
 
   const lines: string[] = [
-    `# Group Synthesis Report #${report.id}`,
+    `# ${title}`,
     "",
     `- **Created:** ${createdDate}`,
     `- **Status:** ${report.status}`,
@@ -38,7 +93,7 @@ export function formatSynthesisReportAsMarkdown(
     "",
     "## Synthesis Report",
     "",
-    report.report?.trim() || "_No synthesis report available._",
+    body,
     "",
     "## Individual Persona Responses",
     "",
