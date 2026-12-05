@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import type { PoolClient } from "pg";
 import type {
   CreatePersonaFolderInput,
   DeletePersonaFolderOptions,
@@ -113,24 +114,33 @@ export async function createFolder(
   }
 
   const parentId = input.parent_id ?? null;
-
-  if (parentId != null) {
-    const parent = await getFolderById(parentId);
-    if (!parent) {
-      throw new Error("Parent folder not found");
-    }
-  }
+  const client = await getPool().connect();
 
   try {
-    const result = await getPool().query<PersonaFolder>(
+    await client.query("BEGIN");
+
+    if (parentId != null) {
+      // Lock the parent so a delete of that folder waits until this insert
+      // commits and then sees the new child in its subtree.
+      const parent = await client.query<{ id: number }>(
+        `SELECT id FROM persona_folders WHERE id = $1 FOR UPDATE`,
+        [parentId],
+      );
+      if (!parent.rows[0]) {
+        throw new Error("Parent folder not found");
+      }
+    }
+
+    const result = await client.query<PersonaFolder>(
       `INSERT INTO persona_folders (name, parent_id)
        VALUES ($1, $2)
        RETURNING ${FOLDER_COLUMNS}`,
       [name, parentId],
     );
-
+    await client.query("COMMIT");
     return normalizeFolder(result.rows[0]);
   } catch (error) {
+    await client.query("ROLLBACK");
     if (
       error instanceof Error &&
       "code" in error &&
@@ -139,6 +149,8 @@ export async function createFolder(
       throw new Error("A folder with this name already exists here");
     }
     throw error;
+  } finally {
+    client.release();
   }
 }
 
@@ -190,8 +202,11 @@ export async function updateFolder(
  * Why: Delete and persona moves operate on the whole subtree, not one row.
  * How: Recursive CTE walks parent_id links downward from the target folder.
  */
-async function getFolderSubtreeIds(folderId: number): Promise<number[]> {
-  const result = await getPool().query<{ id: number }>(
+async function getFolderSubtreeIds(
+  folderId: number,
+  executor: Pick<PoolClient, "query"> = getPool(),
+): Promise<number[]> {
+  const result = await executor.query<{ id: number }>(
     `WITH RECURSIVE subtree AS (
        SELECT id
        FROM persona_folders
@@ -220,16 +235,39 @@ export async function deleteFolder(
   folderId: number,
   options: DeletePersonaFolderOptions = { deletePersonas: false },
 ): Promise<boolean> {
-  const folder = await getFolderById(folderId);
-  if (!folder) {
-    return false;
-  }
-
-  const subtreeIds = await getFolderSubtreeIds(folderId);
   const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
+    const folderResult = await client.query<PersonaFolder>(
+      `SELECT ${FOLDER_COLUMNS}
+       FROM persona_folders
+       WHERE id = $1
+       FOR UPDATE`,
+      [folderId],
+    );
+    const folder = folderResult.rows[0]
+      ? normalizeFolder(folderResult.rows[0])
+      : null;
+    if (!folder) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+
+    // Re-read after locking until no new child can appear. Inserts lock the
+    // parent FOR UPDATE, so once every known folder is locked the subtree is stable.
+    let subtreeIds = await getFolderSubtreeIds(folderId, client);
+    for (;;) {
+      await client.query(
+        `SELECT id FROM persona_folders WHERE id = ANY($1::bigint[]) FOR UPDATE`,
+        [subtreeIds],
+      );
+      const lockedIds = await getFolderSubtreeIds(folderId, client);
+      const sameSize = lockedIds.length === subtreeIds.length;
+      const sameMembers = lockedIds.every((id) => subtreeIds.includes(id));
+      subtreeIds = lockedIds;
+      if (sameSize && sameMembers) break;
+    }
 
     if (options.deletePersonas) {
       await client.query(

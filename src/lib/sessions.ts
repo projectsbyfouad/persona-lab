@@ -1,5 +1,5 @@
 import { getPool } from "@/lib/db";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type {
   CreateSessionInput,
   ListSessionsOptions,
@@ -8,6 +8,7 @@ import type {
   SessionWithDetails,
   UpdateSessionInput,
 } from "@/lib/types";
+import { buildPersonaTurnHistory } from "@/lib/turn-history";
 
 const SESSION_COLUMNS = `id, title, topic, summary, status, created_at, updated_at`;
 const SESSION_LIST_COLUMNS = `${SESSION_COLUMNS}, (SELECT COUNT(*)::int FROM session_personas sp WHERE sp.session_id = research_sessions.id) AS persona_count`;
@@ -152,14 +153,21 @@ export async function getSessionById(
 /**
  * Lightweight session + recent thread history loader for chat turns.
  *
- * Why: Avoids loading every message across every persona three times per chat turn.
- * How: Fetches the session row, linked persona IDs, and only the last N messages
- * for the target persona thread(s) in parallel.
+ * Why: Avoids loading unrelated sessions, and channel prompts need broadcast
+ * questions that are stored with a null persona id.
+ * How: Reads the session, its persona ids, and candidate messages, then
+ * buildPersonaTurnHistory keeps the last N lines for each persona. Pool reads
+ * run in parallel; a transaction client runs them one at a time.
  */
 export interface SessionTurnContextOptions {
   historyLimit?: number;
   /** When set, load history for this thread branch instead of the main channel. */
   threadRootId?: number | null;
+  /**
+   * Broadcast user message this turn is answering. Excluded from history so the
+   * prompt does not repeat it, and newer broadcasts are excluded too.
+   */
+  beforeMessageId?: number | null;
 }
 
 export async function getSessionTurnContext(
@@ -177,60 +185,35 @@ export async function getSessionTurnContext(
   const historyLimit =
     resolvedOptions.historyLimit ?? DEFAULT_THREAD_HISTORY_LIMIT;
   const threadRootId = resolvedOptions.threadRootId ?? null;
+  const beforeMessageId = resolvedOptions.beforeMessageId ?? null;
 
-  const [sessionResult, personaIdsResult, historyResult] = await Promise.all([
-    executor.query<ResearchSession>(
-      `SELECT ${SESSION_COLUMNS} FROM research_sessions WHERE id = $1`,
-      [sessionId],
-    ),
-    executor.query<{ persona_id: number }>(
-      `SELECT persona_id
-       FROM session_personas
-       WHERE session_id = $1
-       ORDER BY persona_id ASC`,
-      [sessionId],
-    ),
-    personaIds.length > 0
-      ? executor.query<Message>(
-          `SELECT ${MESSAGE_COLUMNS}
-           FROM (
-             SELECT ${MESSAGE_COLUMNS},
-                    ROW_NUMBER() OVER (
-                      PARTITION BY persona_id
-                      ORDER BY created_at DESC, id DESC
-                    ) AS rn
-             FROM messages
-             WHERE session_id = $1
-               AND persona_id = ANY($2::bigint[])
-               AND role IN ('user', 'persona')
-               AND (
-                 ($4::bigint IS NULL AND thread_root_id IS NULL)
-                 OR thread_root_id = $4
-                 OR ($4::bigint IS NOT NULL AND id = $4)
-               )
-           ) ranked
-           WHERE rn <= $3
-           ORDER BY created_at ASC, id ASC`,
-          [sessionId, personaIds, historyLimit, threadRootId],
-        )
-      : Promise.resolve({ rows: [] as Message[] }),
-  ]);
+  // A pool can run these reads concurrently. A transaction client cannot —
+  // node-pg allows one query at a time per client, and overlapping queries
+  // corrupt the connection.
+  const [sessionResult, personaIdsResult, historyResult] =
+    await queryTurnContext(
+      executor,
+      sessionId,
+      personaIds,
+      threadRootId,
+    );
 
   const session = sessionResult.rows[0];
   if (!session) {
     return null;
   }
 
+  const normalizedHistory = historyResult.rows.map(normalizeMessage);
   const historyByPersonaId = new Map<number, Message[]>();
-  for (const row of historyResult.rows) {
-    const message = normalizeMessage(row);
-    const pid = message.persona_id != null ? Number(message.persona_id) : null;
-    if (pid == null) {
-      continue;
-    }
-    const existing = historyByPersonaId.get(pid) ?? [];
-    existing.push(message);
-    historyByPersonaId.set(pid, existing);
+  for (const personaId of personaIds) {
+    historyByPersonaId.set(
+      personaId,
+      buildPersonaTurnHistory(normalizedHistory, personaId, {
+        threadRootId,
+        beforeMessageId,
+        limit: historyLimit,
+      }),
+    );
   }
 
   return {
@@ -240,6 +223,70 @@ export async function getSessionTurnContext(
     ),
     historyByPersonaId,
   };
+}
+
+type QueryExecutor = Pick<PoolClient, "query">;
+
+function executorSupportsConcurrentQueries(
+  executor: QueryExecutor,
+): executor is Pool {
+  return "totalCount" in executor;
+}
+
+/**
+ * Load the three turn-context reads, in parallel only when the executor is a pool.
+ */
+async function queryTurnContext(
+  executor: QueryExecutor,
+  sessionId: number,
+  personaIds: number[],
+  threadRootId: number | null,
+) {
+  const loadSession = () =>
+    executor.query<ResearchSession>(
+      `SELECT ${SESSION_COLUMNS} FROM research_sessions WHERE id = $1`,
+      [sessionId],
+    );
+  const loadPersonas = () =>
+    executor.query<{ persona_id: number }>(
+      `SELECT persona_id
+       FROM session_personas
+       WHERE session_id = $1
+       ORDER BY persona_id ASC`,
+      [sessionId],
+    );
+  const loadHistory = () =>
+    personaIds.length > 0
+      ? executor.query<Message>(
+          `SELECT ${MESSAGE_COLUMNS}
+           FROM messages
+           WHERE session_id = $1
+             AND role IN ('user', 'persona')
+             AND (
+               persona_id = ANY($2::bigint[])
+               OR (
+                 role = 'user'
+                 AND persona_id IS NULL
+                 AND thread_root_id IS NULL
+               )
+               OR (
+                 $3::bigint IS NOT NULL
+                 AND (id = $3 OR thread_root_id = $3)
+               )
+             )
+           ORDER BY created_at ASC, id ASC`,
+          [sessionId, personaIds, threadRootId],
+        )
+      : Promise.resolve({ rows: [] as Message[] });
+
+  if (executorSupportsConcurrentQueries(executor)) {
+    return Promise.all([loadSession(), loadPersonas(), loadHistory()]);
+  }
+
+  const sessionResult = await loadSession();
+  const personaIdsResult = await loadPersonas();
+  const historyResult = await loadHistory();
+  return [sessionResult, personaIdsResult, historyResult] as const;
 }
 
 /**
@@ -440,6 +487,47 @@ export async function insertChannelBroadcastUserMessage(
   return normalizeMessage(userResult.rows[0]);
 }
 
+/**
+ * Remove a channel broadcast and any replies already stored under it.
+ *
+ * Why: The shared user row is committed before persona calls finish. If those
+ * calls fail, leaving the question (or a subset of replies) makes the client
+ * think the send failed while the database kept a partial turn.
+ * How: Deletes child replies first so the parent FK does not null them out,
+ * then deletes the broadcast user row.
+ */
+export async function deleteChannelBroadcastTurn(
+  sessionId: number,
+  userMessageId: number,
+): Promise<void> {
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `DELETE FROM messages
+       WHERE session_id = $1
+         AND parent_message_id = $2
+         AND thread_root_id IS NULL`,
+      [sessionId, userMessageId],
+    );
+    await client.query(
+      `DELETE FROM messages
+       WHERE session_id = $1
+         AND id = $2
+         AND role = 'user'
+         AND persona_id IS NULL`,
+      [sessionId, userMessageId],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 /** Insert one persona reply under an existing channel broadcast user message. */
 export async function insertPersonaReplyInTransaction(
   client: PoolClient,
@@ -526,6 +614,8 @@ export async function updateSession(
     return result.rows[0] ?? null;
   }
 
+  fields.push("updated_at = NOW()");
+
   const result = await getPool().query<ResearchSession>(
     `UPDATE research_sessions
      SET ${fields.join(", ")}
@@ -551,24 +641,31 @@ export async function deleteSession(sessionId: number): Promise<boolean> {
 
 /**
  * Link additional personas to an existing research session.
+ *
+ * Why: Membership changes must not interleave with a removal that is deciding
+ * whether the session would be left empty.
+ * How: Locks the session row, then inserts links idempotently.
  */
 export async function addSessionPersonas(
   sessionId: number,
   personaIds: number[],
 ): Promise<SessionWithDetails | null> {
-  const session = await getSessionById(sessionId);
-  if (!session) {
-    return null;
-  }
-
   if (personaIds.length === 0) {
-    return session;
+    return getSessionById(sessionId);
   }
 
   const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
+    const locked = await client.query<{ id: number }>(
+      `SELECT id FROM research_sessions WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    if (!locked.rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
 
     for (const personaId of personaIds) {
       await client.query(
@@ -596,40 +693,54 @@ export async function addSessionPersonas(
 
 /**
  * Unlink personas from an existing research session.
+ *
+ * Why: Two overlapping removals can each observe the other persona still
+ * present and together delete every participant.
+ * How: Locks the session and its membership rows, then rejects the write when
+ * the locked set would become empty.
  */
 export async function removeSessionPersonas(
   sessionId: number,
   personaIds: number[],
 ): Promise<SessionWithDetails | null> {
-  const session = await getSessionById(sessionId);
-  if (!session) {
-    return null;
-  }
-
   if (personaIds.length === 0) {
-    return session;
-  }
-
-  const remainingCount = session.persona_ids.filter(
-    (id) => !personaIds.includes(id),
-  ).length;
-
-  if (remainingCount === 0) {
-    throw new Error("A session must include at least one persona");
+    return getSessionById(sessionId);
   }
 
   const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
-
-    for (const personaId of personaIds) {
-      await client.query(
-        `DELETE FROM session_personas
-         WHERE session_id = $1 AND persona_id = $2`,
-        [sessionId, personaId],
-      );
+    const locked = await client.query<{ id: number }>(
+      `SELECT id FROM research_sessions WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    if (!locked.rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
     }
+
+    const membership = await client.query<{ persona_id: number }>(
+      `SELECT persona_id
+       FROM session_personas
+       WHERE session_id = $1
+       FOR UPDATE`,
+      [sessionId],
+    );
+    const currentIds = membership.rows.map((row) => Number(row.persona_id));
+    const removeIds = new Set(personaIds);
+    const remainingCount = currentIds.filter((id) => !removeIds.has(id)).length;
+
+    if (currentIds.length > 0 && remainingCount === 0) {
+      throw new Error("A session must include at least one persona");
+    }
+
+    await client.query(
+      `DELETE FROM session_personas
+       WHERE session_id = $1
+         AND persona_id = ANY($2::bigint[])`,
+      [sessionId, personaIds],
+    );
 
     await client.query(
       `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,

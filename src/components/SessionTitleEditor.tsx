@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconPencil } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 
@@ -35,13 +35,24 @@ export function SessionTitleEditor({
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savedTitleRef = useRef(initialTitle ?? "");
+  const saveInFlightRef = useRef(false);
+  const cancelEditRef = useRef(false);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
 
   const displayTitle = title.trim() || fallbackTitle;
 
+  useEffect(() => {
+    if (isEditingRef.current || saveInFlightRef.current) return;
+    const nextTitle = initialTitle ?? "";
+    savedTitleRef.current = nextTitle;
+    setTitle(nextTitle);
+  }, [initialTitle]);
+
   async function saveTitle(nextTitle: string) {
-    if (isSaving) return;
+    if (saveInFlightRef.current) return;
     const trimmed = nextTitle.trim();
-    const previousTitle = title;
 
     if (!trimmed) {
       setError("Session name cannot be empty.");
@@ -49,6 +60,15 @@ export function SessionTitleEditor({
       return;
     }
 
+    if (trimmed === savedTitleRef.current.trim()) {
+      cancelEditRef.current = true;
+      setTitle(savedTitleRef.current);
+      setIsEditing(false);
+      setError(null);
+      return;
+    }
+
+    saveInFlightRef.current = true;
     setIsSaving(true);
     setError(null);
 
@@ -64,18 +84,24 @@ export function SessionTitleEditor({
         throw new Error(data.error ?? "Failed to rename session");
       }
 
-      setTitle(data.session.title ?? "");
+      const savedTitle = data.session.title ?? "";
+      savedTitleRef.current = savedTitle;
+      setTitle(savedTitle);
+      cancelEditRef.current = true;
+      setIsEditing(false);
       showToast("Session title saved.", "success");
       router.refresh();
     } catch (saveError) {
-      setTitle(previousTitle);
+      setTitle(savedTitleRef.current);
+      cancelEditRef.current = true;
+      setIsEditing(false);
       setError(
         saveError instanceof Error ? saveError.message : "Something went wrong",
       );
       showToast(saveError instanceof Error ? saveError.message : "Failed to save title.", "error");
     } finally {
+      saveInFlightRef.current = false;
       setIsSaving(false);
-      setIsEditing(false);
     }
   }
 
@@ -89,15 +115,23 @@ export function SessionTitleEditor({
           aria-describedby={`session-title-count-${sessionId}`}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => saveTitle(title)}
+          onBlur={() => {
+            if (cancelEditRef.current) {
+              cancelEditRef.current = false;
+              return;
+            }
+            void saveTitle(title);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
               void saveTitle(title);
             }
             if (event.key === "Escape") {
+              cancelEditRef.current = true;
+              setError(null);
+              setTitle(savedTitleRef.current);
               setIsEditing(false);
-              setTitle(initialTitle ?? "");
             }
           }}
           autoFocus
@@ -128,7 +162,10 @@ export function SessionTitleEditor({
       </h1>
       <button
         type="button"
-        onClick={() => setIsEditing(true)}
+        onClick={() => {
+          setError(null);
+          setIsEditing(true);
+        }}
         disabled={isSaving}
         className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
       >

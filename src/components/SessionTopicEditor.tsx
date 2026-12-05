@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconPencil } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 
@@ -34,14 +34,33 @@ export function SessionTopicEditor({
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savedTopicRef = useRef(initialTopic ?? "");
+  const saveInFlightRef = useRef(false);
+  const cancelEditRef = useRef(false);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
 
   const displayTopic = topic.trim() || "No topic set for this session.";
 
-  async function saveTopic(nextTopic: string) {
-    if (isSaving) return;
-    const trimmed = nextTopic.trim();
-    const previousTopic = topic;
+  useEffect(() => {
+    if (isEditingRef.current || saveInFlightRef.current) return;
+    const nextTopic = initialTopic ?? "";
+    savedTopicRef.current = nextTopic;
+    setTopic(nextTopic);
+  }, [initialTopic]);
 
+  async function saveTopic(nextTopic: string) {
+    if (saveInFlightRef.current) return;
+    const trimmed = nextTopic.trim();
+    if (trimmed === savedTopicRef.current.trim()) {
+      cancelEditRef.current = true;
+      setTopic(savedTopicRef.current);
+      setIsEditing(false);
+      setError(null);
+      return;
+    }
+
+    saveInFlightRef.current = true;
     setIsSaving(true);
     setError(null);
 
@@ -57,18 +76,24 @@ export function SessionTopicEditor({
         throw new Error(data.error ?? "Failed to update topic");
       }
 
-      setTopic(data.session.topic ?? "");
+      const savedTopic = data.session.topic ?? "";
+      savedTopicRef.current = savedTopic;
+      setTopic(savedTopic);
+      cancelEditRef.current = true;
+      setIsEditing(false);
       showToast("Research topic saved.", "success");
       router.refresh();
     } catch (saveError) {
-      setTopic(previousTopic);
+      setTopic(savedTopicRef.current);
+      cancelEditRef.current = true;
+      setIsEditing(false);
       setError(
         saveError instanceof Error ? saveError.message : "Something went wrong",
       );
       showToast(saveError instanceof Error ? saveError.message : "Failed to save topic.", "error");
     } finally {
+      saveInFlightRef.current = false;
       setIsSaving(false);
-      setIsEditing(false);
     }
   }
 
@@ -82,15 +107,23 @@ export function SessionTopicEditor({
           id={`session-topic-${sessionId}`}
           value={topic}
           onChange={(event) => setTopic(event.target.value)}
-          onBlur={() => saveTopic(topic)}
+          onBlur={() => {
+            if (cancelEditRef.current) {
+              cancelEditRef.current = false;
+              return;
+            }
+            void saveTopic(topic);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
               event.preventDefault();
               void saveTopic(topic);
             }
             if (event.key === "Escape") {
+              cancelEditRef.current = true;
+              setError(null);
+              setTopic(savedTopicRef.current);
               setIsEditing(false);
-              setTopic(initialTopic ?? "");
             }
           }}
           autoFocus
@@ -128,7 +161,10 @@ export function SessionTopicEditor({
       </p>
       <button
         type="button"
-        onClick={() => setIsEditing(true)}
+        onClick={() => {
+          setError(null);
+          setIsEditing(true);
+        }}
         disabled={isSaving}
         className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-400 dark:hover:border-stone-500 dark:hover:text-stone-200"
       >

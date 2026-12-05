@@ -38,7 +38,11 @@ import {
   buildPersonaLibrarySearchParams,
   parsePersonaLibrarySearchParams,
 } from "@/lib/persona-url-state";
-import { synthesisReportNeedsProcessing } from "@/lib/synthesis";
+import {
+  mergePolledSynthesisReports,
+  synthesisReportNeedsProcessing,
+} from "@/lib/synthesis";
+import { buildPersonaTurnHistory } from "@/lib/turn-history";
 import {
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
@@ -722,5 +726,168 @@ describe("synthesis-export", () => {
     );
     assert.match(csv, /test-model,0\.8,120,35/);
     assert.match(csv, /"No, ""\$15"" is too steep\."/);
+  });
+});
+
+function chatMessage(
+  partial: Partial<Message> & Pick<Message, "id" | "role" | "content">,
+): Message {
+  return {
+    session_id: 1,
+    persona_id: null,
+    parent_message_id: null,
+    thread_root_id: null,
+    created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, partial.id)).toISOString(),
+    ...partial,
+  };
+}
+
+describe("buildPersonaTurnHistory", () => {
+  it("includes earlier broadcast questions and hides the one being answered", () => {
+    const messages = [
+      chatMessage({ id: 10, role: "user", content: "First question" }),
+      chatMessage({
+        id: 11,
+        role: "persona",
+        persona_id: 1,
+        parent_message_id: 10,
+        content: "First answer",
+      }),
+      chatMessage({
+        id: 12,
+        role: "persona",
+        persona_id: 2,
+        parent_message_id: 10,
+        content: "Other persona",
+      }),
+      chatMessage({ id: 13, role: "user", content: "Second question" }),
+      chatMessage({ id: 14, role: "user", content: "Later question" }),
+      chatMessage({
+        id: 15,
+        role: "persona",
+        persona_id: 1,
+        parent_message_id: 14,
+        content: "Later answer",
+      }),
+    ];
+
+    const history = buildPersonaTurnHistory(messages, 1, { beforeMessageId: 13 });
+    assert.deepEqual(
+      history.map((message) => message.id),
+      [10, 11],
+    );
+  });
+
+  it("hides an unanswered broadcast from a turn that is not answering it", () => {
+    const messages = [
+      chatMessage({
+        id: 1,
+        role: "user",
+        persona_id: 1,
+        content: "Direct question",
+      }),
+      chatMessage({
+        id: 2,
+        role: "persona",
+        persona_id: 1,
+        parent_message_id: 1,
+        content: "Direct answer",
+      }),
+      chatMessage({ id: 3, role: "user", content: "In-flight broadcast" }),
+    ];
+
+    const history = buildPersonaTurnHistory(messages, 1);
+    assert.deepEqual(
+      history.map((message) => message.id),
+      [1, 2],
+    );
+  });
+
+  it("keeps a thread branch separate from the channel", () => {
+    const messages = [
+      chatMessage({
+        id: 5,
+        role: "persona",
+        persona_id: 1,
+        content: "Channel reply",
+      }),
+      chatMessage({
+        id: 6,
+        role: "user",
+        persona_id: 1,
+        thread_root_id: 5,
+        parent_message_id: 5,
+        content: "Thread question",
+      }),
+      chatMessage({
+        id: 7,
+        role: "persona",
+        persona_id: 1,
+        thread_root_id: 5,
+        parent_message_id: 6,
+        content: "Thread answer",
+      }),
+    ];
+
+    const history = buildPersonaTurnHistory(messages, 1, { threadRootId: 5 });
+    assert.deepEqual(
+      history.map((message) => message.id),
+      [5, 6, 7],
+    );
+  });
+
+  it("keeps only the newest messages when history is limited", () => {
+    const messages = [1, 2, 3].map((id) =>
+      chatMessage({
+        id,
+        role: id % 2 === 0 ? "persona" : "user",
+        persona_id: 1,
+        content: `Line ${id}`,
+      }),
+    );
+
+    const history = buildPersonaTurnHistory(messages, 1, { limit: 2 });
+    assert.deepEqual(
+      history.map((message) => message.content),
+      ["Line 2", "Line 3"],
+    );
+  });
+});
+
+describe("mergePolledSynthesisReports", () => {
+  function report(
+    id: number,
+    status: SynthesisReport["status"],
+  ): SynthesisReportWithResponses {
+    return {
+      id,
+      session_id: 1,
+      question: `Question ${id}`,
+      report: null,
+      status,
+      error_message: null,
+      created_at: new Date(Date.UTC(2026, 0, id)).toISOString(),
+      updated_at: new Date(Date.UTC(2026, 0, id)).toISOString(),
+      responses: [],
+    };
+  }
+
+  it("keeps a local in-progress report the poll snapshot has not seen yet", () => {
+    const merged = mergePolledSynthesisReports(
+      [report(2, "pending"), report(1, "completed")],
+      [report(1, "completed")],
+    );
+    assert.deepEqual(
+      merged.map((item) => item.id),
+      [2, 1],
+    );
+  });
+
+  it("prefers the polled copy once the server returns that report", () => {
+    const merged = mergePolledSynthesisReports(
+      [report(2, "pending")],
+      [report(2, "processing")],
+    );
+    assert.equal(merged[0]?.status, "processing");
   });
 });

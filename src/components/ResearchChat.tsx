@@ -31,6 +31,25 @@ const CHAT_RETRY_COUNT = 3;
 const INITIAL_RETRY_BACKOFF_BUDGET_MS = 8 * 1000;
 const CHAT_REQUEST_TIMEOUT_BUFFER_MS = 10 * 1000;
 
+/**
+ * Reload persisted chat lines after a send whose HTTP response never arrived.
+ *
+ * Why: The browser can time out while the server is still writing the turn.
+ * Dropping the optimistic bubble then hides a message that was actually saved.
+ */
+async function loadSessionMessages(sessionId: number): Promise<Message[] | null> {
+  try {
+    const response = await fetch(`/api/sessions/${sessionId}`);
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      session?: { messages?: Message[] };
+    };
+    return data.session?.messages ?? null;
+  } catch {
+    return null;
+  }
+}
+
 interface ResearchChatProps {
   sessionId: number;
   personas: PersonaWithAttributes[];
@@ -65,6 +84,7 @@ export function ResearchChat({
   const channelScrollRef = useRef<HTMLDivElement>(null);
   const threadScrollRef = useRef<HTMLDivElement>(null);
   const previousThreadRootRef = useRef<number | null>(null);
+  const sendInFlightRef = useRef(false);
 
   const profilePersona = useMemo(
     () =>
@@ -180,9 +200,10 @@ export function ResearchChat({
   }: ResearchChatSendPayload) {
     const question = input.trim();
     const uniquePersonaIds = Array.from(new Set(personaIds));
-    if (!question || isSending || uniquePersonaIds.length === 0) {
+    if (!question || sendInFlightRef.current || uniquePersonaIds.length === 0) {
       return;
     }
+    sendInFlightRef.current = true;
 
     const inThread = threadRootId != null && threadRootId > 0;
     const isBroadcast = !inThread && uniquePersonaIds.length > 1;
@@ -228,8 +249,9 @@ export function ResearchChat({
 
     const optimisticIds = new Set(optimisticMessages.map((msg) => msg.id));
 
+    const startedAt = Date.now();
     setIsSending(true);
-    setSendingStartedAt(Date.now());
+    setSendingStartedAt(startedAt);
     setPendingPersonaIds(uniquePersonaIds);
     setError(null);
     setInput("");
@@ -289,19 +311,38 @@ export function ResearchChat({
         );
       }
     } catch (submitError) {
-      setMessages((current) =>
-        current.filter((message) => !optimisticIds.has(message.id)),
-      );
-      setInput((current) => (current ? current : question));
-      const failureMessage =
-        submitError instanceof DOMException && submitError.name === "TimeoutError"
-          ? "The chat request timed out after five minutes. Check this thread before retrying in case the reply completed."
-          : submitError instanceof Error
-            ? submitError.message
-            : "Something went wrong";
+      const timedOut =
+        submitError instanceof DOMException && submitError.name === "TimeoutError";
+      const lostResponse = timedOut || submitError instanceof TypeError;
+      const serverMessages = await loadSessionMessages(sessionId);
+      const questionLanded =
+        serverMessages?.some(
+          (message) =>
+            message.role === "user" &&
+            message.content === question &&
+            Date.parse(message.created_at) >= startedAt - 2_000,
+        ) ?? false;
+
+      if (serverMessages && questionLanded) {
+        setMessages(serverMessages);
+      } else if (!lostResponse) {
+        setMessages((current) =>
+          current.filter((message) => !optimisticIds.has(message.id)),
+        );
+        setInput((current) => (current ? current : question));
+      }
+
+      const failureMessage = timedOut
+        ? questionLanded
+          ? "The request timed out, but your message was saved. Refresh if replies are still missing before sending again."
+          : "The chat request timed out after five minutes. Refresh before sending again in case the reply completed."
+        : submitError instanceof Error
+          ? submitError.message
+          : "Something went wrong";
       setError(failureMessage);
       showToast(failureMessage, "error");
     } finally {
+      sendInFlightRef.current = false;
       setIsSending(false);
       setSendingStartedAt(null);
       setPendingPersonaIds([]);

@@ -14,6 +14,7 @@ import {
   formatSynthesisReportAsCsv,
   formatSynthesisReportAsMarkdown,
 } from "@/lib/synthesis-export";
+import { mergePolledSynthesisReports } from "@/lib/synthesis";
 import type {
   PersonaWithAttributes,
   SynthesisReportStatus,
@@ -74,6 +75,8 @@ export function ResearchSynthesis({
   const previousStatusByIdRef = useRef<Map<number, SynthesisReportStatus>>(
     new Map(initialReports.map((report) => [report.id, report.status])),
   );
+  const pollRequestRef = useRef(0);
+  const submitInFlightRef = useRef(false);
 
   const hasInProgressReports = useMemo(
     () => reports.some((report) => isInProgress(report.status)),
@@ -159,16 +162,24 @@ export function ResearchSynthesis({
     let cancelled = false;
 
     async function pollReports() {
+      const requestId = ++pollRequestRef.current;
       try {
         const response = await fetch(`/api/sessions/${sessionId}/synthesis`);
         const data = await response.json();
 
-        if (!response.ok || cancelled) {
+        if (
+          !response.ok ||
+          cancelled ||
+          requestId !== pollRequestRef.current ||
+          !Array.isArray(data.reports)
+        ) {
           return;
         }
 
         const nextReports = data.reports as SynthesisReportWithResponses[];
-        setReports(nextReports);
+        setReports((current) =>
+          mergePolledSynthesisReports(current, nextReports),
+        );
       } catch (pollError) {
         console.error("Failed to poll synthesis reports:", pollError);
       }
@@ -199,10 +210,11 @@ export function ResearchSynthesis({
     event.preventDefault();
 
     const trimmedQuestion = question.trim();
-    if (!trimmedQuestion || isSubmitting) {
+    if (!trimmedQuestion || submitInFlightRef.current) {
       return;
     }
 
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
     setError(null);
 
@@ -229,6 +241,7 @@ export function ResearchSynthesis({
       setError(message);
       showToast(message, "error");
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }

@@ -8,6 +8,7 @@ import {
   getPersonasByIds,
 } from "@/lib/personas";
 import {
+  deleteChannelBroadcastTurn,
   getSessionMessageById,
   getSessionTurnContext,
   insertChannelBroadcastUserMessage,
@@ -22,6 +23,7 @@ import {
   failSynthesisReport,
   getSynthesisReportById,
   saveSynthesisResponse,
+  SynthesisClaimLostError,
 } from "@/lib/synthesis";
 import type {
   ChatResult,
@@ -130,65 +132,83 @@ export async function runMultiPersonaResearchTurn(
     );
   }
 
-  const turnPairs = await mapWithConcurrency(
-    uniquePersonaIds,
-    AI_CONCURRENCY_LIMIT,
-    async (personaId) => {
-      const persona = personaById.get(personaId)!;
-      return withSessionPersonaLock(sessionId, personaId, async (client) => {
-        const latestContext = await getSessionTurnContext(
-          sessionId,
-          [personaId],
-          { threadRootId },
-          client,
-        );
-        if (!latestContext) throw new Error("Session not found");
-        if (!latestContext.sessionPersonaIds.includes(personaId)) {
-          throw new Error("Persona is not part of this session");
-        }
-        const threadHistory =
-          latestContext.historyByPersonaId.get(personaId) ?? [];
-        const simulated = await simulatePersonaResponseWithMetadata(
-          persona,
-          userQuestion,
-          latestContext.session.topic,
-          threadHistory,
-        );
+  let turnPairs: Array<{ userMessage: Message; personaMessage: Message }>;
+  try {
+    turnPairs = await mapWithConcurrency(
+      uniquePersonaIds,
+      AI_CONCURRENCY_LIMIT,
+      async (personaId) => {
+        const persona = personaById.get(personaId)!;
+        return withSessionPersonaLock(sessionId, personaId, async (client) => {
+          const latestContext = await getSessionTurnContext(
+            sessionId,
+            [personaId],
+            {
+              threadRootId,
+              beforeMessageId: broadcastUserMessage?.id ?? null,
+            },
+            client,
+          );
+          if (!latestContext) throw new Error("Session not found");
+          if (!latestContext.sessionPersonaIds.includes(personaId)) {
+            throw new Error("Persona is not part of this session");
+          }
+          const threadHistory =
+            latestContext.historyByPersonaId.get(personaId) ?? [];
+          const simulated = await simulatePersonaResponseWithMetadata(
+            persona,
+            userQuestion,
+            latestContext.session.topic,
+            threadHistory,
+          );
 
-        if (isChannelBroadcast && broadcastUserMessage) {
-          const personaMessage = await insertPersonaReplyInTransaction(client, {
+          if (isChannelBroadcast && broadcastUserMessage) {
+            const personaMessage = await insertPersonaReplyInTransaction(client, {
+              sessionId,
+              personaId: persona.id,
+              parentMessageId: broadcastUserMessage.id,
+              personaContent: simulated.content,
+              model: simulated.model,
+              temperature: simulated.temperature,
+              promptVersion: PERSONA_CHAT_PROMPT_VERSION,
+              inputTokens: simulated.inputTokens,
+              outputTokens: simulated.outputTokens,
+            });
+            return {
+              userMessage: broadcastUserMessage,
+              personaMessage,
+            };
+          }
+
+          return insertChatTurnPairInTransaction(client, {
             sessionId,
             personaId: persona.id,
-            parentMessageId: broadcastUserMessage.id,
+            userContent: userQuestion,
             personaContent: simulated.content,
             model: simulated.model,
             temperature: simulated.temperature,
             promptVersion: PERSONA_CHAT_PROMPT_VERSION,
             inputTokens: simulated.inputTokens,
             outputTokens: simulated.outputTokens,
+            threadRootId,
+            parentMessageId: threadRootId,
           });
-          return {
-            userMessage: broadcastUserMessage,
-            personaMessage,
-          };
-        }
-
-        return insertChatTurnPairInTransaction(client, {
-          sessionId,
-          personaId: persona.id,
-          userContent: userQuestion,
-          personaContent: simulated.content,
-          model: simulated.model,
-          temperature: simulated.temperature,
-          promptVersion: PERSONA_CHAT_PROMPT_VERSION,
-          inputTokens: simulated.inputTokens,
-          outputTokens: simulated.outputTokens,
-          threadRootId,
-          parentMessageId: threadRootId,
         });
-      });
-    },
-  );
+      },
+    );
+  } catch (error) {
+    if (broadcastUserMessage) {
+      try {
+        await deleteChannelBroadcastTurn(sessionId, broadcastUserMessage.id);
+      } catch (cleanupError) {
+        console.error(
+          "Failed to roll back channel broadcast after chat error:",
+          cleanupError,
+        );
+      }
+    }
+    throw error;
+  }
 
   const userMessages = isChannelBroadcast
     ? broadcastUserMessage
@@ -350,9 +370,22 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
       elapsedMs: Date.now() - startedAt,
     });
   } catch (error) {
+    if (error instanceof SynthesisClaimLostError) {
+      console.info("[synthesis] stopped after another worker took the report", {
+        reportId,
+      });
+      return;
+    }
     const message =
       error instanceof Error ? error.message : "Failed to run group synthesis";
-    await failSynthesisReport(reportId, message);
+    const markedFailed = await failSynthesisReport(reportId, message);
+    if (!markedFailed) {
+      console.info(
+        "[synthesis] failure ignored because the report is no longer processing",
+        { reportId },
+      );
+      return;
+    }
     console.error("[synthesis] failed", {
       reportId,
       elapsedMs: Date.now() - startedAt,

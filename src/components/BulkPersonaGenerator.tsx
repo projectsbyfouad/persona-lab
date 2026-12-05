@@ -53,6 +53,8 @@ export function BulkPersonaGenerator({
   const [error, setError] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const generationStartedAtRef = useRef<number | null>(null);
+  const generateInFlightRef = useRef(false);
+  const saveInFlightRef = useRef(false);
   const countIsValid = Number.isInteger(count) && count >= 1 && count <= MAX_BULK_COUNT;
   const descriptionIsValid = Boolean(description.trim());
 
@@ -73,10 +75,11 @@ export function BulkPersonaGenerator({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (isGenerating || !description.trim() || !countIsValid) {
+    if (generateInFlightRef.current || !description.trim() || !countIsValid) {
       return;
     }
 
+    generateInFlightRef.current = true;
     setIsGenerating(true);
     setError(null);
     setSubmittedDescription(description.trim());
@@ -116,13 +119,15 @@ export function BulkPersonaGenerator({
       setError(message);
       showToast(message, "error");
     } finally {
+      generateInFlightRef.current = false;
       setIsGenerating(false);
       generationStartedAtRef.current = null;
     }
   }
 
   async function handleSave() {
-    if (!preview || isSaving) return;
+    if (!preview || saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -143,6 +148,7 @@ export function BulkPersonaGenerator({
       setError(message);
       showToast(message, "error");
     } finally {
+      saveInFlightRef.current = false;
       setIsSaving(false);
     }
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -72,6 +72,7 @@ export function PersonaEditForm({
   );
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const ageNumber = draft.age.trim() ? Number(draft.age) : null;
@@ -109,7 +110,8 @@ export function PersonaEditForm({
   }
 
   async function savePersona() {
-    if (!canSave || isSaving) return;
+    if (!canSave || saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
     setIsSaving(true);
     setError(null);
     const profile: CreatePersonaInput = {
@@ -152,6 +154,7 @@ export function PersonaEditForm({
       setIsConfirmOpen(false);
       showToast(message, "error");
     } finally {
+      saveInFlightRef.current = false;
       setIsSaving(false);
     }
   }
