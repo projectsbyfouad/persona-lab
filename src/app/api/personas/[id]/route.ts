@@ -7,9 +7,9 @@ import {
 import {
   deletePersona,
   getPersonaById,
-  movePersonaToFolder,
   updatePersonaProfile,
 } from "@/lib/personas";
+import { setPersonaTags } from "@/lib/tags";
 import type { AttributeCategory, CreatePersonaInput, TechSavviness } from "@/lib/types";
 
 export async function GET(
@@ -40,7 +40,7 @@ export async function GET(
 }
 
 /**
- * Update a persona profile or move it between folders.
+ * Update a persona profile or its assigned tags.
  */
 export async function PATCH(
   request: Request,
@@ -65,31 +65,23 @@ export async function PATCH(
       return NextResponse.json({ persona });
     }
 
-    if (!("folderId" in body)) {
+    if (!("tagIds" in body) || !Array.isArray(body.tagIds)) {
       return NextResponse.json(
-        { error: "folderId is required" },
+        { error: "tagIds array is required" },
         { status: 400 },
       );
     }
 
-    const folderId =
-      body.folderId == null
-        ? null
-        : typeof body.folderId === "number"
-          ? body.folderId
-          : NaN;
-
-    if (
-      folderId != null &&
-      (!Number.isInteger(folderId) || folderId < 1)
-    ) {
+    const tagIds = body.tagIds.map((value) => Number(value));
+    if (tagIds.some((tagId) => !Number.isInteger(tagId) || tagId < 1)) {
       return NextResponse.json(
-        { error: "Invalid folder id" },
+        { error: "Invalid tag id" },
         { status: 400 },
       );
     }
 
-    const persona = await movePersonaToFolder(personaId, folderId);
+    await setPersonaTags(personaId, tagIds);
+    const persona = await getPersonaById(personaId);
     if (!persona) {
       return NextResponse.json({ error: "Persona not found" }, { status: 404 });
     }

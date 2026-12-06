@@ -15,28 +15,17 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 
 -- ---------------------------------------------------------------------------
--- Persona folders
--- Hierarchical library organization (folders and subfolders).
--- Defined before personas so folder_id can reference this table on fresh installs.
+-- Persona tags
+-- Flat, many-to-many manual organization for personas.
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS persona_folders (
+CREATE TABLE IF NOT EXISTS tags (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        TEXT        NOT NULL,
-    parent_id   BIGINT      REFERENCES persona_folders (id) ON DELETE CASCADE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_persona_folders_root_name
-    ON persona_folders (name)
-    WHERE parent_id IS NULL;
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_persona_folders_child_name
-    ON persona_folders (parent_id, name)
-    WHERE parent_id IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_persona_folders_parent
-    ON persona_folders (parent_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_name_lower
+    ON tags (LOWER(name));
 
 -- ---------------------------------------------------------------------------
 -- Personas
@@ -62,15 +51,16 @@ CREATE TABLE IF NOT EXISTS personas (
     communication_style TEXT,
     seed_key            TEXT,
     is_active           BOOLEAN     NOT NULL DEFAULT TRUE,
-    folder_id           BIGINT      REFERENCES persona_folders (id) ON DELETE SET NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Upgrade personas created before folder support.
+-- Upgrade personas created before seed_key or after removing folders.
 ALTER TABLE personas
-    ADD COLUMN IF NOT EXISTS folder_id BIGINT REFERENCES persona_folders (id) ON DELETE SET NULL,
+    DROP COLUMN IF EXISTS folder_id,
     ADD COLUMN IF NOT EXISTS seed_key TEXT;
+
+DROP TABLE IF EXISTS persona_folders CASCADE;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_personas_seed_key
     ON personas (seed_key)
@@ -80,7 +70,16 @@ CREATE INDEX IF NOT EXISTS idx_personas_age ON personas (age);
 CREATE INDEX IF NOT EXISTS idx_personas_gender ON personas (gender);
 CREATE INDEX IF NOT EXISTS idx_personas_occupation ON personas (occupation);
 CREATE INDEX IF NOT EXISTS idx_personas_active ON personas (is_active);
-CREATE INDEX IF NOT EXISTS idx_personas_folder ON personas (folder_id);
+
+CREATE TABLE IF NOT EXISTS persona_tags (
+    persona_id  BIGINT      NOT NULL REFERENCES personas (id) ON DELETE CASCADE,
+    tag_id      BIGINT      NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (persona_id, tag_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_persona_tags_tag
+    ON persona_tags (tag_id);
 
 -- ---------------------------------------------------------------------------
 -- Persona attributes
@@ -286,12 +285,6 @@ ALTER TABLE synthesis_responses
 
 CREATE INDEX IF NOT EXISTS idx_synthesis_responses_report
     ON synthesis_responses (synthesis_report_id);
-
-DROP TRIGGER IF EXISTS trg_persona_folders_updated_at ON persona_folders;
-CREATE TRIGGER trg_persona_folders_updated_at
-    BEFORE UPDATE ON persona_folders
-    FOR EACH ROW
-    EXECUTE FUNCTION set_updated_at();
 
 DROP TRIGGER IF EXISTS trg_personas_updated_at ON personas;
 CREATE TRIGGER trg_personas_updated_at

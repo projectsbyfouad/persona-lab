@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       count?: number;
       description?: string;
-      folderId?: number | null;
+      tagIds?: number[];
       action?: "preview" | "save";
       personas?: unknown;
     };
@@ -33,22 +33,23 @@ export async function POST(request: Request) {
       if (!Array.isArray(body.personas) || body.personas.length < 1 || body.personas.length > MAX_BULK_COUNT) {
         return NextResponse.json({ error: `Choose between 1 and ${MAX_BULK_COUNT} personas to save` }, { status: 400 });
       }
-      const folderId = body.folderId ?? null;
-      if (folderId != null && (!Number.isInteger(folderId) || folderId < 1)) {
-        return NextResponse.json({ error: "Invalid folder id" }, { status: 400 });
+      const tagIds = Array.isArray(body.tagIds)
+        ? body.tagIds.map((value) => Number(value))
+        : [];
+      if (tagIds.some((tagId) => !Number.isInteger(tagId) || tagId < 1)) {
+        return NextResponse.json({ error: "Invalid tag id" }, { status: 400 });
       }
       const existing = await listPersonas();
       const approved = validateGeneratedPersonas(
         body.personas.map(normalizeGeneratedPersona),
         existing,
       );
-      const personas = await createPersonasBulk(approved, { folderId });
+      const personas = await createPersonasBulk(approved, { tagIds });
       return NextResponse.json({ personas }, { status: 201 });
     }
 
     const count = body.count;
     const description = body.description?.trim() ?? "";
-    const folderId = body.folderId ?? null;
 
     const cookieStore = await cookies();
     const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
@@ -81,16 +82,6 @@ export async function POST(request: Request) {
     if (!description) {
       return NextResponse.json(
         { error: "Describe the personas you want to create" },
-        { status: 400 },
-      );
-    }
-
-    if (
-      folderId != null &&
-      (!Number.isInteger(folderId) || folderId < 1)
-    ) {
-      return NextResponse.json(
-        { error: "Invalid folder id" },
         { status: 400 },
       );
     }

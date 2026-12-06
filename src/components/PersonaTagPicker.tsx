@@ -1,0 +1,139 @@
+"use client";
+
+import { useState } from "react";
+import type { PersonaTag } from "@/lib/types";
+
+interface PersonaTagPickerProps {
+  tags: PersonaTag[];
+  selectedTagIds: number[];
+  onChange: (tagIds: number[]) => void;
+  onTagCreated?: (tag: PersonaTag) => void;
+  disabled?: boolean;
+  label?: string;
+}
+
+/**
+ * Multi-select tag picker with optional inline tag creation.
+ *
+ * Why: Used both when manually assigning tags to a persona and when
+ * pre-assigning tags to a bulk-generated cohort.
+ */
+export function PersonaTagPicker({
+  tags,
+  selectedTagIds,
+  onChange,
+  onTagCreated,
+  disabled = false,
+  label = "Tags",
+}: PersonaTagPickerProps) {
+  const [newTagName, setNewTagName] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function toggleTag(tagId: number) {
+    if (disabled) return;
+    if (selectedTagIds.includes(tagId)) {
+      onChange(selectedTagIds.filter((id) => id !== tagId));
+    } else {
+      onChange([...selectedTagIds, tagId]);
+    }
+  }
+
+  async function handleCreateTag() {
+    const trimmed = newTagName.trim();
+    if (!trimmed || !onTagCreated || isCreating || disabled) return;
+
+    setIsCreating(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/tags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = (await response.json()) as {
+        tag?: PersonaTag;
+        error?: string;
+      };
+      if (!response.ok || !data.tag) {
+        throw new Error(data.error ?? "Failed to create tag");
+      }
+
+      onTagCreated(data.tag);
+      if (!selectedTagIds.includes(data.tag.id)) {
+        onChange([...selectedTagIds, data.tag.id]);
+      }
+      setNewTagName("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create tag");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <span className="block text-sm font-medium text-stone-700">{label}</span>
+      {tags.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map((tag) => {
+            const isSelected = selectedTagIds.includes(tag.id);
+            return (
+              <button
+                key={tag.id}
+                type="button"
+                disabled={disabled}
+                aria-pressed={isSelected}
+                onClick={() => toggleTag(tag.id)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition disabled:opacity-60 ${
+                  isSelected
+                    ? "bg-amber-700 text-white hover:bg-amber-800"
+                    : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                {tag.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-xs text-stone-500">No tags yet. Create one below.</p>
+      )}
+
+      {onTagCreated ? (
+        <div className="flex items-center gap-2 pt-1">
+          <input
+            type="text"
+            value={newTagName}
+            onChange={(event) => setNewTagName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void handleCreateTag();
+              }
+            }}
+            placeholder="New tag name…"
+            maxLength={50}
+            disabled={disabled || isCreating}
+            aria-label="New tag name"
+            className="w-48 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900 shadow-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20"
+          />
+          <button
+            type="button"
+            disabled={disabled || isCreating || !newTagName.trim()}
+            onClick={() => void handleCreateTag()}
+            className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+          >
+            {isCreating ? "Adding…" : "Add tag"}
+          </button>
+        </div>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-xs text-red-600">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -2,7 +2,6 @@ import {
   EMPTY_PERSONA_FILTERS,
   type PersonaFilters,
 } from "@/lib/persona-filters";
-import type { FolderView } from "@/lib/persona-folder-view";
 
 const STRUCTURED_FILTER_KEYS: Array<Exclude<keyof PersonaFilters, "keyword">> = [
   "gender",
@@ -15,13 +14,13 @@ const STRUCTURED_FILTER_KEYS: Array<Exclude<keyof PersonaFilters, "keyword">> = 
 ];
 
 export interface PersonaLibraryUrlState {
-  folderView: FolderView;
+  tagId: number | null;
   filters: PersonaFilters;
   activePersonaId: number | null;
 }
 
 /**
- * Parse `/personas` URL query parameters into folder view, filters, and active persona ID.
+ * Parse `/personas` URL query parameters into tag filter, filters, and active persona ID.
  *
  * Why: Keeping library state in search params preserves context across refreshes,
  * back/forward navigation, and shared links.
@@ -30,17 +29,9 @@ export function parsePersonaLibrarySearchParams(
   searchParams: Pick<URLSearchParams, "get" | "getAll">,
   fallbackPersonaId: number | null,
 ): PersonaLibraryUrlState {
-  const folderParam = searchParams.get("folder");
-  let folderView: FolderView = { type: "all" };
-
-  if (folderParam === "unfiled") {
-    folderView = { type: "unfiled" };
-  } else if (folderParam) {
-    const parsedFolderId = Number(folderParam);
-    if (Number.isInteger(parsedFolderId) && parsedFolderId > 0) {
-      folderView = { type: "folder", folderId: parsedFolderId };
-    }
-  }
+  const tagParam = searchParams.get("tag");
+  const parsedTagId = tagParam ? Number(tagParam) : NaN;
+  const tagId = Number.isInteger(parsedTagId) && parsedTagId > 0 ? parsedTagId : null;
 
   const filters: PersonaFilters = {
     ...EMPTY_PERSONA_FILTERS,
@@ -65,24 +56,22 @@ export function parsePersonaLibrarySearchParams(
       : fallbackPersonaId;
 
   return {
-    folderView,
+    tagId,
     filters,
     activePersonaId,
   };
 }
 
 /**
- * Serialize folder view, filters, and active persona ID back into a URLSearchParams instance.
+ * Serialize tag filter, filters, and active persona ID back into a URLSearchParams instance.
  */
 export function buildPersonaLibrarySearchParams(
   state: PersonaLibraryUrlState,
 ): URLSearchParams {
   const params = new URLSearchParams();
 
-  if (state.folderView.type === "unfiled") {
-    params.set("folder", "unfiled");
-  } else if (state.folderView.type === "folder") {
-    params.set("folder", String(state.folderView.folderId));
+  if (state.tagId != null) {
+    params.set("tag", String(state.tagId));
   }
 
   const trimmedKeyword = state.filters.keyword.trim();

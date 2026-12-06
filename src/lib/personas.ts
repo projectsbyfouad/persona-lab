@@ -1,21 +1,61 @@
 import { getPool } from "@/lib/db";
-import { getFolderById } from "@/lib/folders";
 import type {
   CreatePersonaInput,
   Persona,
   PersonaAttribute,
+  PersonaTag,
   PersonaWithAttributes,
 } from "@/lib/types";
 
-const PERSONA_COLUMNS = `id, name, age, gender, occupation, location, education, income_bracket, marital_status, tech_savviness, backstory, motivations, biases, communication_style, is_active, folder_id, created_at, updated_at`;
+const PERSONA_COLUMNS = `id, name, age, gender, occupation, location, education, income_bracket, marital_status, tech_savviness, backstory, motivations, biases, communication_style, is_active, created_at, updated_at`;
 const ATTRIBUTE_COLUMNS = `id, persona_id, category, attribute, created_at`;
 
 function normalizePersona(persona: Persona): Persona {
   return {
     ...persona,
     id: Number(persona.id),
-    folder_id: persona.folder_id != null ? Number(persona.folder_id) : null,
   };
+}
+
+interface PersonaTagJoinRow {
+  persona_id: string | number;
+  id: string | number;
+  name: string;
+  created_at: Date | string;
+}
+
+async function loadTagsForPersonas(
+  personaIds: number[],
+): Promise<Map<number, PersonaTag[]>> {
+  const tagsByPersona = new Map<number, PersonaTag[]>();
+  if (personaIds.length === 0) {
+    return tagsByPersona;
+  }
+
+  const result = await getPool().query<PersonaTagJoinRow>(
+    `SELECT pt.persona_id, t.id, t.name, t.created_at
+     FROM persona_tags pt
+     INNER JOIN tags t ON t.id = pt.tag_id
+     WHERE pt.persona_id = ANY($1::bigint[])
+     ORDER BY LOWER(t.name) ASC, t.id ASC`,
+    [personaIds],
+  );
+
+  for (const row of result.rows) {
+    const personaId = Number(row.persona_id);
+    const existing = tagsByPersona.get(personaId) ?? [];
+    existing.push({
+      id: Number(row.id),
+      name: row.name,
+      created_at:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at),
+    });
+    tagsByPersona.set(personaId, existing);
+  }
+
+  return tagsByPersona;
 }
 
 function normalizeAttribute(attribute: PersonaAttribute): PersonaAttribute {
@@ -42,13 +82,16 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
   }
 
   const personaIds = personasResult.rows.map((persona) => persona.id);
-  const attributesResult = await getPool().query<PersonaAttribute>(
-    `SELECT ${ATTRIBUTE_COLUMNS}
-     FROM persona_attributes
-     WHERE persona_id = ANY($1::bigint[])
-     ORDER BY category ASC, attribute ASC`,
-    [personaIds],
-  );
+  const [attributesResult, tagsByPersona] = await Promise.all([
+    getPool().query<PersonaAttribute>(
+      `SELECT ${ATTRIBUTE_COLUMNS}
+       FROM persona_attributes
+       WHERE persona_id = ANY($1::bigint[])
+       ORDER BY category ASC, attribute ASC`,
+      [personaIds],
+    ),
+    loadTagsForPersonas(personaIds),
+  ]);
 
   const attributesByPersona = new Map<number, PersonaAttribute[]>();
   for (const row of attributesResult.rows) {
@@ -63,6 +106,7 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
     return {
       ...persona,
       attributes: attributesByPersona.get(persona.id) ?? [],
+      tags: tagsByPersona.get(persona.id) ?? [],
     };
   });
 }
@@ -84,17 +128,21 @@ export async function getPersonaById(
   }
 
   const persona = normalizePersona(row);
-  const attributesResult = await getPool().query<PersonaAttribute>(
-    `SELECT ${ATTRIBUTE_COLUMNS}
-     FROM persona_attributes
-     WHERE persona_id = $1
-     ORDER BY category ASC, attribute ASC`,
-    [id],
-  );
+  const [attributesResult, tagsByPersona] = await Promise.all([
+    getPool().query<PersonaAttribute>(
+      `SELECT ${ATTRIBUTE_COLUMNS}
+       FROM persona_attributes
+       WHERE persona_id = $1
+       ORDER BY category ASC, attribute ASC`,
+      [id],
+    ),
+    loadTagsForPersonas([id]),
+  ]);
 
   return {
     ...persona,
     attributes: attributesResult.rows.map(normalizeAttribute),
+    tags: tagsByPersona.get(id) ?? [],
   };
 }
 
@@ -116,13 +164,16 @@ export async function getPersonasByIds(
     [ids],
   );
 
-  const attributesResult = await getPool().query<PersonaAttribute>(
-    `SELECT ${ATTRIBUTE_COLUMNS}
-     FROM persona_attributes
-     WHERE persona_id = ANY($1::bigint[])
-     ORDER BY category ASC, attribute ASC`,
-    [ids],
-  );
+  const [attributesResult, tagsByPersona] = await Promise.all([
+    getPool().query<PersonaAttribute>(
+      `SELECT ${ATTRIBUTE_COLUMNS}
+       FROM persona_attributes
+       WHERE persona_id = ANY($1::bigint[])
+       ORDER BY category ASC, attribute ASC`,
+      [ids],
+    ),
+    loadTagsForPersonas(ids),
+  ]);
 
   const attributesByPersona = new Map<number, PersonaAttribute[]>();
   for (const row of attributesResult.rows) {
@@ -137,6 +188,7 @@ export async function getPersonasByIds(
     return {
       ...persona,
       attributes: attributesByPersona.get(persona.id) ?? [],
+      tags: tagsByPersona.get(persona.id) ?? [],
     };
   });
 }
@@ -219,7 +271,7 @@ export async function updatePersonaProfile(
  */
 export async function createPersonasBulk(
   inputs: CreatePersonaInput[],
-  options?: { folderId?: number | null },
+  options?: { tagIds?: number[] },
 ): Promise<PersonaWithAttributes[]> {
   if (inputs.length === 0) {
     return [];
@@ -233,15 +285,21 @@ export async function createPersonasBulk(
     const created: PersonaWithAttributes[] = [];
 
     for (const input of inputs) {
-      const folderId = input.folder_id ?? options?.folderId ?? null;
+      const tagIds = Array.from(
+        new Set(
+          (input.tagIds ?? options?.tagIds ?? []).filter(
+            (id) => Number.isInteger(id) && id > 0,
+          ),
+        ),
+      );
 
       const personaResult = await client.query<Persona>(
         `INSERT INTO personas (
            name, age, gender, occupation, location, education,
            income_bracket, marital_status, tech_savviness,
-           backstory, motivations, biases, communication_style, folder_id
+           backstory, motivations, biases, communication_style
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          RETURNING ${PERSONA_COLUMNS}`,
         [
           input.name,
@@ -257,7 +315,6 @@ export async function createPersonasBulk(
           input.motivations ?? null,
           input.biases ?? null,
           input.communication_style ?? null,
-          folderId,
         ],
       );
 
@@ -278,7 +335,38 @@ export async function createPersonasBulk(
         }
       }
 
-      created.push({ ...persona, attributes });
+      let tags: PersonaTag[] = [];
+      if (tagIds.length > 0) {
+        await client.query(
+          `INSERT INTO persona_tags (persona_id, tag_id)
+           SELECT $1, id FROM tags WHERE id = ANY($2::bigint[])
+           ON CONFLICT (persona_id, tag_id) DO NOTHING`,
+          [persona.id, tagIds],
+        );
+
+        const tagsResult = await client.query<{
+          id: string | number;
+          name: string;
+          created_at: Date | string;
+        }>(
+          `SELECT t.id, t.name, t.created_at
+           FROM tags t
+           INNER JOIN persona_tags pt ON pt.tag_id = t.id
+           WHERE pt.persona_id = $1
+           ORDER BY LOWER(t.name) ASC, t.id ASC`,
+          [persona.id],
+        );
+        tags = tagsResult.rows.map((row) => ({
+          id: Number(row.id),
+          name: row.name,
+          created_at:
+            row.created_at instanceof Date
+              ? row.created_at.toISOString()
+              : String(row.created_at),
+        }));
+      }
+
+      created.push({ ...persona, attributes, tags });
     }
 
     await client.query("COMMIT");
@@ -336,38 +424,6 @@ export async function deletePersona(
     blockedBySessions: false,
     affectedSessions: 0,
   };
-}
-
-/**
- * Move an active persona into a folder or back to unfiled.
- *
- * Why: Researchers reorganize cohorts after generation without recreating profiles.
- * How: Updates folder_id after validating the persona and target folder exist.
- */
-export async function movePersonaToFolder(
-  personaId: number,
-  folderId: number | null,
-): Promise<PersonaWithAttributes | null> {
-  if (folderId != null) {
-    const folder = await getFolderById(folderId);
-    if (!folder) {
-      throw new Error("Folder not found");
-    }
-  }
-
-  const result = await getPool().query<{ id: number }>(
-    `UPDATE personas
-     SET folder_id = $2, updated_at = NOW()
-     WHERE id = $1 AND is_active = TRUE
-     RETURNING id`,
-    [personaId, folderId],
-  );
-
-  if (result.rowCount === 0) {
-    return null;
-  }
-
-  return getPersonaById(personaId);
 }
 
 /**

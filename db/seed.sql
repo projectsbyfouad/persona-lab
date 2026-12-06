@@ -2,7 +2,7 @@
 --
 -- Starter personas are upserted on every app start. seed_key identifies these
 -- managed rows so deployments can update them without duplicating or replacing
--- user-created personas. Active state, folder placement, and user-added
+-- user-created personas. Active state, tag assignments, and user-added
 -- attributes are intentionally preserved.
 --
 -- Manual apply:

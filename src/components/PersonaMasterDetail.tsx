@@ -5,8 +5,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PersonaDeleteButton } from "@/components/PersonaDeleteButton";
 import { PersonaDetailContent } from "@/components/PersonaDetailContent";
 import { PersonaEditForm } from "@/components/PersonaEditForm";
-import { PersonaMoveFolderControl } from "@/components/PersonaMoveFolderControl";
-import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import { PersonaTagPicker } from "@/components/PersonaTagPicker";
+import type { PersonaTag, PersonaWithAttributes } from "@/lib/types";
 import { formatPersonaField } from "@/lib/persona-format";
 import { HighlightedText } from "@/components/HighlightedText";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
@@ -22,8 +22,10 @@ interface PersonaMasterDetailProps {
   onPersonaDeleted?: () => void;
   /** Enables profile editing in the persona library. */
   onPersonaUpdated?: () => void;
-  /** When provided with folderTree, shows move-to-folder for the active persona. */
-  folderTree?: PersonaFolderTreeNode[];
+  /** When provided with tags, shows manual tag assignment for the active persona. */
+  tags?: PersonaTag[];
+  onPersonaTagsUpdated?: (personaId: number, tags: PersonaTag[]) => void;
+  onTagCreated?: (tag: PersonaTag) => void;
   onPersonaMoved?: () => void;
   emptyMessage?: string;
   searchQuery?: string;
@@ -54,7 +56,9 @@ export function PersonaMasterDetail({
   onToggleSelect,
   onPersonaDeleted,
   onPersonaUpdated,
-  folderTree,
+  tags,
+  onPersonaTagsUpdated,
+  onTagCreated,
   onPersonaMoved,
   emptyMessage = "No personas match your filters.",
   searchQuery = "",
@@ -178,14 +182,14 @@ export function PersonaMasterDetail({
                          <HighlightedText query={searchQuery}>{line}</HighlightedText>
                        </span>
                      ))}
-                     {persona.attributes.length > 0 ? (
+                     {persona.tags.length > 0 ? (
                        <span className="mt-2 flex flex-wrap gap-1">
-                         {persona.attributes.slice(0, 3).map((attr) => (
+                         {persona.tags.map((tag) => (
                            <span
-                             key={attr.id ?? `${attr.category}-${attr.attribute}`}
-                             className="inline-block rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                             key={tag.id}
+                             className="inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300"
                            >
-                             {attr.attribute}
+                             {tag.name}
                            </span>
                          ))}
                        </span>
@@ -280,17 +284,29 @@ export function PersonaMasterDetail({
               </div>
             ) : null}
 
-            {!isEditingPersona && folderTree && onPersonaMoved ? (
+            {!isEditingPersona && tags && onPersonaTagsUpdated ? (
               <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
-                <h4 className="mb-3 text-sm font-medium text-stone-700 dark:text-stone-300">
-                  Move to folder
-                </h4>
-                <PersonaMoveFolderControl
-                  personaId={activePersona.id}
-                  personaName={activePersona.name}
-                  currentFolderId={activePersona.folder_id}
-                  folderTree={folderTree}
-                  onMoved={onPersonaMoved}
+                <PersonaTagPicker
+                  tags={tags}
+                  selectedTagIds={activePersona.tags.map((t) => t.id)}
+                  onTagCreated={onTagCreated}
+                  label="Tags"
+                  onChange={async (nextTagIds) => {
+                    const response = await fetch(
+                      `/api/personas/${activePersona.id}`,
+                      {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ tagIds: nextTagIds }),
+                      },
+                    );
+                    if (response.ok) {
+                      const data = (await response.json()) as {
+                        persona: PersonaWithAttributes;
+                      };
+                      onPersonaTagsUpdated(activePersona.id, data.persona.tags);
+                    }
+                  }}
                 />
               </div>
             ) : null}

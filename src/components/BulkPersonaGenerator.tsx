@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { PersonaFolderPicker } from "@/components/PersonaFolderPicker";
+import { PersonaTagPicker } from "@/components/PersonaTagPicker";
 import { useToast } from "@/components/ToastProvider";
 import { formatPersonaField } from "@/lib/persona-format";
-import type { CreatePersonaInput, PersonaFolderTreeNode } from "@/lib/types";
+import type { CreatePersonaInput, PersonaTag } from "@/lib/types";
 
 const MAX_BULK_COUNT = 20;
 const MAX_DESCRIPTION_LENGTH = 2000;
@@ -20,9 +20,10 @@ function formatElapsed(seconds: number): string {
 }
 
 interface BulkPersonaGeneratorProps {
-  folderTree: PersonaFolderTreeNode[];
-  /** Pre-select folder when user is browsing a specific folder. */
-  defaultFolderId?: number | null;
+  tags: PersonaTag[];
+  /** Pre-select tag when user is filtering by a specific tag. */
+  defaultTagId?: number | null;
+  onTagCreated?: (tag: PersonaTag) => void;
   /** Expand the generator panel initially (e.g. when the library is empty). */
   defaultOpen?: boolean;
 }
@@ -33,11 +34,12 @@ interface BulkPersonaGeneratorProps {
  * Why: Researchers need cohorts described in plain language without pushing the
  * library below the fold on every visit.
  * How: Toggles a compact header bar or full form; POSTs count + description +
- * optional folder for saving; generated profiles are previewed before persistence.
+ * optional tags for saving; generated profiles are previewed before persistence.
  */
 export function BulkPersonaGenerator({
-  folderTree,
-  defaultFolderId = null,
+  tags,
+  defaultTagId = null,
+  onTagCreated,
   defaultOpen = false,
 }: BulkPersonaGeneratorProps) {
   const router = useRouter();
@@ -46,7 +48,9 @@ export function BulkPersonaGenerator({
   const [count, setCount] = useState(3);
   const [description, setDescription] = useState("");
   const [submittedDescription, setSubmittedDescription] = useState("");
-  const [folderId, setFolderId] = useState<number | null>(defaultFolderId);
+  const [selectedTagIds, setSelectedTagIds] = useState<number[]>(
+    defaultTagId != null ? [defaultTagId] : [],
+  );
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [preview, setPreview] = useState<CreatePersonaInput[] | null>(null);
@@ -69,8 +73,8 @@ export function BulkPersonaGenerator({
   }, [isGenerating]);
 
   useEffect(() => {
-    setFolderId(defaultFolderId);
-  }, [defaultFolderId]);
+    setSelectedTagIds(defaultTagId != null ? [defaultTagId] : []);
+  }, [defaultTagId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,7 +99,7 @@ export function BulkPersonaGenerator({
           action: "preview",
           count,
           description: description.trim(),
-          folderId,
+          tagIds: selectedTagIds,
         }),
       });
 
@@ -134,7 +138,11 @@ export function BulkPersonaGenerator({
       const response = await fetch("/api/personas/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "save", personas: preview, folderId }),
+        body: JSON.stringify({
+          action: "save",
+          personas: preview,
+          tagIds: selectedTagIds,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Failed to save personas");
@@ -288,11 +296,14 @@ export function BulkPersonaGenerator({
             </label>
           </div>
 
-          <div className="mt-4 max-w-md">
-            <PersonaFolderPicker
-              tree={folderTree}
-              value={folderId}
-              onChange={setFolderId}
+          <div className="mt-4 max-w-xl">
+            <PersonaTagPicker
+              tags={tags}
+              selectedTagIds={selectedTagIds}
+              onChange={setSelectedTagIds}
+              onTagCreated={onTagCreated}
+              label="Assign tags to generated personas (optional)"
+              disabled={isGenerating}
             />
           </div>
 
