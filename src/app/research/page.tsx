@@ -37,10 +37,11 @@ export default async function ResearchPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
-      <div className="mb-8">
-        <h1 className="text-3xl font-semibold text-stone-900 dark:text-stone-100">Research</h1>
-        <p className="mt-2 max-w-2xl text-stone-600 dark:text-stone-400">
+    <div className="mx-auto max-w-6xl px-6 py-4">
+      {/* Compact header, matching the /research/[id] detail pages. */}
+      <div className="mb-3">
+        <h1 className="text-xl font-semibold text-stone-900 dark:text-stone-100">Research</h1>
+        <p className="mt-0.5 max-w-2xl text-sm text-stone-600 dark:text-stone-400">
           Start a session with selected personas, then ask questions and review synthesized findings.
         </p>
       </div>

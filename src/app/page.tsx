@@ -25,15 +25,15 @@ const sections = [
 
 export default function HomePage() {
   return (
-    <div className="mx-auto max-w-6xl px-6 py-16">
-      <section className="rounded-[2rem] border border-stone-200 bg-white px-8 py-12 shadow-sm dark:border-stone-700 dark:bg-stone-900 md:px-12 md:py-16">
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <section className="rounded-[2rem] border border-stone-200 bg-white px-6 py-6 shadow-sm dark:border-stone-700 dark:bg-stone-900 md:px-8 md:py-8">
         <p className="text-sm font-medium uppercase tracking-[0.25em] text-orange-600 dark:text-orange-400">
           Synthetic user research
         </p>
-        <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 md:text-5xl">
+        <h1 className="mt-2 max-w-3xl text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 md:text-3xl">
           Explore ideas through fictional user perspectives
         </h1>
-        <p className="mt-5 max-w-2xl text-lg leading-8 text-stone-600 dark:text-stone-400">
+        <p className="mt-3 max-w-2xl text-base leading-7 text-stone-600 dark:text-stone-400">
           Persona Lab helps you stress-test ideas, products, designs, and
           messaging by collecting reactions from a library of distinct
           fictional personas. Use it as a creative thinking aid—not a
@@ -41,7 +41,7 @@ export default function HomePage() {
         </p>
       </section>
 
-      <section className="mt-10">
+      <section className="mt-6">
         <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Where to go</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {sections.map((section) => (
@@ -66,7 +66,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mt-10 rounded-2xl border border-stone-200 bg-stone-50 p-6 dark:border-stone-700 dark:bg-stone-800/50">
+      <section className="mt-6 rounded-2xl border border-stone-200 bg-stone-50 p-6 dark:border-stone-700 dark:bg-stone-800/50">
         <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
           How it fits together
         </h2>
