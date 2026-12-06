@@ -145,7 +145,7 @@ export function PersonaFilterBar({
               type="search"
               value={filters.keyword}
               onChange={(event) => updateFilter("keyword", event.target.value)}
-              placeholder="Search name, backstory, attributes..."
+              placeholder="Search name, backstory, attributes, tags..."
               className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
             />
           </label>

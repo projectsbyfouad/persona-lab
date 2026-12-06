@@ -9,11 +9,7 @@ import {
   getPersonaFilterOptions,
   hasActivePersonaFilters,
 } from "@/lib/persona-filters";
-import {
-  buildPersonaCounts,
-  countPersonasInSubtree,
-  filterByFolderView,
-} from "@/lib/persona-folder-view";
+import { buildPersonaTagCounts, filterByTag } from "@/lib/persona-tag-view";
 import {
   ALLOWED_INCOME_BRACKETS,
   normalizeGeneratedPersona,
@@ -63,7 +59,6 @@ import { buildChannelTurns } from "@/lib/channel-messages";
 import { getThreadBranchMessages, getThreadMessages } from "@/lib/thread-messages";
 import type {
   Message,
-  PersonaFolderTreeNode,
   PersonaWithAttributes,
   SynthesisReport,
   SynthesisReportWithResponses,
@@ -86,9 +81,12 @@ const samplePersonas: PersonaWithAttributes[] = [
     biases: "Skeptical of AI hype.",
     communication_style: "Direct and concise",
     is_active: true,
-    folder_id: 10,
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
+    tags: [
+      { id: 5, name: "Design", created_at: "2026-01-01T00:00:00.000Z" },
+      { id: 6, name: "Privacy", created_at: "2026-01-01T00:00:00.000Z" },
+    ],
     attributes: [
       {
         id: 101,
@@ -115,9 +113,9 @@ const samplePersonas: PersonaWithAttributes[] = [
     biases: "Dislikes per-seat pricing.",
     communication_style: "Warm and practical",
     is_active: true,
-    folder_id: null,
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
+    tags: [],
     attributes: [
       {
         id: 102,
@@ -701,9 +699,9 @@ describe("tab-url-state", () => {
 });
 
 describe("persona-url-state", () => {
-  it("round-trips folderView, filters, and activePersonaId through URLSearchParams", () => {
+  it("round-trips tag, filters, and activePersonaId through URLSearchParams", () => {
     const state = {
-      folderView: { type: "folder" as const, folderId: 7 },
+      tagId: 7,
       filters: {
         ...EMPTY_PERSONA_FILTERS,
         keyword: "budget",
@@ -719,40 +717,14 @@ describe("persona-url-state", () => {
   });
 });
 
-describe("persona-folder-view", () => {
-  it("counts and filters personas by folder view and subtree", () => {
-    const counts = buildPersonaCounts(samplePersonas);
+describe("persona-tag-view", () => {
+  it("counts personas per tag and filters by a selected tag", () => {
+    const counts = buildPersonaTagCounts(samplePersonas);
     assert.equal(counts.all, 2);
-    assert.equal(counts.unfiled, 1);
-    assert.equal(counts.byFolder[10], 1);
-
-    const unfiled = filterByFolderView(samplePersonas, { type: "unfiled" });
-    assert.equal(unfiled.length, 1);
-    assert.equal(unfiled[0].id, 2);
-
-    const tree: PersonaFolderTreeNode[] = [
-      {
-        id: 10,
-        name: "Root",
-        parent_id: null,
-        created_at: "",
-        updated_at: "",
-        children: [
-          {
-            id: 11,
-            name: "Child",
-            parent_id: 10,
-            created_at: "",
-            updated_at: "",
-            children: [],
-          },
-        ],
-      },
-    ];
-    assert.equal(
-      countPersonasInSubtree(10, tree, { 10: 1, 11: 3 }),
-      4,
-    );
+    assert.equal(counts.byTag[5], 1);
+    assert.equal(counts.byTag[6], 1);
+    assert.equal(filterByTag(samplePersonas, 5).map((persona) => persona.id).join(","), "1");
+    assert.equal(filterByTag(samplePersonas, null).length, 2);
   });
 });
 

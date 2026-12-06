@@ -4,7 +4,7 @@
  * Why: Tags provide flat, many-to-many manual organization for personas across
  * the library, bulk generation, and research session pickers.
  */
-import { query, withTransaction } from "./db";
+import { getPool } from "./db";
 import type { PersonaTag } from "./types";
 
 interface TagRow {
@@ -26,7 +26,7 @@ function normalizeTag(row: TagRow): PersonaTag {
 
 /** List all tags ordered alphabetically (case-insensitive). */
 export async function listTags(): Promise<PersonaTag[]> {
-  const result = await query<TagRow>(
+  const result = await getPool().query<TagRow>(
     `SELECT id, name, created_at
      FROM tags
      ORDER BY LOWER(name) ASC, id ASC`,
@@ -49,20 +49,10 @@ export async function createTag(rawName: string): Promise<PersonaTag> {
     throw new Error("Tag name must be 50 characters or fewer");
   }
 
-  const existing = await query<TagRow>(
-    `SELECT id, name, created_at
-     FROM tags
-     WHERE LOWER(name) = LOWER($1)
-     LIMIT 1`,
-    [name],
-  );
-  if (existing.rows[0]) {
-    return normalizeTag(existing.rows[0]);
-  }
-
-  const inserted = await query<TagRow>(
+  const inserted = await getPool().query<TagRow>(
     `INSERT INTO tags (name)
      VALUES ($1)
+     ON CONFLICT (LOWER(name)) DO UPDATE SET name = tags.name
      RETURNING id, name, created_at`,
     [name],
   );
@@ -71,7 +61,7 @@ export async function createTag(rawName: string): Promise<PersonaTag> {
 
 /** Delete a tag by id. Persona associations are removed via ON DELETE CASCADE. */
 export async function deleteTag(id: number): Promise<boolean> {
-  const result = await query(`DELETE FROM tags WHERE id = $1`, [id]);
+  const result = await getPool().query(`DELETE FROM tags WHERE id = $1`, [id]);
   return (result.rowCount ?? 0) > 0;
 }
 
@@ -89,13 +79,25 @@ export async function setPersonaTags(
     new Set(tagIds.filter((id) => Number.isInteger(id) && id > 0)),
   );
 
-  return withTransaction(async (client) => {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
     const personaCheck = await client.query(
       `SELECT id FROM personas WHERE id = $1`,
       [personaId],
     );
     if (personaCheck.rowCount === 0) {
       throw new Error("Persona not found");
+    }
+
+    if (uniqueTagIds.length > 0) {
+      const tagCheck = await client.query(
+        `SELECT COUNT(*)::int AS count FROM tags WHERE id = ANY($1::bigint[])`,
+        [uniqueTagIds],
+      );
+      if (tagCheck.rows[0]?.count !== uniqueTagIds.length) {
+        throw new Error("One or more selected tags could not be found");
+      }
     }
 
     await client.query(`DELETE FROM persona_tags WHERE persona_id = $1`, [
@@ -119,6 +121,12 @@ export async function setPersonaTags(
        ORDER BY LOWER(t.name) ASC, t.id ASC`,
       [personaId],
     );
+    await client.query("COMMIT");
     return result.rows.map(normalizeTag);
-  });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

@@ -4,78 +4,70 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BulkPersonaGenerator } from "@/components/BulkPersonaGenerator";
-import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
-import {
-  buildPersonaCounts,
-  filterByFolderView,
-  folderViewEmptyMessage,
-  type FolderView,
-} from "@/lib/persona-folder-view";
+import { PersonaTagNav } from "@/components/PersonaTagNav";
 import {
   hasActivePersonaFilters,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
+import { buildPersonaTagCounts, filterByTag } from "@/lib/persona-tag-view";
 import {
   buildPersonaLibrarySearchParams,
   parsePersonaLibrarySearchParams,
 } from "@/lib/persona-url-state";
-import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import type { PersonaTag, PersonaWithAttributes } from "@/lib/types";
 
 const PERSONA_FILTER_SESSION_KEY = "persona-library-context";
 
 interface PersonaLibraryProps {
   personas: PersonaWithAttributes[];
-  folderTree: PersonaFolderTreeNode[];
+  initialTags: PersonaTag[];
 }
 
 /**
- * Client-side persona browser with folder navigation, filtering, URL-synced state,
- * and master-detail layout.
+ * Browse, filter, tag, and generate personas in the library.
+ *
+ * Why: Researchers need reusable labels that work across cohorts without
+ * imposing a one-folder-per-persona hierarchy. How: Keeps tag assignment local
+ * and manual, and synchronizes the selected tag and filters with the URL.
  */
-export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
+export function PersonaLibrary({ personas: initialPersonas, initialTags }: PersonaLibraryProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const restoredInitialContextRef = useRef(false);
+  const [personas, setPersonas] = useState(initialPersonas);
+  const [tags, setTags] = useState(initialTags);
+
+  useEffect(() => setPersonas(initialPersonas), [initialPersonas]);
+  useEffect(() => setTags(initialTags), [initialTags]);
 
   const initialUrlState = useMemo(
     () => parsePersonaLibrarySearchParams(searchParams, personas[0]?.id ?? null),
     [searchParams, personas],
   );
-
-  const [folderView, setFolderViewState] = useState<FolderView>(
-    initialUrlState.folderView,
-  );
-  const [filters, setFiltersState] = useState<PersonaFilters>(
-    initialUrlState.filters,
-  );
+  const [tagId, setTagIdState] = useState<number | null>(initialUrlState.tagId);
+  const [filters, setFiltersState] = useState<PersonaFilters>(initialUrlState.filters);
   const [activePersonaId, setActivePersonaIdState] = useState<number | null>(
     initialUrlState.activePersonaId,
   );
 
-  // Sync local state when the user navigates via browser Back/Forward.
   useEffect(() => {
-    const parsed = parsePersonaLibrarySearchParams(
-      searchParams,
-      personas[0]?.id ?? null,
-    );
-    setFolderViewState(parsed.folderView);
+    const parsed = parsePersonaLibrarySearchParams(searchParams, personas[0]?.id ?? null);
+    setTagIdState(parsed.tagId);
     setFiltersState(parsed.filters);
     setActivePersonaIdState(parsed.activePersonaId);
   }, [searchParams, personas]);
 
-  // Keep keyword/structured filters and folder selection when switching to
-  // Research and back; the URL remains the canonical shareable representation.
+  // Restore filters and tag context when returning from a research session.
   useEffect(() => {
     if (restoredInitialContextRef.current) return;
     restoredInitialContextRef.current = true;
 
     const current = parsePersonaLibrarySearchParams(searchParams, personas[0]?.id ?? null);
-    const hasContext =
-      hasActivePersonaFilters(current.filters) || current.folderView.type !== "all";
+    const hasContext = hasActivePersonaFilters(current.filters) || current.tagId != null;
     if (hasContext) {
       const params = buildPersonaLibrarySearchParams(current);
       params.delete("persona");
@@ -85,9 +77,11 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
 
     const saved = sessionStorage.getItem(PERSONA_FILTER_SESSION_KEY);
     if (!saved) return;
-    const savedParams = new URLSearchParams(saved);
-    const restored = parsePersonaLibrarySearchParams(savedParams, personas[0]?.id ?? null);
-    setFolderViewState(restored.folderView);
+    const restored = parsePersonaLibrarySearchParams(
+      new URLSearchParams(saved),
+      personas[0]?.id ?? null,
+    );
+    setTagIdState(restored.tagId);
     setFiltersState(restored.filters);
     setActivePersonaIdState(restored.activePersonaId);
     router.replace(`${pathname}?${saved}`, { scroll: false });
@@ -95,16 +89,13 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
 
   const syncUrl = useCallback(
     (nextState: {
-      folderView: FolderView;
+      tagId: number | null;
       filters: PersonaFilters;
       activePersonaId: number | null;
     }) => {
       const nextParams = buildPersonaLibrarySearchParams(nextState);
       const queryString = nextParams.toString();
-      const currentQueryString = searchParams.toString();
-      const hasContext =
-        hasActivePersonaFilters(nextState.filters) ||
-        nextState.folderView.type !== "all";
+      const hasContext = hasActivePersonaFilters(nextState.filters) || nextState.tagId != null;
       if (hasContext) {
         const savedParams = new URLSearchParams(nextParams);
         savedParams.delete("persona");
@@ -113,100 +104,90 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
         sessionStorage.removeItem(PERSONA_FILTER_SESSION_KEY);
       }
 
-      if (queryString === currentQueryString) {
-        return;
+      if (queryString !== searchParams.toString()) {
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
       }
-
-      const nextHref = queryString ? `${pathname}?${queryString}` : pathname;
-      router.replace(nextHref, { scroll: false });
     },
     [pathname, router, searchParams],
   );
 
-  const handleFolderViewChange = useCallback(
-    (nextFolderView: FolderView) => {
-      setFolderViewState(nextFolderView);
-      syncUrl({
-        folderView: nextFolderView,
-        filters,
-        activePersonaId,
-      });
+  const handleTagChange = useCallback(
+    (nextTagId: number | null) => {
+      setTagIdState(nextTagId);
+      syncUrl({ tagId: nextTagId, filters, activePersonaId });
     },
     [activePersonaId, filters, syncUrl],
   );
-
   const handleFiltersChange = useCallback(
     (nextFilters: PersonaFilters) => {
       setFiltersState(nextFilters);
-      syncUrl({
-        folderView,
-        filters: nextFilters,
-        activePersonaId,
-      });
+      syncUrl({ tagId, filters: nextFilters, activePersonaId });
     },
-    [activePersonaId, folderView, syncUrl],
+    [activePersonaId, syncUrl, tagId],
   );
-
   const handleActivePersonaChange = useCallback(
     (nextPersonaId: number) => {
       setActivePersonaIdState(nextPersonaId);
-      syncUrl({
-        folderView,
-        filters,
-        activePersonaId: nextPersonaId,
-      });
+      syncUrl({ tagId, filters, activePersonaId: nextPersonaId });
     },
-    [filters, folderView, syncUrl],
+    [filters, syncUrl, tagId],
   );
 
-  const folderScopedPersonas = useMemo(
-    () => filterByFolderView(personas, folderView),
-    [personas, folderView],
-  );
-
+  const tagScopedPersonas = useMemo(() => filterByTag(personas, tagId), [personas, tagId]);
   const filteredPersonas = useMemo(
-    () => filterPersonas(folderScopedPersonas, filters),
-    [folderScopedPersonas, filters],
+    () => filterPersonas(tagScopedPersonas, filters),
+    [filters, tagScopedPersonas],
   );
-
-  const personaCounts = useMemo(
-    () => buildPersonaCounts(personas),
-    [personas],
-  );
-
-  const activeFolderId =
-    folderView.type === "folder" ? folderView.folderId : null;
+  const tagCounts = useMemo(() => buildPersonaTagCounts(personas), [personas]);
 
   const emptyMessage =
     filteredPersonas.length === 0 && filters.keyword.trim()
-      ? `No personas match “${filters.keyword.trim()}”. Search checks names, occupations, locations, backstories, and attributes. Clear the search or filters to see more.`
+      ? `No personas match “${filters.keyword.trim()}”. Search checks names, occupations, locations, backstories, attributes, and tags. Clear the search or filters to see more.`
       : filteredPersonas.length === 0 && hasActivePersonaFilters(filters)
         ? "No personas match the active filters. Adjust a filter or reset all filters."
-        : folderView.type === "folder"
-      ? "No personas in this folder yet. Generate some above and choose this folder, or move personas here later."
-      : folderView.type === "unfiled"
-        ? "No unfiled personas. Everything is organized into folders."
-        : folderViewEmptyMessage(folderView);
+        : tagId != null
+          ? `No personas have the “${tags.find((tag) => tag.id === tagId)?.name ?? "selected"}” tag yet.`
+          : "No personas match your filters.";
+
+  const handleTagCreated = useCallback((tag: PersonaTag) => {
+    setTags((current) =>
+      current.some((existing) => existing.id === tag.id)
+        ? current
+        : [...current, tag].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }, []);
+
+  const handlePersonaTagsUpdated = useCallback(
+    (personaId: number, nextTags: PersonaTag[]) => {
+      setPersonas((current) =>
+        current.map((persona) =>
+          persona.id === personaId ? { ...persona, tags: nextTags } : persona,
+        ),
+      );
+      router.refresh();
+    },
+    [router],
+  );
 
   return (
     <div className="space-y-6">
       <BulkPersonaGenerator
-        folderTree={folderTree}
-        defaultFolderId={activeFolderId}
+        tags={tags}
+        onTagCreated={handleTagCreated}
         defaultOpen={personas.length === 0}
       />
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <aside className="custom-scrollbar flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-6 lg:w-80 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto">
-          <PersonaFolderNav
-            tree={folderTree}
-            view={folderView}
-            onViewChange={handleFolderViewChange}
-            personaCounts={personaCounts}
+          <PersonaTagNav
+            tags={tags}
+            selectedTagId={tagId}
+            counts={tagCounts}
+            onSelect={handleTagChange}
           />
           <PersonaFilterBar
             layout="sidebar"
-            personas={folderScopedPersonas}
+            personas={tagScopedPersonas}
             filters={filters}
             onFiltersChange={handleFiltersChange}
             filteredCount={filteredPersonas.length}
@@ -218,8 +199,9 @@ export function PersonaLibrary({ personas, folderTree }: PersonaLibraryProps) {
             personas={filteredPersonas}
             activePersonaId={activePersonaId}
             onActivePersonaChange={handleActivePersonaChange}
-            folderTree={folderTree}
-            onPersonaMoved={() => router.refresh()}
+            tags={tags}
+            onTagCreated={handleTagCreated}
+            onPersonaTagsUpdated={handlePersonaTagsUpdated}
             onPersonaDeleted={() => router.refresh()}
             onPersonaUpdated={() => router.refresh()}
             emptyMessage={emptyMessage}

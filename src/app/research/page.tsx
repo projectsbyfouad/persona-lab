@@ -2,10 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { ResearchHub } from "@/components/ResearchHub";
-import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas } from "@/lib/personas";
 import { listSessions } from "@/lib/sessions";
-import type { PersonaFolderTreeNode, PersonaWithAttributes, ResearchSession } from "@/lib/types";
+import { listTags } from "@/lib/tags";
+import type { PersonaTag, PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Research — Persona Lab",
@@ -17,18 +17,18 @@ export const dynamic = "force-dynamic";
 
 export default async function ResearchPage() {
   let personas: PersonaWithAttributes[] = [];
-  let folderTree: PersonaFolderTreeNode[] = [];
+  let tags: PersonaTag[] = [];
   let sessions: ResearchSession[] = [];
   let error: string | null = null;
 
   try {
-    const [loadedPersonas, folders, loadedSessions] = await Promise.all([
+    const [loadedPersonas, loadedTags, loadedSessions] = await Promise.all([
       listPersonas(),
-      listFolders(),
+      listTags(),
       listSessions(),
     ]);
     personas = loadedPersonas;
-    folderTree = buildFolderTree(folders);
+    tags = loadedTags;
     sessions = loadedSessions;
   } catch (loadError) {
     console.error("Failed to load research data:", loadError);
@@ -57,7 +57,7 @@ export default async function ResearchPage() {
             </p>
           }
         >
-          <ResearchHub personas={personas} folderTree={folderTree} sessions={sessions} />
+          <ResearchHub personas={personas} tags={tags} sessions={sessions} />
         </Suspense>
       )}
     </div>

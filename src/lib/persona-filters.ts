@@ -50,7 +50,7 @@ const FILTER_FIELD_LABELS: Record<StructuredFilterField, string> = {
 
 /**
  * Build a lowercase search corpus for keyword matching across structured columns,
- * narrative fields, and multi-value attributes.
+ * narrative fields, multi-value attributes, and manually assigned tags.
  */
 function buildPersonaSearchText(persona: PersonaWithAttributes): string {
   return [
@@ -68,6 +68,7 @@ function buildPersonaSearchText(persona: PersonaWithAttributes): string {
     persona.communication_style,
     persona.age?.toString(),
     ...persona.attributes.map((attribute) => attribute.attribute),
+    ...persona.tags.map((tag) => tag.name),
   ]
     .filter(Boolean)
     .join(" ")

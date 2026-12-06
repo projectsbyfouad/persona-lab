@@ -10,6 +10,7 @@ import type { PersonaTag, PersonaWithAttributes } from "@/lib/types";
 import { formatPersonaField } from "@/lib/persona-format";
 import { HighlightedText } from "@/components/HighlightedText";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
+import { useToast } from "@/components/ToastProvider";
 
 interface PersonaMasterDetailProps {
   personas: PersonaWithAttributes[];
@@ -26,7 +27,6 @@ interface PersonaMasterDetailProps {
   tags?: PersonaTag[];
   onPersonaTagsUpdated?: (personaId: number, tags: PersonaTag[]) => void;
   onTagCreated?: (tag: PersonaTag) => void;
-  onPersonaMoved?: () => void;
   emptyMessage?: string;
   searchQuery?: string;
   /** Selection UIs start with the list only; the library opens details by default. */
@@ -59,14 +59,19 @@ export function PersonaMasterDetail({
   tags,
   onPersonaTagsUpdated,
   onTagCreated,
-  onPersonaMoved,
   emptyMessage = "No personas match your filters.",
   searchQuery = "",
   initialDetailOpen = true,
   compact = false,
 }: PersonaMasterDetailProps) {
+  const { showToast } = useToast();
   const [isDetailOpen, setIsDetailOpen] = useState(initialDetailOpen);
   const [isEditingPersona, setIsEditingPersona] = useState(false);
+  const [selectedTagIds, setSelectedTagIds] = useState<number[]>(
+    () => personas.find((persona) => persona.id === activePersonaId)?.tags.map((tag) => tag.id) ?? [],
+  );
+  const tagSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const tagSaveRevisionRef = useRef(0);
   const dialogRef = useRef<HTMLElement>(null);
   const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
   const firstPersonaButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -78,6 +83,50 @@ export function PersonaMasterDetail({
     () => personas.find((persona) => persona.id === activePersonaId) ?? null,
     [personas, activePersonaId],
   );
+
+  useEffect(() => {
+    tagSaveRevisionRef.current += 1;
+    setSelectedTagIds(activePersona?.tags.map((tag) => tag.id) ?? []);
+  }, [activePersona]);
+
+  function updatePersonaTags(nextTagIds: number[]) {
+    if (!activePersona || !onPersonaTagsUpdated) return;
+    setSelectedTagIds(nextTagIds);
+    const personaId = activePersona.id;
+    const personaName = activePersona.name;
+    const revision = ++tagSaveRevisionRef.current;
+
+    // Serialize quick successive checkbox changes so every request can't race
+    // and overwrite a newer complete tag set with an older one.
+    tagSaveQueueRef.current = tagSaveQueueRef.current.then(async () => {
+      try {
+        const response = await fetch(`/api/personas/${personaId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tagIds: nextTagIds }),
+        });
+        const data = (await response.json()) as {
+          persona?: PersonaWithAttributes;
+          error?: string;
+        };
+        if (!response.ok || !data.persona) {
+          throw new Error(data.error ?? "Failed to update persona tags");
+        }
+        if (revision === tagSaveRevisionRef.current) {
+          onPersonaTagsUpdated(personaId, data.persona.tags);
+          showToast(`Updated tags for ${personaName}.`, "success");
+        }
+      } catch (error) {
+        if (revision === tagSaveRevisionRef.current) {
+          setSelectedTagIds(activePersona.tags.map((tag) => tag.id));
+          showToast(
+            error instanceof Error ? error.message : "Failed to update persona tags",
+            "error",
+          );
+        }
+      }
+    });
+  }
 
   // Keep a visible profile when filters shrink the list or on first load.
   useEffect(() => {
@@ -288,25 +337,10 @@ export function PersonaMasterDetail({
               <div className="border-t border-stone-200 px-6 py-4 dark:border-stone-700">
                 <PersonaTagPicker
                   tags={tags}
-                  selectedTagIds={activePersona.tags.map((t) => t.id)}
+                  selectedTagIds={selectedTagIds}
                   onTagCreated={onTagCreated}
                   label="Tags"
-                  onChange={async (nextTagIds) => {
-                    const response = await fetch(
-                      `/api/personas/${activePersona.id}`,
-                      {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ tagIds: nextTagIds }),
-                      },
-                    );
-                    if (response.ok) {
-                      const data = (await response.json()) as {
-                        persona: PersonaWithAttributes;
-                      };
-                      onPersonaTagsUpdated(activePersona.id, data.persona.tags);
-                    }
-                  }}
+                  onChange={updatePersonaTags}
                 />
               </div>
             ) : null}
@@ -339,9 +373,9 @@ function getMatchSources(persona: PersonaWithAttributes, query: string): string[
     ["location", persona.location],
     ["backstory", persona.backstory],
     ["attributes", persona.attributes.map((attribute) => attribute.attribute).join(" ")],
+    ["tags", persona.tags.map((tag) => tag.name).join(" ")],
   ];
   return fields
     .filter(([, value]) => value && terms.some((term) => value.toLowerCase().includes(term)))
     .map(([label]) => label);
 }
-

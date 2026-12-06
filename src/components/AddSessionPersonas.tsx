@@ -5,23 +5,19 @@ import { useMemo, useState } from "react";
 
 import { PersonaMasterDetail } from "@/components/PersonaMasterDetail";
 import { PersonaPickerBrowseTools } from "@/components/PersonaPickerBrowseTools";
-import {
-  buildPersonaCounts,
-  filterByFolderView,
-  type FolderView,
-} from "@/lib/persona-folder-view";
+import { buildPersonaTagCounts, filterByTag } from "@/lib/persona-tag-view";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
-import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import type { PersonaTag, PersonaWithAttributes } from "@/lib/types";
 
 interface AddSessionPersonasProps {
   sessionId: number;
   allPersonas: PersonaWithAttributes[];
   existingPersonaIds: number[];
-  folderTree: PersonaFolderTreeNode[];
+  tags: PersonaTag[];
 }
 
 /**
@@ -35,14 +31,14 @@ export function AddSessionPersonas({
   sessionId,
   allPersonas,
   existingPersonaIds,
-  folderTree,
+  tags,
 }: AddSessionPersonasProps) {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [folderView, setFolderView] = useState<FolderView>({ type: "all" });
+  const [tagId, setTagId] = useState<number | null>(null);
   const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
 
   const availablePersonas = useMemo(
@@ -50,19 +46,19 @@ export function AddSessionPersonas({
     [allPersonas, existingPersonaIds],
   );
 
-  const personaCounts = useMemo(
-    () => buildPersonaCounts(availablePersonas),
+  const tagCounts = useMemo(
+    () => buildPersonaTagCounts(availablePersonas),
     [availablePersonas],
   );
 
-  const folderScopedPersonas = useMemo(
-    () => filterByFolderView(availablePersonas, folderView),
-    [availablePersonas, folderView],
+  const tagScopedPersonas = useMemo(
+    () => filterByTag(availablePersonas, tagId),
+    [availablePersonas, tagId],
   );
 
   const filteredPersonas = useMemo(
-    () => filterPersonas(folderScopedPersonas, filters),
-    [folderScopedPersonas, filters],
+    () => filterPersonas(tagScopedPersonas, filters),
+    [tagScopedPersonas, filters],
   );
 
   const selectedPersonas = useMemo(() => {
@@ -134,11 +130,9 @@ export function AddSessionPersonas({
       ? `No available personas match “${filters.keyword.trim()}”. Clear the search or adjust filters.`
       : filteredPersonas.length === 0 && structuredFiltersActive
         ? "No available personas match the active filters."
-        : folderView.type === "folder"
-          ? "No available personas in this folder."
-          : folderView.type === "unfiled"
-            ? "No available unfiled personas."
-            : "No available personas match your filters.";
+        : tagId != null
+          ? `No available personas have the “${tags.find((tag) => tag.id === tagId)?.name ?? "selected"}” tag.`
+          : "No available personas match your filters.";
 
   if (!isExpanded) {
     return (
@@ -230,11 +224,11 @@ export function AddSessionPersonas({
             <div className="mt-3 space-y-3">
               <PersonaPickerBrowseTools
                 panelId="add-session-personas-browse-tools"
-                folderTree={folderTree}
-                folderView={folderView}
-                onFolderViewChange={setFolderView}
-                personaCounts={personaCounts}
-                folderScopedPersonas={folderScopedPersonas}
+                tags={tags}
+                selectedTagId={tagId}
+                onTagChange={setTagId}
+                tagCounts={tagCounts}
+                tagScopedPersonas={tagScopedPersonas}
                 filters={filters}
                 onFiltersChange={setFilters}
                 filteredCount={filteredPersonas.length}

@@ -5,10 +5,10 @@ import { notFound } from "next/navigation";
 import { AddSessionPersonas } from "@/components/AddSessionPersonas";
 import { ResearchChat } from "@/components/ResearchChat";
 import { SessionDetailHeader } from "@/components/SessionDetailHeader";
-import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas, getPersonasByIds } from "@/lib/personas";
 import { getSessionById } from "@/lib/sessions";
 import { listSynthesisReports } from "@/lib/synthesis";
+import { listTags } from "@/lib/tags";
 
 export const dynamic = "force-dynamic";
 
@@ -73,11 +73,10 @@ export default async function ResearchSessionPage({
 
   const personas = await getPersonasByIds(session.persona_ids);
   const synthesisReports = await listSynthesisReports(session.id);
-  const [allPersonas, folders] = await Promise.all([
+  const [allPersonas, tags] = await Promise.all([
     listPersonas(),
-    listFolders(),
+    listTags(),
   ]);
-  const folderTree = buildFolderTree(folders);
   const sessionTitle = session.title ?? `Session ${session.id}`;
   const personaKey = session.persona_ids.join(",");
 
@@ -96,7 +95,7 @@ export default async function ResearchSessionPage({
           sessionId={session.id}
           allPersonas={allPersonas}
           existingPersonaIds={session.persona_ids}
-          folderTree={folderTree}
+          tags={tags}
         />
       </div>
 

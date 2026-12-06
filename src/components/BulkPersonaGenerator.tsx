@@ -99,7 +99,6 @@ export function BulkPersonaGenerator({
           action: "preview",
           count,
           description: description.trim(),
-          tagIds: selectedTagIds,
         }),
       });
 
@@ -200,6 +199,21 @@ export function BulkPersonaGenerator({
               </p>
               <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">Review generated personas</h3>
               <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">Requested cohort: “{description.trim()}”</p>
+              {selectedTagIds.length > 0 ? (
+                <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+                  These manually selected tags will be assigned to every persona when saved:{" "}
+                  <span className="font-medium text-stone-800 dark:text-stone-200">
+                    {tags
+                      .filter((tag) => selectedTagIds.includes(tag.id))
+                      .map((tag) => tag.name)
+                      .join(", ")}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+                  No tags selected for this cohort.
+                </p>
+              )}
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {preview.map((persona, index) => (
                   <li key={`${persona.name}-${index}`} className="rounded-xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800">
@@ -305,6 +319,9 @@ export function BulkPersonaGenerator({
               label="Assign tags to generated personas (optional)"
               disabled={isGenerating}
             />
+            <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+              Selected tags are manually assigned to every persona in the cohort when you save.
+            </p>
           </div>
 
           {error ? <p className="mt-4 text-sm text-red-600" role="alert">{error}</p> : null}

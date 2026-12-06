@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { PersonaLibrary } from "@/components/PersonaLibrary";
-import { buildFolderTree, listFolders } from "@/lib/folders";
 import { listPersonas } from "@/lib/personas";
-import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import { listTags } from "@/lib/tags";
+import type { PersonaWithAttributes, PersonaTag } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Personas — Persona Lab",
@@ -16,16 +16,16 @@ export const dynamic = "force-dynamic";
 
 export default async function PersonasPage() {
   let personas: PersonaWithAttributes[] = [];
-  let folderTree: PersonaFolderTreeNode[] = [];
+  let tags: PersonaTag[] = [];
   let error: string | null = null;
 
   try {
-    const [loadedPersonas, folders] = await Promise.all([
+    const [loadedPersonas, loadedTags] = await Promise.all([
       listPersonas(),
-      listFolders(),
+      listTags(),
     ]);
     personas = loadedPersonas;
-    folderTree = buildFolderTree(folders);
+    tags = loadedTags;
   } catch (loadError) {
     console.error("Failed to load personas:", loadError);
     error =
@@ -40,7 +40,7 @@ export default async function PersonasPage() {
         <h1 className="text-3xl font-semibold text-stone-900 dark:text-stone-100">Persona library</h1>
         <p className="mt-2 max-w-2xl text-stone-600 dark:text-stone-400">
           Reusable fictional users with structured attributes for synthetic research.
-          Organize them into folders and subfolders.
+          Organize them with manually assigned tags.
         </p>
       </div>
 
@@ -50,10 +50,9 @@ export default async function PersonasPage() {
         </p>
       ) : (
         <>
-          {!hasPersonas && folderTree.length === 0 ? (
+          {!hasPersonas ? (
             <p className="mb-6 rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
-              No personas yet. Create a folder below to get organized, generate personas
-              above, or run{" "}
+              No personas yet. Generate personas above or run{" "}
               <code className="font-mono">db/seed.sql</code> against your database.
             </p>
           ) : null}
@@ -64,7 +63,7 @@ export default async function PersonasPage() {
               </p>
             }
           >
-            <PersonaLibrary personas={personas} folderTree={folderTree} />
+            <PersonaLibrary personas={personas} initialTags={tags} />
           </Suspense>
         </>
       )}

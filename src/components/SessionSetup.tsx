@@ -9,18 +9,13 @@ import { PersonaPickerBrowseTools } from "@/components/PersonaPickerBrowseTools"
 import { CharacterCounter } from "@/components/CharacterCounter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useToast } from "@/components/ToastProvider";
-import {
-  buildPersonaCounts,
-  filterByFolderView,
-  folderViewEmptyMessage,
-  type FolderView,
-} from "@/lib/persona-folder-view";
+import { buildPersonaTagCounts, filterByTag } from "@/lib/persona-tag-view";
 import {
   EMPTY_PERSONA_FILTERS,
   filterPersonas,
   type PersonaFilters,
 } from "@/lib/persona-filters";
-import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import type { PersonaTag, PersonaWithAttributes } from "@/lib/types";
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_TOPIC_LENGTH = 2000;
@@ -29,14 +24,14 @@ type SetupStep = "details" | "personas";
 
 interface SessionSetupProps {
   personas: PersonaWithAttributes[];
-  folderTree: PersonaFolderTreeNode[];
+  tags: PersonaTag[];
 }
 
 /**
  * Two-step session creation: name the study first, then focus on persona selection
  * without the full library chrome competing for attention on one screen.
  */
-export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
+export function SessionSetup({ personas, tags }: SessionSetupProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const [step, setStep] = useState<SetupStep>("details");
@@ -45,25 +40,25 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
   const [title, setTitle] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [folderView, setFolderView] = useState<FolderView>({ type: "all" });
+  const [tagId, setTagId] = useState<number | null>(null);
   const [activePersonaId, setActivePersonaId] = useState<number | null>(
     personas[0]?.id ?? null,
   );
   const [filters, setFilters] = useState<PersonaFilters>(EMPTY_PERSONA_FILTERS);
 
-  const personaCounts = useMemo(
-    () => buildPersonaCounts(personas),
+  const tagCounts = useMemo(
+    () => buildPersonaTagCounts(personas),
     [personas],
   );
 
-  const folderScopedPersonas = useMemo(
-    () => filterByFolderView(personas, folderView),
-    [personas, folderView],
+  const tagScopedPersonas = useMemo(
+    () => filterByTag(personas, tagId),
+    [personas, tagId],
   );
 
   const filteredPersonas = useMemo(
-    () => filterPersonas(folderScopedPersonas, filters),
-    [folderScopedPersonas, filters],
+    () => filterPersonas(tagScopedPersonas, filters),
+    [tagScopedPersonas, filters],
   );
 
   const selectedPersonas = useMemo(() => {
@@ -158,11 +153,9 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
         ? `No personas match “${filters.keyword.trim()}”. Clear the search or adjust filters.`
         : filteredPersonas.length === 0 && structuredFiltersActive
           ? "No personas match the active filters."
-          : folderView.type === "folder"
-            ? "No personas in this folder."
-            : folderView.type === "unfiled"
-              ? "No unfiled personas."
-              : folderViewEmptyMessage(folderView);
+          : tagId != null
+            ? `No personas have the “${tags.find((tag) => tag.id === tagId)?.name ?? "selected"}” tag.`
+            : "No personas match your filters.";
 
   return (
     <form
@@ -372,11 +365,11 @@ export function SessionSetup({ personas, folderTree }: SessionSetupProps) {
             <div className="mt-3 space-y-3">
               <PersonaPickerBrowseTools
                 panelId="session-setup-browse-tools"
-                folderTree={folderTree}
-                folderView={folderView}
-                onFolderViewChange={setFolderView}
-                personaCounts={personaCounts}
-                folderScopedPersonas={folderScopedPersonas}
+                tags={tags}
+                selectedTagId={tagId}
+                onTagChange={setTagId}
+                tagCounts={tagCounts}
+                tagScopedPersonas={tagScopedPersonas}
                 filters={filters}
                 onFiltersChange={setFilters}
                 filteredCount={filteredPersonas.length}

@@ -55,12 +55,10 @@ CREATE TABLE IF NOT EXISTS personas (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Upgrade personas created before seed_key or after removing folders.
+-- Add seed_key while retaining any legacy folder_id until its assignments are
+-- converted to tags below.
 ALTER TABLE personas
-    DROP COLUMN IF EXISTS folder_id,
     ADD COLUMN IF NOT EXISTS seed_key TEXT;
-
-DROP TABLE IF EXISTS persona_folders CASCADE;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_personas_seed_key
     ON personas (seed_key)
@@ -80,6 +78,45 @@ CREATE TABLE IF NOT EXISTS persona_tags (
 
 CREATE INDEX IF NOT EXISTS idx_persona_tags_tag
     ON persona_tags (tag_id);
+
+-- Convert existing folder assignments to tags before removing the legacy tables.
+-- Folder names become flat tags; duplicate names share one tag because tags are
+-- globally reusable and a persona can now carry multiple independent labels.
+DO $$
+BEGIN
+    IF to_regclass('public.persona_folders') IS NOT NULL THEN
+        IF EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'personas'
+              AND column_name = 'folder_id'
+        ) THEN
+            EXECUTE $migration$
+                INSERT INTO tags (name)
+                SELECT DISTINCT TRIM(pf.name)
+                FROM persona_folders pf
+                INNER JOIN personas p ON p.folder_id = pf.id
+                WHERE TRIM(pf.name) <> ''
+                ON CONFLICT (LOWER(name)) DO NOTHING
+            $migration$;
+
+            EXECUTE $migration$
+                INSERT INTO persona_tags (persona_id, tag_id)
+                SELECT p.id, t.id
+                FROM personas p
+                INNER JOIN persona_folders pf ON pf.id = p.folder_id
+                INNER JOIN tags t ON LOWER(t.name) = LOWER(TRIM(pf.name))
+                ON CONFLICT (persona_id, tag_id) DO NOTHING
+            $migration$;
+        END IF;
+
+        DROP TABLE persona_folders CASCADE;
+    END IF;
+END;
+$$;
+
+ALTER TABLE personas DROP COLUMN IF EXISTS folder_id;
 
 -- ---------------------------------------------------------------------------
 -- Persona attributes

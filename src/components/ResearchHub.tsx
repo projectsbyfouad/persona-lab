@@ -5,7 +5,7 @@ import { SessionList } from "@/components/SessionList";
 import { SessionSetup } from "@/components/SessionSetup";
 import { useUrlSyncedTab } from "@/hooks/use-url-synced-tab";
 import { handleTabListKeyDown } from "@/lib/tab-keyboard";
-import type { PersonaFolderTreeNode, PersonaWithAttributes, ResearchSession } from "@/lib/types";
+import type { PersonaTag, PersonaWithAttributes, ResearchSession } from "@/lib/types";
 
 type ResearchHubMode = "new" | "recent";
 
@@ -13,7 +13,7 @@ const HUB_MODES: readonly ResearchHubMode[] = ["new", "recent"];
 
 interface ResearchHubProps {
   personas: PersonaWithAttributes[];
-  folderTree: PersonaFolderTreeNode[];
+  tags: PersonaTag[];
   sessions: ResearchSession[];
 }
 
@@ -21,7 +21,7 @@ interface ResearchHubProps {
  * Research landing with tabbed navigation between starting a new session
  * and browsing recent sessions — mirrors the tab pattern on session detail.
  */
-export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps) {
+export function ResearchHub({ personas, tags, sessions }: ResearchHubProps) {
   const [mode, setMode] = useUrlSyncedTab(HUB_MODES, "new");
   const activeModeIndex = HUB_MODES.indexOf(mode);
 
@@ -77,7 +77,7 @@ export function ResearchHub({ personas, folderTree, sessions }: ResearchHubProps
           id="research-hub-new"
           aria-labelledby="research-tab-new"
         >
-          <SessionSetup personas={personas} folderTree={folderTree} />
+          <SessionSetup personas={personas} tags={tags} />
         </div>
       ) : (
         <div

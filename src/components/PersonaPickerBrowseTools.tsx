@@ -3,24 +3,24 @@
 import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
 
-import { PersonaFolderNav } from "@/components/PersonaFolderNav";
 import { PersonaFilterBar } from "@/components/PersonaFilterBar";
-import type { FolderView, PersonaFolderCounts } from "@/lib/persona-folder-view";
+import { PersonaTagNav } from "@/components/PersonaTagNav";
+import type { PersonaTagCounts } from "@/lib/persona-tag-view";
 import { hasActivePersonaFilters, type PersonaFilters } from "@/lib/persona-filters";
-import type { PersonaFolderTreeNode, PersonaWithAttributes } from "@/lib/types";
+import type { PersonaTag, PersonaWithAttributes } from "@/lib/types";
 
-function browseToolsActive(folderView: FolderView, filters: PersonaFilters): boolean {
-  return folderView.type !== "all" || hasActivePersonaFilters(filters);
+function browseToolsActive(tagId: number | null, filters: PersonaFilters): boolean {
+  return tagId != null || hasActivePersonaFilters(filters);
 }
 
 interface PersonaPickerBrowseToolsProps {
   /** Unique id for the collapsible region (`aria-controls`). */
   panelId: string;
-  folderTree: PersonaFolderTreeNode[];
-  folderView: FolderView;
-  onFolderViewChange: (view: FolderView) => void;
-  personaCounts: PersonaFolderCounts;
-  folderScopedPersonas: PersonaWithAttributes[];
+  tags: PersonaTag[];
+  selectedTagId: number | null;
+  onTagChange: (tagId: number | null) => void;
+  tagCounts: PersonaTagCounts;
+  tagScopedPersonas: PersonaWithAttributes[];
   filters: PersonaFilters;
   onFiltersChange: (filters: PersonaFilters) => void;
   filteredCount: number;
@@ -28,20 +28,20 @@ interface PersonaPickerBrowseToolsProps {
 
 /**
  * Compact persona-picker chrome: always-visible search plus a collapsible
- * folders/filters panel. Shared by new-session setup and add-personas flows.
+ * tags/filters panel. Shared by new-session setup and add-personas flows.
  */
 export function PersonaPickerBrowseTools({
   panelId,
-  folderTree,
-  folderView,
-  onFolderViewChange,
-  personaCounts,
-  folderScopedPersonas,
+  tags,
+  selectedTagId,
+  onTagChange,
+  tagCounts,
+  tagScopedPersonas,
   filters,
   onFiltersChange,
   filteredCount,
 }: PersonaPickerBrowseToolsProps) {
-  const browseActive = browseToolsActive(folderView, filters);
+  const browseActive = browseToolsActive(selectedTagId, filters);
   const [browseToolsOpen, setBrowseToolsOpen] = useState(false);
 
   return (
@@ -55,7 +55,7 @@ export function PersonaPickerBrowseTools({
             onChange={(event) =>
               onFiltersChange({ ...filters, keyword: event.target.value })
             }
-            placeholder="Search personas by name, backstory, attributes…"
+            placeholder="Search personas by name, backstory, attributes, tags…"
             className="w-full rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100"
           />
         </label>
@@ -71,7 +71,7 @@ export function PersonaPickerBrowseTools({
           }`}
         >
           <IconAdjustments className="size-4" stroke={1.75} aria-hidden />
-          {browseToolsOpen ? "Hide folders & filters" : "Folders & filters"}
+          {browseToolsOpen ? "Hide tags & filters" : "Tags & filters"}
           {browseActive && !browseToolsOpen ? (
             <span className="rounded-full bg-orange-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
               On
@@ -87,17 +87,16 @@ export function PersonaPickerBrowseTools({
           browseToolsOpen ? "opacity-100" : "opacity-0"
         }`}
       >
-        <PersonaFolderNav
-          tree={folderTree}
-          view={folderView}
-          onViewChange={onFolderViewChange}
-          personaCounts={personaCounts}
-          readOnly
+        <PersonaTagNav
+          tags={tags}
+          selectedTagId={selectedTagId}
+          onSelect={onTagChange}
+          counts={tagCounts}
         />
         <PersonaFilterBar
           layout="sidebar"
           showKeyword={false}
-          personas={folderScopedPersonas}
+          personas={tagScopedPersonas}
           filters={filters}
           onFiltersChange={onFiltersChange}
           filteredCount={filteredCount}

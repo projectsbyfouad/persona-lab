@@ -100,6 +100,7 @@ export async function PATCH(
       message.startsWith("Invalid") ||
       message.startsWith("Enter") ||
       message.startsWith("Choose") ||
+      message.startsWith("One or more selected tags") ||
       message.startsWith("Age") ||
       message.startsWith("Each attribute") ||
       message.includes("must be")
