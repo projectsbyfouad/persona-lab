@@ -94,7 +94,7 @@ export function PersonaDeleteButton({
       <ConfirmDialog
         isOpen={isDialogOpen}
         title="Delete persona?"
-        description={`Remove "${personaName}" from the library? Existing research sessions that use this persona will keep them and their history; this only removes them from the library and new-session selection.`}
+        description={`Remove "${personaName}" from the library? Personas that are part of an existing study cannot be deleted.`}
         confirmLabel="Delete persona"
         isConfirming={isDeleting}
         onConfirm={() => void handleDelete()}

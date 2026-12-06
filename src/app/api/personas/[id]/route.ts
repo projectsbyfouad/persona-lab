@@ -249,6 +249,15 @@ export async function DELETE(
     }
 
     const result = await deletePersona(personaId);
+    if (result.blockedBySessions) {
+      return NextResponse.json(
+        {
+          error: `Cannot delete this persona because they are part of ${result.affectedSessions} existing ${result.affectedSessions === 1 ? "study" : "studies"}.`,
+          affectedSessions: result.affectedSessions,
+        },
+        { status: 409 },
+      );
+    }
     if (!result.deleted) {
       return NextResponse.json({ error: "Persona not found" }, { status: 404 });
     }

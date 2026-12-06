@@ -270,11 +270,17 @@ export async function deleteFolder(
     }
 
     if (options.deletePersonas) {
+      // Never soft-delete personas that belong to an existing study.
       await client.query(
         `UPDATE personas
          SET is_active = FALSE, updated_at = NOW()
          WHERE is_active = TRUE
-           AND folder_id = ANY($1::bigint[])`,
+           AND folder_id = ANY($1::bigint[])
+           AND NOT EXISTS (
+             SELECT 1
+             FROM session_personas
+             WHERE session_personas.persona_id = personas.id
+           )`,
         [subtreeIds],
       );
     } else {

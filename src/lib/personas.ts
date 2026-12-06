@@ -294,19 +294,35 @@ export async function createPersonasBulk(
 /**
  * Soft-delete a persona by marking it inactive.
  *
- * Why: Past session messages may still reference the persona; hard delete would
- * break history. Inactive personas are excluded from listPersonas().
- * How: Sets is_active = FALSE when the persona exists and is currently active.
+ * Why: Personas assigned to an existing study (research session) cannot be
+ * deleted so study rosters and history stay intact. Personas not in any study
+ * are soft-deleted (is_active = FALSE) and excluded from listPersonas().
+ * How: Checks session_personas for any references first; if none exist, sets
+ * is_active = FALSE when the persona exists and is currently active.
  */
 export async function deletePersona(
   personaId: number,
-): Promise<{ deleted: boolean; affectedSessions: number }> {
+): Promise<{
+  deleted: boolean;
+  blockedBySessions: boolean;
+  affectedSessions: number;
+}> {
   const usageResult = await getPool().query<{ count: number }>(
     `SELECT COUNT(*)::int AS count
      FROM session_personas
      WHERE persona_id = $1`,
     [personaId],
   );
+  const affectedSessions = usageResult.rows[0]?.count ?? 0;
+
+  if (affectedSessions > 0) {
+    return {
+      deleted: false,
+      blockedBySessions: true,
+      affectedSessions,
+    };
+  }
+
   const result = await getPool().query<{ id: number }>(
     `UPDATE personas
      SET is_active = FALSE, updated_at = NOW()
@@ -317,7 +333,8 @@ export async function deletePersona(
 
   return {
     deleted: result.rowCount !== null && result.rowCount > 0,
-    affectedSessions: usageResult.rows[0]?.count ?? 0,
+    blockedBySessions: false,
+    affectedSessions: 0,
   };
 }
 
