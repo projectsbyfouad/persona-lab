@@ -120,7 +120,9 @@ export function SessionDescriptionEditor({
         setIsEditing(true);
       }}
       disabled={isSaving}
-      className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:text-stone-100"
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-stone-400 hover:text-stone-800 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-600 dark:text-stone-300 dark:hover:border-stone-500 dark:hover:text-stone-100 ${
+        useGridLayout ? "w-full" : ""
+      }`}
     >
       <IconPencil className="size-3.5" stroke={1.75} aria-hidden />
       {isSaving
@@ -220,7 +222,7 @@ export function SessionDescriptionEditor({
       }`}
     >
       <p
-        className={`min-w-0 flex-1 ${
+        className={`min-w-0 ${
           compact ? "truncate text-xs leading-5" : "max-w-2xl text-sm leading-6"
         } ${
           description.trim()

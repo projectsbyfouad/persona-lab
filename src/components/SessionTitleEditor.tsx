@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconPencil } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 
@@ -15,6 +15,8 @@ interface SessionTitleEditorProps {
   fallbackTitle: string;
   /** Denser layout for viewport-constrained session chat pages. */
   compact?: boolean;
+  /** Optional node rendered directly after the Rename button. */
+  actionsTrailing?: ReactNode;
 }
 
 /**
@@ -28,6 +30,7 @@ export function SessionTitleEditor({
   initialTitle,
   fallbackTitle,
   compact = false,
+  actionsTrailing,
 }: SessionTitleEditorProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -172,6 +175,7 @@ export function SessionTitleEditor({
         <IconPencil className="size-3.5" stroke={1.75} aria-hidden />
         {isSaving ? "Saving…" : "Rename"}
       </button>
+      {actionsTrailing}
       {error ? <p className="w-full text-sm text-red-600" role="alert">{error}</p> : null}
     </div>
   );

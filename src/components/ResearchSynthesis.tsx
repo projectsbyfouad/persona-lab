@@ -365,7 +365,7 @@ export function ResearchSynthesis({
                         : "All persona responses collected. Synthesizing the group report…"}
                   </p>
                   <p className="mt-2 text-sm leading-6 text-orange-800/80 dark:text-orange-300/80">
-                    Responses are collected independently, then combined into a report. Processing continues on the server while you switch tabs or leave; the saved report loads when you return.
+                    Responses are collected independently, then combined into a report. This process usually takes less than a minute. Processing continues on the server while you switch tabs or leave; the saved report loads when you return.
                   </p>
                   <p aria-live="off" className="mt-2 text-xs font-medium text-orange-800 dark:text-orange-300">
                     Elapsed: {liveElapsedMs == null ? "starting timer…" : formatElapsed(liveElapsedMs)}

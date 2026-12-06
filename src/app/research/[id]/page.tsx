@@ -83,7 +83,7 @@ export default async function ResearchSessionPage({
 
   return (
     <div className="mx-auto grid h-[calc(100dvh-4.5rem)] max-w-6xl grid-rows-[auto_minmax(0,1fr)] gap-1 overflow-hidden px-6 py-2">
-      <div className="custom-scrollbar min-h-0 max-h-[min(5.5rem,17vh)] shrink-0 space-y-0.5 overflow-y-auto">
+      <div className="min-h-0 shrink-0 space-y-0.5">
         <SessionDetailHeader
           sessionId={session.id}
           initialTitle={session.title}
