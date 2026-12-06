@@ -468,6 +468,14 @@ describe("generated persona validation", () => {
       /outside the allowed bands/i,
     );
     assert.throws(
+      () => validateGeneratedPersonas([{ ...completePersona, income_bracket: "$200k+" }]),
+      /outside the allowed bands/i,
+    );
+    const [upperMid] = validateGeneratedPersonas([{ ...completePersona, income_bracket: "$200k–$250k" }]);
+    assert.equal(upperMid.income_bracket, "$200k–$250k");
+    const [topBand] = validateGeneratedPersonas([{ ...completePersona, income_bracket: "$250k+" }]);
+    assert.equal(topBand.income_bracket, "$250k+");
+    assert.throws(
       () => validateGeneratedPersonas([{ ...completePersona, attributes: completePersona.attributes.slice(1) }]),
       /missing the value attribute category/i,
     );

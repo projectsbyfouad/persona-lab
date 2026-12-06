@@ -36,7 +36,8 @@ export const ALLOWED_INCOME_BRACKETS = [
   "$80k–$100k",
   "$100k–$150k",
   "$150k–$200k",
-  "$200k+",
+  "$200k–$250k",
+  "$250k+",
 ] as const;
 
 type ExistingPersonaIdentity = { name: string; occupation: string | null };
