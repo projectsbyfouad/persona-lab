@@ -173,6 +173,7 @@ export function PersonaLibrary({ personas: initialPersonas, initialTags }: Perso
     <div className="space-y-6">
       <BulkPersonaGenerator
         tags={tags}
+        personas={personas}
         onTagCreated={handleTagCreated}
         defaultOpen={personas.length === 0}
       />

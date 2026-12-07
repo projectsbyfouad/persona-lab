@@ -5,6 +5,10 @@ import {
   isAllowedEducationLevel,
 } from "@/lib/persona-education";
 import { canonicalGender, formatIncomeRange } from "@/lib/persona-format";
+import {
+  formatGenerationConstraintsPrompt,
+  type PersonaGenerationConstraints,
+} from "@/lib/persona-generation-constraints";
 import type {
   AttributeCategory,
   CreatePersonaAttributeInput,
@@ -73,6 +77,7 @@ export async function generatePersonasFromDescription(
   count: number,
   description: string,
   existingPersonas: ExistingPersonaIdentity[] = [],
+  constraints?: Partial<PersonaGenerationConstraints> | null,
 ): Promise<CreatePersonaInput[]> {
   if (!Number.isInteger(count) || count < 1 || count > MAX_BULK_COUNT) {
     throw new Error(`Count must be an integer between 1 and ${MAX_BULK_COUNT}`);
@@ -112,11 +117,14 @@ export async function generatePersonasFromDescription(
     "Narrative fields should be concise (1–3 sentences each) but specific and opinionated.",
   ].join("\n");
 
+  const constraintsPrompt = formatGenerationConstraintsPrompt(constraints);
+
   const userPrompt = [
     `Create exactly ${count} persona${count === 1 ? "" : "s"}.`,
     "",
     "REQUIRED COHORT — follow this description literally for every persona:",
     trimmedDescription,
+    constraintsPrompt ? `\n${constraintsPrompt}` : null,
     existingPersonas.length > 0
       ? `Do not reuse these existing persona name/occupation pairs: ${existingPersonas
           .slice(0, 50)
@@ -126,7 +134,9 @@ export async function generatePersonasFromDescription(
     "",
     "Restate the cohort constraints internally, then generate only people who satisfy them.",
     "Do not broaden the cohort or introduce people merely because they make the set more diverse.",
-  ].join("\n");
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 
   const content = await generateText({
     system: systemPrompt,

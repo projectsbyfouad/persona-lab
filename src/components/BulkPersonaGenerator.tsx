@@ -5,10 +5,19 @@ import { useEffect, useRef, useState } from "react";
 
 import { CharacterCounter } from "@/components/CharacterCounter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { PersonaFilterMultiSelect } from "@/components/PersonaFilterMultiSelect";
 import { PersonaTagPicker } from "@/components/PersonaTagPicker";
 import { useToast } from "@/components/ToastProvider";
 import { formatPersonaField } from "@/lib/persona-format";
-import type { CreatePersonaInput, PersonaTag } from "@/lib/types";
+import {
+  EMPTY_GENERATION_CONSTRAINTS,
+  GENERATION_CONSTRAINT_LABELS,
+  getGenerationConstraintOptions,
+  hasActiveGenerationConstraints,
+  type GenerationConstraintField,
+  type PersonaGenerationConstraints,
+} from "@/lib/persona-generation-constraints";
+import type { CreatePersonaInput, PersonaTag, PersonaWithAttributes } from "@/lib/types";
 
 const MAX_BULK_COUNT = 20;
 const MAX_DESCRIPTION_LENGTH = 2000;
@@ -21,6 +30,8 @@ function formatElapsed(seconds: number): string {
 
 interface BulkPersonaGeneratorProps {
   tags: PersonaTag[];
+  /** Existing personas used to populate library-derived constraint options (location, occupation). */
+  personas?: PersonaWithAttributes[];
   /** Pre-select tag when user is filtering by a specific tag. */
   defaultTagId?: number | null;
   onTagCreated?: (tag: PersonaTag) => void;
@@ -38,6 +49,7 @@ interface BulkPersonaGeneratorProps {
  */
 export function BulkPersonaGenerator({
   tags,
+  personas = [],
   defaultTagId = null,
   onTagCreated,
   defaultOpen = false,
@@ -51,6 +63,11 @@ export function BulkPersonaGenerator({
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>(
     defaultTagId != null ? [defaultTagId] : [],
   );
+  const [constraints, setConstraints] = useState<PersonaGenerationConstraints>(
+    EMPTY_GENERATION_CONSTRAINTS,
+  );
+  const constraintOptions = getGenerationConstraintOptions(personas);
+  const constraintFields = Object.keys(constraintOptions) as GenerationConstraintField[];
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [preview, setPreview] = useState<CreatePersonaInput[] | null>(null);
@@ -99,6 +116,7 @@ export function BulkPersonaGenerator({
           action: "preview",
           count,
           description: description.trim(),
+          constraints,
         }),
       });
 
@@ -148,6 +166,7 @@ export function BulkPersonaGenerator({
       showToast(`Saved ${data.personas.length} persona${data.personas.length === 1 ? "" : "s"}.`, "success");
       setPreview(null);
       setDescription("");
+      setConstraints(EMPTY_GENERATION_CONSTRAINTS);
       setIsOpen(false);
       router.refresh();
     } catch (saveError) {
@@ -308,6 +327,46 @@ export function BulkPersonaGenerator({
                 </span>
               ) : null}
             </label>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-800/50">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-medium text-stone-700 dark:text-stone-300">
+                  Cohort constraints (optional)
+                </h3>
+                <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                  Pre-select options to apply to every persona generated in this turn.
+                </p>
+              </div>
+              {hasActiveGenerationConstraints(constraints) ? (
+                <button
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={() => setConstraints(EMPTY_GENERATION_CONSTRAINTS)}
+                  className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
+                >
+                  Clear constraints
+                </button>
+              ) : null}
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {constraintFields.map((field) => {
+                const options = constraintOptions[field];
+                if (!options || options.length === 0) return null;
+                return (
+                  <PersonaFilterMultiSelect
+                    key={field}
+                    label={GENERATION_CONSTRAINT_LABELS[field]}
+                    options={options}
+                    selected={constraints[field]}
+                    onChange={(selected) =>
+                      setConstraints((current) => ({ ...current, [field]: selected }))
+                    }
+                  />
+                );
+              })}
+            </div>
           </div>
 
           <div className="mt-4 max-w-xl">

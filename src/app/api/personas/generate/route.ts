@@ -9,6 +9,7 @@ import {
   normalizeGeneratedPersona,
   validateGeneratedPersonas,
 } from "@/lib/persona-generation";
+import { sanitizeGenerationConstraints } from "@/lib/persona-generation-constraints";
 import { createPersonasBulk, listPersonas } from "@/lib/personas";
 
 const MAX_BULK_COUNT = 20;
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
       count?: number;
       description?: string;
       tagIds?: number[];
+      constraints?: unknown;
       action?: "preview" | "save";
       personas?: unknown;
     };
@@ -87,7 +89,13 @@ export async function POST(request: Request) {
     }
 
     const existing = await listPersonas();
-    const generated = await generatePersonasFromDescription(count, description, existing);
+    const constraints = sanitizeGenerationConstraints(body.constraints);
+    const generated = await generatePersonasFromDescription(
+      count,
+      description,
+      existing,
+      constraints,
+    );
 
     return NextResponse.json({ personas: generated, requestedDescription: description });
   } catch (error) {
