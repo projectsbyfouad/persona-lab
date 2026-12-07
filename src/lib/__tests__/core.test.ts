@@ -639,9 +639,9 @@ describe("AI model configuration", () => {
       delete process.env.OPENAI_MODEL;
       delete process.env.ANTHROPIC_MODEL;
 
-      assert.equal(getAIModel("gemini"), "gemini-3.5-flash");
-      assert.equal(getAIModel("openai"), "gpt-4o-mini");
-      assert.equal(getAIModel("anthropic"), "claude-haiku-4-5-20251001");
+      assert.equal(getAIModel("gemini"), "gemini-3.5-flash-lite");
+      assert.equal(getAIModel("openai"), "gpt-6-luna");
+      assert.equal(getAIModel("anthropic"), "claude-haiku-5-5");
 
       process.env.GEMINI_MODEL = "gemini-test";
       process.env.OPENAI_MODEL = "openai-test";

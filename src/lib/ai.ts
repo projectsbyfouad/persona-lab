@@ -56,12 +56,12 @@ export function getAIModel(provider: AIProvider = getAIProvider()): string {
   if (configuredModel) return configuredModel;
 
   if (provider === "gemini") {
-    return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash";
+    return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   }
   if (provider === "openai") {
-    return process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+    return process.env.OPENAI_MODEL?.trim() || "gpt-6-luna";
   }
-  return process.env.ANTHROPIC_MODEL?.trim() || "claude-haiku-4-5-20251001";
+  return process.env.ANTHROPIC_MODEL?.trim() || "claude-haiku-5-5";
 }
 
 function getApiKey(provider: AIProvider): string {
@@ -176,7 +176,7 @@ async function generateWithOpenAI(
         { role: "system", content: options.system },
         ...options.messages.map(({ role, content }) => ({ role, content })),
       ],
-      max_tokens: options.maxTokens,
+      max_completion_tokens: options.maxTokens,
       temperature: options.temperature,
       ...(options.json ? { response_format: { type: "json_object" } } : {}),
     }),
@@ -214,7 +214,7 @@ async function generateWithAnthropic(
       model,
       system: options.system,
       messages: options.messages.map(({ role, content }) => ({ role, content })),
-      max_tokens: options.maxTokens,
+      max_completion_tokens: options.maxTokens,
       temperature: options.temperature,
       ...(options.json
         ? {
