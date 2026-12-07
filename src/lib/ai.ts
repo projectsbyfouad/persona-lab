@@ -158,31 +158,55 @@ async function readError(response: Response): Promise<string> {
   }
 }
 
+function isUnsupportedTemperatureError(status: number, message: string): boolean {
+  if (status !== 400) return false;
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("temperature") &&
+    (normalized.includes("unsupported") || normalized.includes("only the default"))
+  );
+}
+
 async function generateWithOpenAI(
   apiKey: string,
   model: string,
   options: GenerateTextOptions,
 ): Promise<GenerateTextMetadataResult> {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: options.system },
-        ...options.messages.map(({ role, content }) => ({ role, content })),
-      ],
-      max_completion_tokens: options.maxTokens,
-      temperature: options.temperature,
-      ...(options.json ? { response_format: { type: "json_object" } } : {}),
-    }),
-  });
+  const sendRequest = async (includeTemperature: boolean) =>
+    fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: options.system },
+          ...options.messages.map(({ role, content }) => ({ role, content })),
+        ],
+        max_completion_tokens: options.maxTokens,
+        ...(includeTemperature ? { temperature: options.temperature } : {}),
+        ...(options.json ? { response_format: { type: "json_object" } } : {}),
+      }),
+    });
+
+  let effectiveTemperature = options.temperature;
+  let response = await sendRequest(true);
   if (!response.ok) {
-    throw new ProviderRequestError("openai", response.status, await readError(response));
+    const errorMessage = await readError(response);
+    // Some OpenAI models (e.g. reasoning models) only support the default temperature (1)
+    // and return 400 if a custom temperature is sent; retry without it.
+    if (isUnsupportedTemperatureError(response.status, errorMessage)) {
+      effectiveTemperature = 1;
+      response = await sendRequest(false);
+      if (!response.ok) {
+        throw new ProviderRequestError("openai", response.status, await readError(response));
+      }
+    } else {
+      throw new ProviderRequestError("openai", response.status, errorMessage);
+    }
   }
   const data = (await response.json()) as {
     choices?: Array<{ message?: { content?: string | null } }>;
@@ -191,7 +215,7 @@ async function generateWithOpenAI(
   return {
     text: data.choices?.[0]?.message?.content?.trim() ?? "",
     model,
-    temperature: options.temperature,
+    temperature: effectiveTemperature,
     inputTokens: data.usage?.prompt_tokens ?? null,
     outputTokens: data.usage?.completion_tokens ?? null,
   };
