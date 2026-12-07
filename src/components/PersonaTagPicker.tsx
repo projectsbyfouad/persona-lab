@@ -89,7 +89,7 @@ export function PersonaTagPicker({
                 className={`min-h-12 rounded-full px-4 py-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 disabled:cursor-not-allowed disabled:opacity-60 ${
                   isSelected
                     ? "bg-amber-700 text-white hover:bg-amber-800"
-                    : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
+                    : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
                 }`}
               >
                 {tag.name}
