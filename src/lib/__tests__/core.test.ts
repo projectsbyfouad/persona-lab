@@ -853,6 +853,36 @@ describe("synthesis-pdf", () => {
     const pageCount = (buffer.toString("latin1").match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
     assert.ok(pageCount >= 1 && pageCount <= 4, `expected a compact PDF, got ${pageCount} pages`);
   });
+
+  it("paginates multi-page tables cleanly without extra overflow pages", async () => {
+    const rows = Array.from({ length: 12 }, (_, i) =>
+      `| Persona ${i + 1} | Prefers flexible dining credits that work for both groceries and delivery | High sensitivity to annual fees |`,
+    ).join("\n");
+    const report: SynthesisReportWithResponses = {
+      id: 43,
+      session_id: 3,
+      question: "How should dining incentives be structured?",
+      report: [
+        "# User Research Synthesis: Dining Incentives",
+        "",
+        "| Segment | Preference | Risk |",
+        "| --- | --- | --- |",
+        rows,
+        "",
+        "## Next Steps",
+        "Test a hybrid grocery and delivery credit.",
+      ].join("\n"),
+      status: "completed",
+      error_message: null,
+      created_at: "2026-02-01T12:00:00.000Z",
+      updated_at: "2026-02-01T12:01:00.000Z",
+      responses: [],
+    };
+    const buffer = await buildSynthesisReportPdf({ report, personaNames: new Map() });
+    assert.equal(buffer.subarray(0, 4).toString("utf8"), "%PDF");
+    const pageCount = (buffer.toString("latin1").match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
+    assert.equal(pageCount, 2, `expected 2 pages for 12-row table, got ${pageCount}`);
+  });
 });
 
 describe("synthesis-export", () => {

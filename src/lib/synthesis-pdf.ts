@@ -452,6 +452,7 @@ function drawMarkdownTableFlowing(
     ...dataRows.map((cells) => ({ cells, header: false })),
   ];
   let currentY = startY;
+  let atPageTop = false;
   const bottomY = contentBottomY();
 
   while (rowQueue.length > 0) {
@@ -459,18 +460,22 @@ function drawMarkdownTableFlowing(
     const rowHeight = measureTableRowHeight(doc, row, columnWidths, fonts, body);
     const rowFitsOnPage = currentY + rowHeight <= bottomY;
 
-    if (!rowFitsOnPage) {
-      const oversizedRow = rowHeight > bottomY - currentY - 24;
-      if (!oversizedRow) {
-        addWhitePage(doc);
-        currentY = onNewPage();
+    // Break to a new page before drawing a row that would overflow bottomY,
+    // unless we are already at the top of a fresh page (prevents infinite loops
+    // on single rows taller than a full page).
+    if (!rowFitsOnPage && !atPageTop) {
+      addWhitePage(doc);
+      currentY = onNewPage();
+      atPageTop = true;
+      if (!row.header) {
         rowQueue = [{ cells: table.header, header: true }, ...rowQueue];
-        continue;
       }
+      continue;
     }
 
     const drawnHeight = drawTableRow(doc, row, columnWidths, x, currentY, fonts, body);
     currentY += drawnHeight;
+    atPageTop = false;
     rowQueue.shift();
   }
 
