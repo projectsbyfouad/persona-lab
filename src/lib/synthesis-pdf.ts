@@ -59,9 +59,16 @@ interface RegisteredFonts {
   black: string;
 }
 
+export interface MarkdownTable {
+  header: string[];
+  rows: string[][];
+}
+
 export interface MarkdownLine {
-  kind: "heading1" | "heading" | "body" | "bullet" | "ordered" | "spacer";
+  kind: "heading1" | "heading" | "body" | "bullet" | "ordered" | "spacer" | "table";
   text: string;
+  /** Present when kind === "table". */
+  table?: MarkdownTable;
   /** Present for ordered lists, e.g. "1." */
   marker?: string;
   /** Bold lead-in before the first colon in a list item */
@@ -69,6 +76,10 @@ export interface MarkdownLine {
   /** Remainder of the list item after `label:` */
   body?: string;
 }
+
+const TABLE_CELL_PADDING_X = 5;
+const TABLE_CELL_PADDING_Y = 5;
+const TABLE_ROW_GAP = 0;
 
 function fontDir(): string {
   return join(process.cwd(), "assets", "fonts", "lato");
@@ -130,6 +141,10 @@ function styledLineToPlain(line: MarkdownLine): string {
   if (line.kind === "spacer") {
     return "";
   }
+  if (line.kind === "table" && line.table) {
+    const { header, rows } = line.table;
+    return [header.join(" | "), ...rows.map((row) => row.join(" | "))].join("\n");
+  }
   if (line.kind === "bullet") {
     const inner = line.label ? `${line.label}: ${line.body ?? ""}` : line.text;
     return `• ${inner}`;
@@ -171,6 +186,44 @@ function listTextLayout(
   return { marker, textX: gutter, textWidth: CONTENT_WIDTH - gutter };
 }
 
+/** Split a GFM table row into plain-text cells (pipes required for table detection). */
+export function parseMarkdownTableCells(line: string): string[] {
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) {
+    trimmed = trimmed.slice(1);
+  }
+  if (trimmed.endsWith("|")) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return trimmed.split("|").map((cell) => inlineMarkdownToPlain(cell.trim()));
+}
+
+function isMarkdownTableDelimiterLine(trimmed: string): boolean {
+  if (!trimmed.includes("|")) {
+    return false;
+  }
+  const cells = parseMarkdownTableCells(trimmed);
+  return (
+    cells.length > 0 &&
+    cells.every((cell) => /^:?-{1,}:?$/.test(cell.replace(/\s/g, "")))
+  );
+}
+
+function isMarkdownTableRow(trimmed: string): boolean {
+  if (!trimmed.includes("|")) {
+    return false;
+  }
+  return parseMarkdownTableCells(trimmed).length >= 2;
+}
+
+function normalizeTableRow(cells: string[], columnCount: number): string[] {
+  const row = cells.slice(0, columnCount);
+  while (row.length < columnCount) {
+    row.push("");
+  }
+  return row;
+}
+
 /**
  * Parse markdown into styled lines so PDF headings stay black and distinct.
  */
@@ -179,12 +232,40 @@ export function markdownToStyledLines(markdown: string): MarkdownLine[] {
   const lines = withoutFences.split(/\r?\n/);
   const output: MarkdownLine[] = [];
 
-  for (const raw of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const raw = lines[lineIndex] ?? "";
     const trimmed = raw.trim();
     if (!trimmed) {
       if (output.length > 0 && output[output.length - 1]?.kind !== "spacer") {
         output.push({ kind: "spacer", text: "" });
       }
+      continue;
+    }
+
+    const nextTrimmed = (lines[lineIndex + 1] ?? "").trim();
+    if (
+      isMarkdownTableRow(trimmed) &&
+      nextTrimmed &&
+      isMarkdownTableDelimiterLine(nextTrimmed)
+    ) {
+      const header = parseMarkdownTableCells(trimmed);
+      const columnCount = header.length;
+      const rows: string[][] = [];
+      lineIndex += 2;
+      while (lineIndex < lines.length) {
+        const rowTrimmed = (lines[lineIndex] ?? "").trim();
+        if (!rowTrimmed || !isMarkdownTableRow(rowTrimmed)) {
+          lineIndex -= 1;
+          break;
+        }
+        rows.push(normalizeTableRow(parseMarkdownTableCells(rowTrimmed), columnCount));
+        lineIndex += 1;
+      }
+      output.push({
+        kind: "table",
+        text: "",
+        table: { header, rows },
+      });
       continue;
     }
 
@@ -266,6 +347,136 @@ function styleForLine(
   return body;
 }
 
+interface TableRowSpec {
+  cells: string[];
+  header: boolean;
+}
+
+function tableColumnWidths(columnCount: number): number[] {
+  const widthEach = CONTENT_WIDTH / columnCount;
+  return Array.from({ length: columnCount }, () => widthEach);
+}
+
+function measureTableRowHeight(
+  doc: PDFKit.PDFDocument,
+  row: TableRowSpec,
+  columnWidths: number[],
+  fonts: RegisteredFonts,
+  body: DrawTextOptions,
+): number {
+  const font = row.header ? fonts.bold : body.font;
+  const fontSize = body.fontSize;
+  const lineGap = body.lineGap ?? 4;
+  doc.font(font).fontSize(fontSize);
+  let maxHeight = 0;
+  for (let column = 0; column < row.cells.length; column++) {
+    const cellWidth = columnWidths[column]! - TABLE_CELL_PADDING_X * 2;
+    const cellText = row.cells[column] ?? "";
+    const textHeight = doc.heightOfString(cellText, { width: cellWidth, lineGap });
+    maxHeight = Math.max(maxHeight, textHeight);
+  }
+  return maxHeight + TABLE_CELL_PADDING_Y * 2;
+}
+
+function drawTableRow(
+  doc: PDFKit.PDFDocument,
+  row: TableRowSpec,
+  columnWidths: number[],
+  x: number,
+  y: number,
+  fonts: RegisteredFonts,
+  body: DrawTextOptions,
+): number {
+  const rowHeight = measureTableRowHeight(doc, row, columnWidths, fonts, body);
+  const lineGap = body.lineGap ?? 4;
+  let cellX = x;
+  for (let column = 0; column < row.cells.length; column++) {
+    const cellWidth = columnWidths[column]!;
+    const cellText = row.cells[column] ?? "";
+    const font = row.header ? fonts.bold : body.font;
+
+    doc
+      .rect(cellX, y, cellWidth, rowHeight)
+      .strokeColor(COLORS.border)
+      .lineWidth(0.5)
+      .stroke();
+
+    if (row.header) {
+      doc.save();
+      doc.rect(cellX, y, cellWidth, rowHeight).fill(COLORS.accentSurface);
+      doc.restore();
+      doc
+        .rect(cellX, y, cellWidth, rowHeight)
+        .strokeColor(COLORS.border)
+        .lineWidth(0.5)
+        .stroke();
+    }
+
+    doc
+      .font(font)
+      .fontSize(body.fontSize)
+      .fillColor(body.color ?? COLORS.text)
+      .text(cellText, cellX + TABLE_CELL_PADDING_X, y + TABLE_CELL_PADDING_Y, {
+        width: cellWidth - TABLE_CELL_PADDING_X * 2,
+        lineGap,
+      });
+
+    cellX += cellWidth;
+  }
+  return rowHeight + TABLE_ROW_GAP;
+}
+
+/**
+ * Draw a GFM table across pages; repeats the header row after each page break.
+ */
+function drawMarkdownTableFlowing(
+  doc: PDFKit.PDFDocument,
+  table: MarkdownTable,
+  x: number,
+  startY: number,
+  fonts: RegisteredFonts,
+  body: DrawTextOptions,
+  onNewPage: () => number,
+): number {
+  const columnCount = table.header.length;
+  if (columnCount === 0) {
+    return startY;
+  }
+
+  const columnWidths = tableColumnWidths(columnCount);
+  const dataRows = table.rows.map((cells) =>
+    normalizeTableRow(cells, columnCount),
+  );
+  let rowQueue: TableRowSpec[] = [
+    { cells: table.header, header: true },
+    ...dataRows.map((cells) => ({ cells, header: false })),
+  ];
+  let currentY = startY;
+  const bottomY = contentBottomY();
+
+  while (rowQueue.length > 0) {
+    const row = rowQueue[0]!;
+    const rowHeight = measureTableRowHeight(doc, row, columnWidths, fonts, body);
+    const rowFitsOnPage = currentY + rowHeight <= bottomY;
+
+    if (!rowFitsOnPage) {
+      const oversizedRow = rowHeight > bottomY - currentY - 24;
+      if (!oversizedRow) {
+        addWhitePage(doc);
+        currentY = onNewPage();
+        rowQueue = [{ cells: table.header, header: true }, ...rowQueue];
+        continue;
+      }
+    }
+
+    const drawnHeight = drawTableRow(doc, row, columnWidths, x, currentY, fonts, body);
+    currentY += drawnHeight;
+    rowQueue.shift();
+  }
+
+  return currentY + 8;
+}
+
 function drawListLine(
   doc: PDFKit.PDFDocument,
   line: MarkdownLine,
@@ -317,6 +528,19 @@ function drawStyledLinesFlowing(
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (line.kind === "table" && line.table) {
+      currentY = drawMarkdownTableFlowing(
+        doc,
+        line.table,
+        x,
+        currentY,
+        fonts,
+        body,
+        onNewPage,
+      );
+      continue;
+    }
+
     const options = styleForLine(line, fonts, body);
     applyTextStyle(doc, options);
 

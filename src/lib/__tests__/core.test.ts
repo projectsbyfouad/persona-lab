@@ -53,6 +53,7 @@ import {
   buildSynthesisReportPdf,
   markdownToPlainLines,
   markdownToStyledLines,
+  parseMarkdownTableCells,
   parseListItemLabel,
 } from "@/lib/synthesis-pdf";
 import { buildChannelTurns } from "@/lib/channel-messages";
@@ -744,6 +745,54 @@ describe("synthesis-pdf", () => {
     assert.equal(lines[0]?.text, "Pricing synthesis");
     assert.equal(lines[2]?.kind, "heading");
     assert.equal(lines[4]?.kind, "body");
+  });
+
+  it("parses GFM tables into structured lines instead of raw pipe text", () => {
+    const md = [
+      "## Agreement and Divergence",
+      "",
+      "| Dimension | Consensus | Divergence |",
+      "| :--- | :--- | :--- |",
+      "| Culinary Habits | Everyone dines out | Meal kits split the room |",
+      "| Card Mechanics | Annual fees rejected | Travel rewards debated |",
+      "",
+      "- Still a bullet",
+    ].join("\n");
+
+    const lines = markdownToStyledLines(md);
+    assert.equal(lines[0]?.kind, "heading");
+    assert.equal(lines[2]?.kind, "table");
+    assert.deepEqual(lines[2]?.table?.header, ["Dimension", "Consensus", "Divergence"]);
+    assert.equal(lines[2]?.table?.rows.length, 2);
+    assert.equal(lines[2]?.table?.rows[0]?.[0], "Culinary Habits");
+    assert.equal(lines[4]?.kind, "bullet");
+    assert.doesNotMatch(markdownToPlainLines(md).join("\n"), /\| Dimension \|/);
+    assert.deepEqual(parseMarkdownTableCells("| **Bold** | plain |"), ["Bold", "plain"]);
+  });
+
+  it("builds PDF containing table row copy instead of markdown pipes", async () => {
+    const report: SynthesisReportWithResponses = {
+      id: 43,
+      session_id: 3,
+      question: "How do personas compare?",
+      report: [
+        "## Agreement",
+        "",
+        "| Topic | Consensus |",
+        "| --- | --- |",
+        "| Fees | Most reject annual fees |",
+      ].join("\n"),
+      status: "completed",
+      error_message: null,
+      created_at: "2026-02-01T12:00:00.000Z",
+      updated_at: "2026-02-01T12:01:00.000Z",
+      responses: [],
+    };
+    const buffer = await buildSynthesisReportPdf({ report, personaNames: new Map() });
+    const pdfText = buffer.toString("latin1");
+    assert.doesNotMatch(pdfText, /\| Topic \|/);
+    assert.match(pdfText, /Most reject annual fees/);
+    assert.match(pdfText, /Consensus/);
   });
 
   it("drops markdown horizontal rule lines from PDF text", () => {
