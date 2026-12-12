@@ -146,15 +146,18 @@ Set in Railway Variables — never commit secrets.
 | `AUTH_USERNAME` | Prod | Login username (all three auth vars required to enable auth) |
 | `AUTH_PASSWORD` | Prod | Login password |
 | `AUTH_SECRET` | Prod | Cookie signing secret (e.g. `openssl rand -hex 32`) |
+| `TLS_ALLOW_CLASSICAL_KEX` | No | Set to `1` only if a peer cannot negotiate `X25519MLKEM768` (adds classical X25519 fallback) |
+| `DATABASE_SSL_CA` / `DATABASE_SSL_CA_FILE` | No | Optional PEM for Postgres TLS when not in the system trust store |
+| `TLS_INSECURE_SKIP_VERIFY` | No | **Never in production** — disables TLS certificate verification (local debug only) |
 
-Local dev: copy vars into `.env` (gitignored). Auth is skipped when auth env vars are unset.
+Local dev: copy vars into `.env` (gitignored). Auth is skipped when auth env vars are unset. TLS policy: `docs/post-quantum-crypto.md`.
 
 ### Database
 
 - **Schema**: `db/schema.sql` — personas, attributes, sessions, messages, synthesis tables
 - **Seed**: `db/seed.sql` — initial persona data
 - **Init on every start/deploy**: `railway.toml` runs `npm run db:init && npm run start`; schema and managed starter personas are reconciled idempotently
-- **Connection**: `src/lib/db.ts` — lazy pool; SSL auto-detected from connection string (public Railway URLs need TLS; `*.railway.internal` and localhost do not)
+- **Connection**: `src/lib/db.ts` — lazy pool; TLS 1.3 with hybrid KEX preference on public hosts (`lib/tls-policy.mjs`); `*.railway.internal` and localhost skip TLS
 
 Manual init (Railway dashboard SQL editor or local `psql`, if needed):
 
@@ -175,7 +178,7 @@ Full walkthrough: `docs/build-guide.md`
 
 - Use `DATABASE_URL` for all DB access — no hardcoded connection strings
 - Schema changes belong in `db/schema.sql`; update `scripts/init-db.mjs` if init logic changes
-- Test SSL behavior when changing connection handling (`resolvePgSsl` in `src/lib/db.ts`)
+- Test TLS behavior when changing connection handling (`resolvePgSsl` in `lib/tls-policy.mjs`, re-exported from `src/lib/db.ts`); see `docs/post-quantum-crypto.md`
 
 ---
 

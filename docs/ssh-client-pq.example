@@ -1,0 +1,14 @@
+# OpenSSH client snippet for post-quantum–ready admin access (Git, Railway, bastions).
+# Install OpenSSH 9.9+ (or vendor build with ML-KEM KEX). Merge into ~/.ssh/config or Include from ssh_config.d.
+
+Host *
+  # Key exchange: hybrid ML-KEM + X25519 first (OpenSSH name may vary by version).
+  KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,ecdh-sha2-nistp384
+
+  # Host key algorithms: prefer P-384 ECDSA stopgap until ML-DSA host keys are available.
+  HostKeyAlgorithms ssh-ed25519,ecdsa-sha2-nistp384,rsa-sha2-512
+
+  # When your OpenSSH build adds ML-DSA certificate support, prefer:
+  # HostKeyAlgorithms ssh-mldsa65,ecdsa-sha2-nistp384,rsa-sha2-512
+
+  PubkeyAcceptedAlgorithms ssh-ed25519,ecdsa-sha2-nistp384,rsa-sha2-512

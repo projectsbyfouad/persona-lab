@@ -12,24 +12,9 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import pg from "pg";
 
+import { resolvePgSsl } from "../lib/tls-policy.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-function resolvePgSsl(connectionString) {
-  if (
-    /(?:^|[?&])sslmode=disable(?:&|$)/i.test(connectionString) ||
-    connectionString.includes("localhost") ||
-    connectionString.includes("127.0.0.1") ||
-    connectionString.includes(".railway.internal")
-  ) {
-    return undefined;
-  }
-
-  if (/(?:^|[?&])sslmode=require(?:&|$)/i.test(connectionString)) {
-    return { rejectUnauthorized: false };
-  }
-
-  return { rejectUnauthorized: false };
-}
 
 function createPool() {
   const connectionString = process.env.DATABASE_URL;

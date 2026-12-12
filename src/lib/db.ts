@@ -1,4 +1,8 @@
-import { Pool, type PoolConfig } from "pg";
+import { Pool } from "pg";
+
+import { resolvePgSsl } from "../../lib/tls-policy.mjs";
+
+export { resolvePgSsl } from "../../lib/tls-policy.mjs";
 
 /**
  * Shared PostgreSQL connection pool for Railway-managed Postgres.
@@ -9,33 +13,6 @@ import { Pool, type PoolConfig } from "pg";
  */
 declare global {
   var __personaLabPool: Pool | undefined;
-}
-
-/**
- * Decide whether the pg driver should negotiate TLS for this connection string.
- *
- * Why: Railway public URLs need SSL, but private *.railway.internal URLs and local
- *      dev hosts do not. Forcing SSL on internal hosts causes connection failures
- *      even when the database is healthy and seeded.
- */
-export function resolvePgSsl(
-  connectionString: string,
-): PoolConfig["ssl"] | undefined {
-  if (
-    /(?:^|[?&])sslmode=disable(?:&|$)/i.test(connectionString) ||
-    connectionString.includes("localhost") ||
-    connectionString.includes("127.0.0.1") ||
-    connectionString.includes(".railway.internal")
-  ) {
-    return undefined;
-  }
-
-  if (/(?:^|[?&])sslmode=require(?:&|$)/i.test(connectionString)) {
-    return { rejectUnauthorized: false };
-  }
-
-  // Default for hosted Postgres outside local/internal networks.
-  return { rejectUnauthorized: false };
 }
 
 function createPool(): Pool {

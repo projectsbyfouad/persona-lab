@@ -1,5 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 
+import { pqFetch } from "@/lib/pq-fetch";
+
 export type AIProvider = "gemini" | "openai" | "anthropic";
 export type AIChatRole = "user" | "assistant";
 
@@ -173,7 +175,7 @@ async function generateWithOpenAI(
   options: GenerateTextOptions,
 ): Promise<GenerateTextMetadataResult> {
   const sendRequest = async (includeTemperature: boolean) =>
-    fetch("https://api.openai.com/v1/chat/completions", {
+    pqFetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -226,7 +228,7 @@ async function generateWithAnthropic(
   model: string,
   options: GenerateTextOptions,
 ): Promise<GenerateTextMetadataResult> {
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await pqFetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "x-api-key": apiKey,

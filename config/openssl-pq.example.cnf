@@ -1,0 +1,22 @@
+# Example OpenSSL 3.5+ configuration for ML-DSA keys and CSR generation.
+# Use when your OpenSSL build lists ML-DSA in `openssl list -signature-algorithms`.
+# Replace paths and DNs before use. Not invoked by the app — operator tooling only.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+
+[provider_sect]
+default = default_sect
+
+[default_sect]
+activate = 1
+
+# Generate ML-DSA-65 key pair (algorithm name may be ml-dsa-65 or ML-DSA-65 depending on build):
+#
+#   openssl genpkey -algorithm ML-DSA-65 -out mldsa65-ca.key.pem
+#   openssl req -new -key mldsa65-ca.key.pem -out mldsa65-ca.csr.pem \
+#     -subj "/CN=Persona Lab Dev CA/O=Persona Lab/C=US"
+#
+# Prefer ML-DSA for new internal CAs. Use RSA-3072 or P-384 only where ML-DSA verifiers are unavailable.

@@ -1,0 +1,14 @@
+# Same as openssl-pq-groups.cnf but allows classical X25519 after ML-KEM and P-384.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = ssl_default_sect
+
+[ssl_default_sect]
+Groups = X25519MLKEM768:P-384:X25519
+MinProtocol = TLSv1.3
+MaxProtocol = TLSv1.3

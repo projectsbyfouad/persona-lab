@@ -26,6 +26,8 @@ Chat UI → App (Railway) → PostgreSQL (Railway-managed)
 | **AI provider** | Gemini, OpenAI, or Anthropic for persona generation, simulated responses, and research summarization |
 | **Chat UI** | Ask research questions; receive per-persona feedback and cross-persona summaries |
 
+Post-quantum TLS policy (hybrid **X25519MLKEM768**, verified certs, no classical-only X25519 by default) is documented in [docs/post-quantum-crypto.md](docs/post-quantum-crypto.md).
+
 ### Database
 
 PostgreSQL is provisioned as a Railway plugin. Railway injects `DATABASE_URL` into the app service automatically.

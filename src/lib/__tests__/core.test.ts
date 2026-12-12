@@ -143,15 +143,18 @@ describe("resolvePgSsl", () => {
     );
   });
 
-  it("enables SSL with rejectUnauthorized=false for public hosted URLs", () => {
-    assert.deepEqual(
-      resolvePgSsl("postgresql://u:p@monorail.proxy.rlwy.net:12345/railway"),
-      { rejectUnauthorized: false },
+  it("enables TLS 1.3 with hybrid group preference for public hosted URLs", () => {
+    const ssl = resolvePgSsl("postgresql://u:p@monorail.proxy.rlwy.net:12345/railway");
+    assert.ok(ssl);
+    assert.equal(ssl?.minVersion, "TLSv1.3");
+    assert.equal(ssl?.rejectUnauthorized, true);
+    assert.match(String(ssl?.groups), /X25519MLKEM768/);
+
+    const required = resolvePgSsl(
+      "postgresql://u:p@remote.host:5432/db?sslmode=require",
     );
-    assert.deepEqual(
-      resolvePgSsl("postgresql://u:p@remote.host:5432/db?sslmode=require"),
-      { rejectUnauthorized: false },
-    );
+    assert.ok(required);
+    assert.equal(required?.rejectUnauthorized, true);
   });
 });
 
