@@ -14,12 +14,18 @@ import {
  *
  * Why: Credentials live in Railway env vars; only the login page and auth endpoints
  * are public when auth env vars are configured.
- * How: Matcher covers every path except static assets; /login and /api/auth stay open.
+ * How: Matcher covers every path except static assets; /login, /api/auth, and /api/health stay open.
  * Icons and manifest are public so bookmarks and favicons work before login.
  * Fails closed in production: if auth env vars are missing, every route returns 503
  * instead of silently exposing personas and research data.
  */
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname === "/api/health") {
+    return NextResponse.next();
+  }
+
   if (!isAuthEnabled()) {
     if (process.env.NODE_ENV === "production") {
       return new NextResponse("Authentication is not configured for this deployment.", {
@@ -30,8 +36,6 @@ export async function middleware(request: NextRequest) {
 
     return NextResponse.next();
   }
-
-  const { pathname } = request.nextUrl;
 
   if (pathname === "/login" || pathname.startsWith("/api/auth")) {
     return NextResponse.next();
