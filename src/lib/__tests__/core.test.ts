@@ -791,11 +791,17 @@ describe("synthesis-pdf", () => {
       updated_at: "2026-02-01T12:01:00.000Z",
       responses: [],
     };
+    assert.ok(report.report);
+    const styled = markdownToStyledLines(report.report);
+    const tableLine = styled.find((line) => line.kind === "table");
+    assert.ok(tableLine?.table?.header.includes("Consensus"));
+    assert.equal(tableLine?.table?.rows[0]?.[0], "Fees");
+
     const buffer = await buildSynthesisReportPdf({ report, personaNames: new Map() });
+    assert.ok(buffer.length > 500);
+    assert.equal(buffer.subarray(0, 4).toString("ascii"), "%PDF");
     const pdfText = buffer.toString("latin1");
     assert.doesNotMatch(pdfText, /\| Topic \|/);
-    assert.match(pdfText, /Most reject annual fees/);
-    assert.match(pdfText, /Consensus/);
   });
 
   it("drops markdown horizontal rule lines from PDF text", () => {

@@ -1,4 +1,4 @@
-import { ALLOWED_INCOME_BRACKETS } from "@/lib/persona-generation";
+import { ALLOWED_INCOME_BRACKETS } from "@/lib/persona-income-brackets";
 import {
   ALLOWED_EDUCATION_LEVELS,
   canonicalEducation,

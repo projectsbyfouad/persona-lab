@@ -9,12 +9,15 @@ import {
   formatGenerationConstraintsPrompt,
   type PersonaGenerationConstraints,
 } from "@/lib/persona-generation-constraints";
+import { ALLOWED_INCOME_BRACKETS } from "@/lib/persona-income-brackets";
 import type {
   AttributeCategory,
   CreatePersonaAttributeInput,
   CreatePersonaInput,
   TechSavviness,
 } from "@/lib/types";
+
+export { ALLOWED_INCOME_BRACKETS } from "@/lib/persona-income-brackets";
 
 const TECH_SAVVINESS_VALUES: TechSavviness[] = [
   "low",
@@ -32,17 +35,6 @@ const ATTRIBUTE_CATEGORIES: AttributeCategory[] = [
 ];
 
 const MAX_BULK_COUNT = 20;
-export const ALLOWED_INCOME_BRACKETS = [
-  "<$20k",
-  "$20k–$40k",
-  "$40k–$60k",
-  "$60k–$80k",
-  "$80k–$100k",
-  "$100k–$150k",
-  "$150k–$200k",
-  "$200k–$250k",
-  "$250k+",
-] as const;
 
 type ExistingPersonaIdentity = { name: string; occupation: string | null };
 
