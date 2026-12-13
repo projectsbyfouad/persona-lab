@@ -91,11 +91,17 @@ Never commit `.env` or API keys to the repository.
 
 ### Deploy to Railway
 
-1. Push this repo to GitHub.
+One-click template (maintainers): see [`docs/railway-template.md`](docs/railway-template.md) and [`TEMPLATE.md`](TEMPLATE.md).
+
+Manual deploy:
+
+1. Push this repo to GitHub (or use [projectsbyfouad/persona-lab](https://github.com/projectsbyfouad/persona-lab)).
 2. Create a new [Railway](https://railway.com) project and connect the repository.
 3. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
-4. Add the app service and set `AI_PROVIDER` plus its matching API key in **Variables** (optionally set the provider's model variable).
-5. Deploy — Railway builds the app, then its start command initializes/updates the database before starting Next.js.
+4. Set `AI_PROVIDER`, its matching API key, and **`AUTH_USERNAME` / `AUTH_PASSWORD` / `AUTH_SECRET`** in app **Variables** (required in production).
+5. Deploy — Railway builds the app, runs `db:init`, then starts Next.js. Healthcheck: `/api/health`.
+
+Persona Lab is **source-available** (not open source); see repository terms before redistributing.
 
 ### Project structure
 

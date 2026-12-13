@@ -4,5 +4,7 @@ builder = "nixpacks"
 [deploy]
 # OPENSSL bootstrap is applied via package.json db:init/start (--import lib/bootstrap-openssl.mjs).
 startCommand = "npm run db:init && npm run start"
+healthcheckPath = "/api/health"
+healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
