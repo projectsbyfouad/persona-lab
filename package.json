@@ -8,6 +8,7 @@
     "db:init": "node --import ./lib/bootstrap-openssl.mjs scripts/init-db.mjs",
     "start": "NODE_OPTIONS='--import ./lib/bootstrap-openssl.mjs' next start",
     "lint": "eslint",
+    "verify": "npx tsc --noEmit && npm run lint && npm test && npm run build",
     "test": "node --import ./scripts/ts-alias-loader.mjs --test src/lib/__tests__/*.test.ts",
     "tls:probe": "node scripts/tls-probe.mjs"
   },
