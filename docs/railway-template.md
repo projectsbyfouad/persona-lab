@@ -2,7 +2,7 @@
 
 Guide for **maintainers** publishing a one-click [Railway template](https://docs.railway.com/templates/create) and for **deployers** using it.
 
-Persona Lab is **source-available**: the GitHub repository is readable and forkable for deployment and study, but it is **not** marketed or licensed as open source (there is no OSI-approved `LICENSE` file in the repo root). Deployers may run their own instance on Railway under the project’s license terms; do not assume unrestricted redistribution rights.
+Persona Lab is **source-available**: the GitHub repository is readable for deployment and study, but it is **not** open source. See [`LICENSE`](../LICENSE) in the app repository for terms—you may deploy unmodified copies for your own use; modification and redistribution are not permitted without permission.
 
 **Deployable app repository:** [github.com/projectsbyfouad/persona-lab](https://github.com/projectsbyfouad/persona-lab) only (not the documentation or marketing-site repos).
 

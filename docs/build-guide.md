@@ -81,6 +81,9 @@ In the same **Variables** panel, set `AI_PROVIDER` and only the matching provide
 | `ANTHROPIC_API_KEY` | If Anthropic | Your Anthropic API key |
 | `AI_MODEL` | No | Model supported by the selected provider; takes precedence over provider-specific model variables |
 | Provider model | No | `GEMINI_MODEL`, `OPENAI_MODEL`, or `ANTHROPIC_MODEL`, used only when `AI_MODEL` is unset |
+| `AUTH_USERNAME` | Yes | Login username — all three `AUTH_*` variables are required in production |
+| `AUTH_PASSWORD` | Yes | Shared login password for your deployment |
+| `AUTH_SECRET` | Yes | Cookie signing secret (`openssl rand -hex 32`) |
 
 Do not commit API keys to Git. Railway Variables are the only place secrets belong for this deployment path.
 
@@ -120,9 +123,9 @@ This ensures the running app has `DATABASE_URL`, the selected provider credentia
 
 1. In the app service, open **Settings** → **Networking** (or **Generate Domain**).
 2. Enable a public domain if one is not already assigned.
-3. Open the Railway URL in your browser.
+3. Open the Railway URL in your browser and sign in with `AUTH_USERNAME` / `AUTH_PASSWORD`.
 
-Confirm the home page loads at `/`.
+Confirm the home page loads at `/` after authentication.
 
 ---
 
@@ -153,6 +156,7 @@ If personas fail to load, confirm Step 6 completed and `DATABASE_URL` is linked 
 - [ ] App service and Postgres are in the same Railway project
 - [ ] `DATABASE_URL` is referenced from the linked Postgres service
 - [ ] `AI_PROVIDER` and its matching provider API key are set in Railway Variables
+- [ ] `AUTH_USERNAME`, `AUTH_PASSWORD`, and `AUTH_SECRET` are set (sign-in required to use the app)
 - [ ] Deploy logs show `[db:init] Database ready`
 - [ ] `/personas` shows 12 personas on the public Railway URL
 - [ ] Research session creates successfully on the public URL
