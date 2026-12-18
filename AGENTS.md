@@ -143,14 +143,14 @@ Set in Railway Variables — never commit secrets.
 | Provider API key | Yes | `GEMINI_API_KEY` (or legacy `VERTEX_API_KEY`), `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` for the selected provider |
 | `AI_MODEL` | No | Model supported by selected provider; overrides provider-specific model variables |
 | Provider model | No | `GEMINI_MODEL`, `OPENAI_MODEL`, or `ANTHROPIC_MODEL` fallback |
-| `AUTH_USERNAME` | Prod | Login username (all three auth vars required to enable auth) |
-| `AUTH_PASSWORD` | Prod | Login password |
-| `AUTH_SECRET` | Prod | Cookie signing secret (e.g. `openssl rand -hex 32`) |
+| `AUTH_USERNAME` | Prod (required) | Login username — all three `AUTH_*` vars required in production |
+| `AUTH_PASSWORD` | Prod (required) | Shared login password |
+| `AUTH_SECRET` | Prod (required) | Cookie signing secret (e.g. `openssl rand -hex 32`) |
 | `TLS_ALLOW_CLASSICAL_KEX` | No | Set to `1` only if a peer cannot negotiate `X25519MLKEM768` (adds classical X25519 fallback) |
 | `DATABASE_SSL_CA` / `DATABASE_SSL_CA_FILE` | No | Optional PEM for Postgres TLS when not in the system trust store |
 | `TLS_INSECURE_SKIP_VERIFY` | No | **Never in production** — disables TLS certificate verification (local debug only) |
 
-Local dev: copy vars into `.env` (gitignored). Auth is skipped when auth env vars are unset. TLS policy: `docs/post-quantum-crypto.md`.
+Local dev: copy vars into `.env` (gitignored). Auth vars are optional locally for convenience; production fails closed without them. TLS policy: `docs/post-quantum-crypto.md`.
 
 ### Database
 

@@ -3,8 +3,9 @@
  *
  * Why: The app is not multi-user; Railway env vars hold a single username/password pair.
  * How: HMAC-signed cookie checked in middleware (edge) and set/cleared via auth API routes.
- * Auth is skipped outside production when AUTH_USERNAME, AUTH_PASSWORD, or AUTH_SECRET are unset (local dev).
- * In production, missing auth config fails closed (middleware returns 503).
+ * Production deployments must set AUTH_USERNAME, AUTH_PASSWORD, and AUTH_SECRET; missing
+ * config fails closed (middleware and /api/health return 503).
+ * Local development may omit the auth trio for convenience; routes stay open when unset.
  */
 
 export const AUTH_COOKIE_NAME = "persona-lab-auth";
@@ -19,7 +20,7 @@ export interface SessionClaims {
   pwHash: string;
 }
 
-/** Whether all three auth env vars are present — when false, routes stay open. */
+/** True when all three auth env vars are set (required in production; optional in local dev). */
 export function isAuthEnabled(): boolean {
   return Boolean(
     process.env.AUTH_USERNAME &&

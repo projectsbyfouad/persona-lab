@@ -2,7 +2,7 @@
 
 **Persona Lab** is a personal experimentation app for synthetic user research: fictional personas react to your questions, and the app synthesizes themes across them. Feedback is a creative thinking aid, not real market research.
 
-**License:** Source-available — see the [persona-lab](https://github.com/projectsbyfouad/persona-lab) repository for terms. This is not an open-source (OSS) template; deploy for your own use under those terms.
+**License:** Source-available — see [`LICENSE`](LICENSE) in this repository. Not open source: you may deploy unmodified copies for your own use; modification and redistribution are not permitted without permission.
 
 ## What you get
 
