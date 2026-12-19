@@ -76,9 +76,9 @@ Copy [`.env.example`](.env.example) to `.env` for local development.
 | `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com/settings/keys) | Required when `AI_PROVIDER=anthropic` |
 | `AI_MODEL` | Optional | Model for the selected provider; must be supported by that provider |
 | `GEMINI_MODEL` / `OPENAI_MODEL` / `ANTHROPIC_MODEL` | Optional fallbacks | Provider-specific models used only when `AI_MODEL` is unset |
-| `AUTH_USERNAME` | Set in Railway Variables | Login username (required with password and secret to enable auth) |
-| `AUTH_PASSWORD` | Set in Railway Variables | Login password |
-| `AUTH_SECRET` | Set in Railway Variables | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
+| `AUTH_USERNAME` | **Required on Railway** | Login username (all three `AUTH_*` vars required in production) |
+| `AUTH_PASSWORD` | **Required on Railway** | Shared login password for the deployment |
+| `AUTH_SECRET` | **Required on Railway** | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
 
 Never commit `.env` or API keys to the repository.
 
@@ -101,7 +101,9 @@ Manual deploy:
 4. Set `AI_PROVIDER`, its matching API key, and **`AUTH_USERNAME` / `AUTH_PASSWORD` / `AUTH_SECRET`** in app **Variables** (required in production).
 5. Deploy — Railway builds the app, runs `db:init`, then starts Next.js. Healthcheck: `/api/health`.
 
-Persona Lab is **source-available** (not open source); see repository terms before redistributing.
+### License
+
+Persona Lab is **source-available**, not open source. You may view the code and deploy unmodified copies for your own use (including via the Railway template). You may not modify the software or redistribute modified copies without permission. See [`LICENSE`](LICENSE) for full terms.
 
 ### Project structure
 

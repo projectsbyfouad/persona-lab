@@ -1,0 +1,68 @@
+Persona Lab Source Available License
+Copyright (c) 2025–2026 Fouad Abou-Rizk (projectsbyfouad)
+
+All rights reserved.
+
+This software and its associated documentation (the "Software") are made
+available for viewing in public source repositories so you can study how
+Persona Lab works. This license is NOT an open-source license and does NOT
+grant rights under any OSI-approved open-source definition.
+
+1. Definitions
+
+   "You" means the individual or legal entity exercising permissions under
+   this license.
+
+   "Deploy" means to compile, configure, and run unmodified copies of the
+   Software on infrastructure you control (for example, a Railway project in
+   your own account), solely to operate an instance for your own use.
+
+2. Grants
+
+   Subject to the restrictions below, the copyright holder grants You a
+   limited, non-exclusive, non-transferable, revocable license to:
+
+   (a) View and read the Software in source form;
+
+   (b) Deploy and run unmodified copies of the Software for Your own personal
+       or internal business use; and
+
+   (c) Make a reasonable number of copies of the Software as necessary for
+       backup and deployment of unmodified copies.
+
+3. Restrictions
+
+   You may NOT, without prior written permission from the copyright holder:
+
+   (a) Modify the Software or create derivative works based on the Software;
+
+   (b) Distribute, publish, sublicense, sell, or otherwise make the Software
+       (or any portion of it) available to third parties, except as unmodified
+       deployment for Your own use as described in Section 2(b);
+
+   (c) Remove or alter copyright, attribution, or license notices;
+
+   (d) Use the Persona Lab name, logos, or trademarks in a way that implies
+       endorsement or affiliation without permission.
+
+4. Third-party components
+
+   The Software may include or depend on third-party open-source libraries,
+   each licensed under its own terms (see package manifests). Those components
+   are not covered by this license; this license applies to the Persona Lab
+   application source owned by the copyright holder.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF,
+   OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+6. Contact
+
+   For licensing questions beyond personal deployment, contact the copyright
+   holder via https://github.com/projectsbyfouad/persona-lab.
