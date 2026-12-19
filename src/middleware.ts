@@ -26,8 +26,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const isApiRoute = pathname === "/api" || pathname.startsWith("/api/");
+
   if (!isAuthEnabled()) {
     if (process.env.NODE_ENV === "production") {
+      if (isApiRoute) {
+        return NextResponse.json(
+          { error: "Authentication is not configured for this deployment." },
+          { status: 503 },
+        );
+      }
       return new NextResponse("Authentication is not configured for this deployment.", {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -37,7 +45,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname === "/login" || pathname.startsWith("/api/auth")) {
+  if (
+    pathname === "/login" ||
+    pathname === "/api/auth" ||
+    pathname.startsWith("/api/auth/")
+  ) {
     return NextResponse.next();
   }
 
@@ -57,6 +69,19 @@ export async function middleware(request: NextRequest) {
       );
       return response;
     }
+  }
+
+  // Return 401 JSON for API routes instead of redirecting to HTML /login, which
+  // breaks fetch() JSON parsing and turns POST/PATCH/DELETE into 405s.
+  if (isApiRoute) {
+    const response = NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401 },
+    );
+    if (token) {
+      response.cookies.set(AUTH_COOKIE_NAME, "", getAuthCookieOptions(0));
+    }
+    return response;
   }
 
   const loginUrl = new URL("/login", request.url);

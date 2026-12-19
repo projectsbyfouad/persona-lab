@@ -270,15 +270,17 @@ CREATE TABLE IF NOT EXISTS synthesis_reports (
     status        TEXT        NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
     error_message TEXT,
+    claim_version BIGINT      NOT NULL DEFAULT 0,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Upgrade synthesis_reports created before background processing.
+-- Upgrade synthesis_reports created before background processing or fencing tokens.
 ALTER TABLE synthesis_reports
     ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'completed'
         CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
     ADD COLUMN IF NOT EXISTS error_message TEXT,
+    ADD COLUMN IF NOT EXISTS claim_version BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 ALTER TABLE synthesis_reports

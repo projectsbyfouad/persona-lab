@@ -117,14 +117,15 @@ function belongsInChannelHistory(
   const broadcast = isChannelBroadcastUser(message);
   if (!ownMessage && !broadcast) return false;
 
-  if (beforeMessageId != null) {
-    return isBeforeChannelCutoff(message, beforeMessageId);
+  // Hide any unanswered broadcast (even with an earlier id) so an in-flight
+  // or about-to-be-rolled-back concurrent broadcast never leaks an orphaned
+  // user prompt into another turn's conversation history.
+  if (broadcast && !hasPersonaReply(messages, message.id, personaId)) {
+    return false;
   }
 
-  // No in-flight broadcast id: hide unanswered broadcasts so a question another
-  // request just inserted is not mixed into this persona's separate turn.
-  if (broadcast) {
-    return hasPersonaReply(messages, message.id, personaId);
+  if (beforeMessageId != null) {
+    return isBeforeChannelCutoff(message, beforeMessageId);
   }
 
   return true;

@@ -8,6 +8,7 @@
 const MAX_FAILED_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const LOCKOUT_MS = 15 * 60 * 1000;
+const MAX_TRACKED_KEYS = 10_000;
 
 interface AttemptRecord {
   count: number;
@@ -16,6 +17,28 @@ interface AttemptRecord {
 }
 
 const attempts = new Map<string, AttemptRecord>();
+
+/**
+ * Evict expired login-attempt entries and enforce an upper bound on tracked keys.
+ *
+ * Why: Without sweeping unused keys, rotated usernames or spoofed IPs could
+ * grow the in-memory map unboundedly over long server uptimes.
+ */
+function sweepAttemptsIfNeeded(now: number): void {
+  if (attempts.size < MAX_TRACKED_KEYS) {
+    return;
+  }
+
+  for (const key of attempts.keys()) {
+    pruneIfExpired(key, now);
+  }
+
+  while (attempts.size >= MAX_TRACKED_KEYS) {
+    const oldestKey = attempts.keys().next().value;
+    if (oldestKey === undefined) break;
+    attempts.delete(oldestKey);
+  }
+}
 
 function pruneIfExpired(key: string, now: number): AttemptRecord | null {
   const record = attempts.get(key);
@@ -61,6 +84,7 @@ export function checkLoginLockout(keys: string[], now = Date.now()): LockoutStat
 
 /** Record a failed login attempt for each key and lock out if threshold is reached. */
 export function recordFailedLogin(keys: string[], now = Date.now()): LockoutStatus {
+  sweepAttemptsIfNeeded(now);
   let maxRemainingMs = 0;
 
   for (const key of keys) {
@@ -114,6 +138,28 @@ const LLM_WINDOW_MS = 10 * 60 * 1000;
 const LLM_MAX_REQUESTS_PER_WINDOW = 30;
 const llmRequests = new Map<string, number[]>();
 
+/** Evict idle session buckets when the LLM rate-limit map approaches its cap. */
+function sweepLlmRequestsIfNeeded(cutoff: number): void {
+  if (llmRequests.size < MAX_TRACKED_KEYS) {
+    return;
+  }
+
+  for (const [key, timestamps] of llmRequests) {
+    const recent = timestamps.filter((ts) => ts > cutoff);
+    if (recent.length === 0) {
+      llmRequests.delete(key);
+    } else {
+      llmRequests.set(key, recent);
+    }
+  }
+
+  while (llmRequests.size >= MAX_TRACKED_KEYS) {
+    const oldestKey = llmRequests.keys().next().value;
+    if (oldestKey === undefined) break;
+    llmRequests.delete(oldestKey);
+  }
+}
+
 export interface LlmRateLimitResult {
   allowed: boolean;
   retryAfterSeconds: number;
@@ -131,6 +177,7 @@ export function checkLlmRateLimit(
   now = Date.now(),
 ): LlmRateLimitResult {
   const cutoff = now - LLM_WINDOW_MS;
+  sweepLlmRequestsIfNeeded(cutoff);
   const recent = (llmRequests.get(sessionKey) ?? []).filter((ts) => ts > cutoff);
 
   if (recent.length >= LLM_MAX_REQUESTS_PER_WINDOW) {

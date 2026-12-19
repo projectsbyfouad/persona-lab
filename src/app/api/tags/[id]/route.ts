@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+import { parsePositiveIntId } from "@/lib/api-validation";
 import { deleteTag } from "@/lib/tags";
 
 /** Delete a tag by id. */
@@ -8,8 +10,8 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const tagId = Number(id);
-    if (!Number.isInteger(tagId) || tagId < 1) {
+    const tagId = parsePositiveIntId(id);
+    if (tagId === null) {
       return NextResponse.json({ error: "Invalid tag id" }, { status: 400 });
     }
 

@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api-validation";
 import { getPool } from "@/lib/db";
 import type { Pool, PoolClient } from "pg";
 import type {
@@ -17,6 +18,20 @@ const MESSAGE_COLUMNS = `id, session_id, role, persona_id, parent_message_id, th
 const DEFAULT_SESSIONS_LIMIT = 50;
 const MAX_SESSIONS_LIMIT = 200;
 const DEFAULT_THREAD_HISTORY_LIMIT = 30;
+
+function normalizeSession(session: ResearchSession): ResearchSession {
+  return {
+    ...session,
+    id: Number(session.id),
+    ...(session.persona_count !== undefined
+      ? { persona_count: Number(session.persona_count) }
+      : {}),
+  };
+}
+
+function escapeIlikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
 
 function normalizeMessage(message: Message): Message {
   return {
@@ -42,24 +57,24 @@ export async function listSessions(
 ): Promise<ResearchSession[]> {
   const limit = Math.min(
     MAX_SESSIONS_LIMIT,
-    Math.max(1, options.limit ?? DEFAULT_SESSIONS_LIMIT),
+    Math.max(1, Math.trunc(options.limit ?? DEFAULT_SESSIONS_LIMIT)),
   );
-  const offset = Math.max(0, options.offset ?? 0);
+  const offset = Math.max(0, Math.trunc(options.offset ?? 0));
   const trimmedQuery = options.query?.trim() ?? "";
 
   if (trimmedQuery) {
-    const pattern = `%${trimmedQuery}%`;
+    const pattern = `%${escapeIlikePattern(trimmedQuery)}%`;
     const result = await getPool().query<ResearchSession>(
       `SELECT ${SESSION_LIST_COLUMNS}
        FROM research_sessions
-       WHERE COALESCE(title, '') ILIKE $1
-          OR COALESCE(topic, '') ILIKE $1
+       WHERE COALESCE(title, '') ILIKE $1 ESCAPE '\\'
+          OR COALESCE(topic, '') ILIKE $1 ESCAPE '\\'
        ORDER BY updated_at DESC, id DESC
        LIMIT $2 OFFSET $3`,
       [pattern, limit, offset],
     );
 
-    return result.rows;
+    return result.rows.map(normalizeSession);
   }
 
   const result = await getPool().query<ResearchSession>(
@@ -70,19 +85,45 @@ export async function listSessions(
     [limit, offset],
   );
 
-  return result.rows;
+  return result.rows.map(normalizeSession);
 }
 
 /**
  * Create a session and link the personas that will participate in the research chat.
+ *
+ * Why: Acquires FOR SHARE locks on active persona rows in ascending ID order so
+ * deleted/inactive personas cannot be linked and concurrent deletePersona() calls
+ * cannot soft-delete a persona mid-session-creation.
  */
 export async function createSession(
   input: CreateSessionInput,
 ): Promise<ResearchSession> {
+  const uniquePersonaIds = Array.from(new Set(input.personaIds)).sort(
+    (a, b) => a - b,
+  );
+  if (uniquePersonaIds.length === 0) {
+    throw new ApiError(400, "Select at least one persona");
+  }
+
   const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
+
+    const activePersonas = await client.query<{ id: number }>(
+      `SELECT id
+       FROM personas
+       WHERE id = ANY($1::bigint[]) AND is_active = TRUE
+       ORDER BY id ASC
+       FOR SHARE`,
+      [uniquePersonaIds],
+    );
+    if (activePersonas.rows.length !== uniquePersonaIds.length) {
+      throw new ApiError(
+        400,
+        "One or more selected personas could not be found",
+      );
+    }
 
     const sessionResult = await client.query<ResearchSession>(
       `INSERT INTO research_sessions (title, topic)
@@ -91,12 +132,13 @@ export async function createSession(
       [input.title, input.topic ?? null],
     );
 
-    const session = sessionResult.rows[0];
+    const session = normalizeSession(sessionResult.rows[0]);
 
-    for (const personaId of input.personaIds) {
+    for (const personaId of uniquePersonaIds) {
       await client.query(
         `INSERT INTO session_personas (session_id, persona_id)
-         VALUES ($1, $2)`,
+         VALUES ($1, $2)
+         ON CONFLICT (session_id, persona_id) DO NOTHING`,
         [session.id, personaId],
       );
     }
@@ -109,6 +151,22 @@ export async function createSession(
   } finally {
     client.release();
   }
+}
+
+/**
+ * Load lightweight session metadata (without loading chat messages).
+ *
+ * Why: Endpoints like synthesis PDF export only need the session title and
+ * should not pay to load every chat message in the session.
+ */
+export async function getSessionMetaById(
+  id: number,
+): Promise<ResearchSession | null> {
+  const result = await getPool().query<ResearchSession>(
+    `SELECT ${SESSION_COLUMNS} FROM research_sessions WHERE id = $1`,
+    [id],
+  );
+  return result.rows[0] ? normalizeSession(result.rows[0]) : null;
 }
 
 /**
@@ -144,7 +202,7 @@ export async function getSessionById(
   }
 
   return {
-    ...session,
+    ...normalizeSession(session),
     persona_ids: personaIdsResult.rows.map((row) => Number(row.persona_id)),
     messages: messagesResult.rows.map(normalizeMessage),
   };
@@ -217,7 +275,7 @@ export async function getSessionTurnContext(
   }
 
   return {
-    session,
+    session: normalizeSession(session),
     sessionPersonaIds: personaIdsResult.rows.map((row) =>
       Number(row.persona_id),
     ),
@@ -504,6 +562,21 @@ export async function deleteChannelBroadcastTurn(
 
   try {
     await client.query("BEGIN");
+    // Delete any thread replies opened on partial broadcast replies before removing
+    // the broadcast replies themselves so ON DELETE SET NULL cannot orphan thread
+    // messages into the main channel.
+    await client.query(
+      `DELETE FROM messages
+       WHERE session_id = $1
+         AND thread_root_id IN (
+           SELECT id
+           FROM messages
+           WHERE session_id = $1
+             AND parent_message_id = $2
+             AND thread_root_id IS NULL
+         )`,
+      [sessionId, userMessageId],
+    );
     await client.query(
       `DELETE FROM messages
        WHERE session_id = $1
@@ -575,8 +648,9 @@ export async function insertPersonaReplyInTransaction(
 export async function getSessionMessageById(
   sessionId: number,
   messageId: number,
+  executor: QueryExecutor = getPool(),
 ): Promise<Message | null> {
-  const result = await getPool().query<Message>(
+  const result = await executor.query<Message>(
     `SELECT ${MESSAGE_COLUMNS}
      FROM messages
      WHERE session_id = $1 AND id = $2`,
@@ -611,7 +685,7 @@ export async function updateSession(
       `SELECT ${SESSION_COLUMNS} FROM research_sessions WHERE id = $1`,
       [sessionId],
     );
-    return result.rows[0] ?? null;
+    return result.rows[0] ? normalizeSession(result.rows[0]) : null;
   }
 
   fields.push("updated_at = NOW()");
@@ -624,7 +698,7 @@ export async function updateSession(
     values,
   );
 
-  return result.rows[0] ?? null;
+  return result.rows[0] ? normalizeSession(result.rows[0]) : null;
 }
 
 /**
@@ -642,15 +716,20 @@ export async function deleteSession(sessionId: number): Promise<boolean> {
 /**
  * Link additional personas to an existing research session.
  *
- * Why: Membership changes must not interleave with a removal that is deciding
- * whether the session would be left empty.
- * How: Locks the session row, then inserts links idempotently.
+ * Why: Membership changes must not interleave with a removal deciding whether
+ * the session would be left empty, nor with deletePersona() soft-deleting a
+ * persona being added.
+ * How: Locks the session row FOR UPDATE, then locks active persona rows in
+ * ascending ID order FOR SHARE before inserting links idempotently.
  */
 export async function addSessionPersonas(
   sessionId: number,
   personaIds: number[],
 ): Promise<SessionWithDetails | null> {
-  if (personaIds.length === 0) {
+  const uniquePersonaIds = Array.from(new Set(personaIds)).sort(
+    (a, b) => a - b,
+  );
+  if (uniquePersonaIds.length === 0) {
     return getSessionById(sessionId);
   }
 
@@ -667,7 +746,22 @@ export async function addSessionPersonas(
       return null;
     }
 
-    for (const personaId of personaIds) {
+    const activePersonas = await client.query<{ id: number }>(
+      `SELECT id
+       FROM personas
+       WHERE id = ANY($1::bigint[]) AND is_active = TRUE
+       ORDER BY id ASC
+       FOR SHARE`,
+      [uniquePersonaIds],
+    );
+    if (activePersonas.rows.length !== uniquePersonaIds.length) {
+      throw new ApiError(
+        400,
+        "One or more selected personas could not be found",
+      );
+    }
+
+    for (const personaId of uniquePersonaIds) {
       await client.query(
         `INSERT INTO session_personas (session_id, persona_id)
          VALUES ($1, $2)
@@ -703,7 +797,8 @@ export async function removeSessionPersonas(
   sessionId: number,
   personaIds: number[],
 ): Promise<SessionWithDetails | null> {
-  if (personaIds.length === 0) {
+  const uniquePersonaIds = Array.from(new Set(personaIds));
+  if (uniquePersonaIds.length === 0) {
     return getSessionById(sessionId);
   }
 
@@ -728,18 +823,18 @@ export async function removeSessionPersonas(
       [sessionId],
     );
     const currentIds = membership.rows.map((row) => Number(row.persona_id));
-    const removeIds = new Set(personaIds);
+    const removeIds = new Set(uniquePersonaIds);
     const remainingCount = currentIds.filter((id) => !removeIds.has(id)).length;
 
     if (currentIds.length > 0 && remainingCount === 0) {
-      throw new Error("A session must include at least one persona");
+      throw new ApiError(400, "A session must include at least one persona");
     }
 
     await client.query(
       `DELETE FROM session_personas
        WHERE session_id = $1
          AND persona_id = ANY($2::bigint[])`,
-      [sessionId, personaIds],
+      [sessionId, uniquePersonaIds],
     );
 
     await client.query(

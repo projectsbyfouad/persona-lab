@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 
+import { parsePositiveIntId } from "@/lib/api-validation";
 import { isValidIanaTimeZone } from "@/lib/date-format";
 import { getPersonasByIds } from "@/lib/personas";
-import { getSessionById } from "@/lib/sessions";
+import { getSessionMetaById } from "@/lib/sessions";
 import { getSynthesisReportById } from "@/lib/synthesis";
 import {
   contentDispositionAttachment,
@@ -25,10 +26,10 @@ export async function GET(
       timeZoneParam && isValidIanaTimeZone(timeZoneParam) ? timeZoneParam : undefined;
 
     const { id, reportId: reportIdParam } = await context.params;
-    const sessionId = Number(id);
-    const reportId = Number(reportIdParam);
+    const sessionId = parsePositiveIntId(id);
+    const reportId = parsePositiveIntId(reportIdParam);
 
-    if (Number.isNaN(sessionId) || Number.isNaN(reportId)) {
+    if (sessionId === null || reportId === null) {
       return NextResponse.json({ error: "Invalid session or report id" }, { status: 400 });
     }
 
@@ -44,7 +45,7 @@ export async function GET(
       );
     }
 
-    const session = await getSessionById(sessionId);
+    const session = await getSessionMetaById(sessionId);
     const personaIds = report.responses.map((response) => response.persona_id);
     const personas = await getPersonasByIds(personaIds);
     const personaNames = new Map(personas.map((persona) => [persona.id, persona.name]));
@@ -68,10 +69,9 @@ export async function GET(
     });
   } catch (error) {
     console.error("Failed to generate synthesis PDF:", error);
-
-    const message =
-      error instanceof Error ? error.message : "Failed to generate synthesis PDF";
-
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to generate synthesis PDF" },
+      { status: 500 },
+    );
   }
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ApiError } from "@/lib/api-validation";
 import { getPool } from "@/lib/db";
 import type {
   SynthesisReport,
@@ -27,11 +28,23 @@ export class SynthesisClaimLostError extends Error {
   }
 }
 
-/** Atomically claim a pending (or stale) report to avoid duplicate workers. */
-export async function claimSynthesisReport(reportId: number): Promise<boolean> {
-  const result = await getPool().query<{ id: number }>(
+/**
+ * Atomically claim a pending (or stale) report and return a monotonic fencing token.
+ *
+ * Why: Without a fencing token, a stalled worker whose report was reclaimed after
+ * STALE_PROCESSING_MS still sees status = 'processing' and can overwrite the new
+ * worker's responses or mark the active run as failed.
+ * How: Increments claim_version on every claim and returns it so subsequent writes
+ * only succeed while this worker's claim_version matches the row.
+ */
+export async function claimSynthesisReport(
+  reportId: number,
+): Promise<number | null> {
+  const result = await getPool().query<{ claim_version: string | number }>(
     `UPDATE synthesis_reports
-     SET status = 'processing', error_message = NULL
+     SET status = 'processing',
+         error_message = NULL,
+         claim_version = claim_version + 1
      WHERE id = $1
        AND (
          status = 'pending'
@@ -40,10 +53,11 @@ export async function claimSynthesisReport(reportId: number): Promise<boolean> {
            AND updated_at < NOW() - ($2 * INTERVAL '1 millisecond')
          )
        )
-     RETURNING id`,
+     RETURNING claim_version`,
     [reportId, STALE_PROCESSING_MS],
   );
-  return result.rowCount !== null && result.rowCount > 0;
+  const row = result.rows[0];
+  return row ? Number(row.claim_version) : null;
 }
 
 const SYNTHESIS_REPORT_COLUMNS = `id, session_id, question, report, status, error_message, created_at, updated_at`;
@@ -159,6 +173,68 @@ export async function getSynthesisReportById(
 }
 
 /**
+ * Atomically verify the session has personas and enqueue a pending synthesis report.
+ *
+ * Why: Checking session existence/personas in one query and inserting the report
+ * in another races with concurrent session deletion or persona removal.
+ * How: Locks the session row FOR NO KEY UPDATE (matching the subsequent updated_at
+ * bump without lock-upgrade deadlocks), verifies at least one persona is linked,
+ * inserts the pending report, and bumps updated_at in a single transaction.
+ */
+export async function createPendingSynthesisReportForSession(input: {
+  sessionId: number;
+  question: string;
+}): Promise<SynthesisReportWithResponses> {
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const sessionResult = await client.query<{ id: number }>(
+      `SELECT id FROM research_sessions WHERE id = $1 FOR NO KEY UPDATE`,
+      [input.sessionId],
+    );
+    if (!sessionResult.rows[0]) {
+      throw new ApiError(404, "Session not found");
+    }
+
+    const personaCountResult = await client.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count
+       FROM session_personas
+       WHERE session_id = $1`,
+      [input.sessionId],
+    );
+    if ((personaCountResult.rows[0]?.count ?? 0) === 0) {
+      throw new ApiError(400, "No personas in this session");
+    }
+
+    const reportResult = await client.query<SynthesisReport>(
+      `INSERT INTO synthesis_reports (session_id, question, status)
+       VALUES ($1, $2, 'pending')
+       RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
+      [input.sessionId, input.question],
+    );
+
+    await client.query(
+      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+      [input.sessionId],
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      ...normalizeSynthesisReport(reportResult.rows[0]),
+      responses: [],
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Create a pending synthesis report so background processing can return immediately.
  *
  * Why: Group synthesis may outlive the browser tab; the row is the durable job record.
@@ -168,51 +244,98 @@ export async function createPendingSynthesisReport(input: {
   sessionId: number;
   question: string;
 }): Promise<SynthesisReportWithResponses> {
-  const reportResult = await getPool().query<SynthesisReport>(
-    `INSERT INTO synthesis_reports (session_id, question, status)
-     VALUES ($1, $2, 'pending')
-     RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
-    [input.sessionId, input.question],
-  );
+  const client = await getPool().connect();
 
-  await getPool().query(
-    `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
-    [input.sessionId],
-  );
+  try {
+    await client.query("BEGIN");
+    const reportResult = await client.query<SynthesisReport>(
+      `INSERT INTO synthesis_reports (session_id, question, status)
+       VALUES ($1, $2, 'pending')
+       RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
+      [input.sessionId, input.question],
+    );
 
-  return {
-    ...normalizeSynthesisReport(reportResult.rows[0]),
-    responses: [],
-  };
+    await client.query(
+      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+      [input.sessionId],
+    );
+    await client.query("COMMIT");
+
+    return {
+      ...normalizeSynthesisReport(reportResult.rows[0]),
+      responses: [],
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**
  * Persist a completed group synthesis run and its per-persona responses.
+ *
+ * Why: Enforces the worker's fencing token (`claimVersion`) so a displaced stale
+ * worker cannot overwrite a reclaiming worker's output, and prunes stale
+ * responses left over from an earlier crashed attempt if session membership changed.
  */
 export async function completeSynthesisReport(input: {
   reportId: number;
   report: string;
   responses: SynthesisResponseInput[];
+  claimVersion?: number;
 }): Promise<SynthesisReportWithResponses> {
   const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
 
-    const reportResult = await client.query<SynthesisReport>(
-      `UPDATE synthesis_reports
-       SET report = $2,
-           status = 'completed',
-           error_message = NULL
-       WHERE id = $1
-         AND status IN ('pending', 'processing')
-       RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
-      [input.reportId, input.report],
-    );
+    const reportResult =
+      input.claimVersion !== undefined
+        ? await client.query<SynthesisReport>(
+            `UPDATE synthesis_reports
+             SET report = $2,
+                 status = 'completed',
+                 error_message = NULL
+             WHERE id = $1
+               AND status = 'processing'
+               AND claim_version = $3
+             RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
+            [input.reportId, input.report, input.claimVersion],
+          )
+        : await client.query<SynthesisReport>(
+            `UPDATE synthesis_reports
+             SET report = $2,
+                 status = 'completed',
+                 error_message = NULL
+             WHERE id = $1
+               AND status IN ('pending', 'processing')
+             RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
+            [input.reportId, input.report],
+          );
 
     const report = reportResult.rows[0];
     if (!report) {
       throw new SynthesisClaimLostError();
+    }
+
+    const completedPersonaIds = input.responses.map(
+      (response) => response.personaId,
+    );
+    if (completedPersonaIds.length > 0) {
+      await client.query(
+        `DELETE FROM synthesis_responses
+         WHERE synthesis_report_id = $1
+           AND NOT (persona_id = ANY($2::bigint[]))`,
+        [report.id, completedPersonaIds],
+      );
+    } else {
+      await client.query(
+        `DELETE FROM synthesis_responses
+         WHERE synthesis_report_id = $1`,
+        [report.id],
+      );
     }
 
     const responses: SynthesisResponse[] = [];
@@ -243,6 +366,11 @@ export async function completeSynthesisReport(input: {
       responses.push(normalizeSynthesisResponse(responseResult.rows[0]));
     }
 
+    await client.query(
+      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
+      [report.session_id],
+    );
+
     await client.query("COMMIT");
 
     return {
@@ -261,13 +389,15 @@ export async function completeSynthesisReport(input: {
  * Persist an individual reply as soon as it completes so the UI can report progress.
  *
  * Why: The final report write and a reclaimed worker can overlap. Saving after
- * the report left `processing` would overwrite the winner's persona responses.
- * How: Locks the report row and inserts only while this worker still owns it.
- * The lock also refreshes updated_at so a live run is not treated as stale.
+ * the report left `processing` or was reclaimed by another worker would overwrite
+ * the winner's persona responses.
+ * How: Locks the report row matching `claimVersion` and inserts only while this
+ * worker still owns it. Also refreshes updated_at so a live run is not treated as stale.
  */
 export async function saveSynthesisResponse(
   reportId: number,
   response: SynthesisResponseInput,
+  claimVersion?: number,
 ): Promise<SynthesisResponse> {
   const client = await getPool().connect();
 
@@ -276,9 +406,11 @@ export async function saveSynthesisResponse(
     const locked = await client.query<{ id: number }>(
       `SELECT id
        FROM synthesis_reports
-       WHERE id = $1 AND status = 'processing'
+       WHERE id = $1
+         AND status = 'processing'
+         AND ($2::bigint IS NULL OR claim_version = $2)
        FOR UPDATE`,
-      [reportId],
+      [reportId, claimVersion ?? null],
     );
     if (!locked.rows[0]) {
       throw new SynthesisClaimLostError();
@@ -325,20 +457,22 @@ export async function saveSynthesisResponse(
 /**
  * Mark a synthesis report as failed with a user-visible error message.
  *
- * Why: A slow worker can error after another worker already completed the run.
- * How: Updates only a row that is still processing, and reports whether it changed.
+ * Why: A slow worker can error after another worker reclaimed or completed the run.
+ * How: Updates only when status is still processing and claim_version still matches.
  */
 export async function failSynthesisReport(
   reportId: number,
   errorMessage: string,
+  claimVersion?: number,
 ): Promise<boolean> {
   const result = await getPool().query(
     `UPDATE synthesis_reports
      SET status = 'failed',
          error_message = $2
      WHERE id = $1
-       AND status = 'processing'`,
-    [reportId, errorMessage],
+       AND status = 'processing'
+       AND ($3::bigint IS NULL OR claim_version = $3)`,
+    [reportId, errorMessage, claimVersion ?? null],
   );
   return result.rowCount !== null && result.rowCount > 0;
 }

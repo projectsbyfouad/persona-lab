@@ -1,3 +1,4 @@
+import { ApiError, getPgErrorCode } from "@/lib/api-validation";
 import {
   generateText,
   generateTextWithMetadata,
@@ -19,7 +20,7 @@ import {
 import {
   completeSynthesisReport,
   claimSynthesisReport,
-  createPendingSynthesisReport,
+  createPendingSynthesisReportForSession,
   failSynthesisReport,
   getSynthesisReportById,
   saveSynthesisResponse,
@@ -69,21 +70,30 @@ export async function runMultiPersonaResearchTurn(
 ): Promise<ChatResult> {
   const uniquePersonaIds = Array.from(new Set(personaIds));
   if (uniquePersonaIds.length === 0) {
-    throw new Error("Select at least one persona");
+    throw new ApiError(400, "Select at least one persona");
   }
 
   const threadRootId = options.threadRootId ?? null;
 
   if (threadRootId != null) {
     if (uniquePersonaIds.length !== 1) {
-      throw new Error("Thread replies target exactly one persona");
+      throw new ApiError(400, "Thread replies target exactly one persona");
     }
     const root = await getSessionMessageById(sessionId, threadRootId);
     if (!root) {
-      throw new Error("Thread not found");
+      throw new ApiError(404, "Thread not found");
     }
-    if (root.thread_root_id != null && root.id !== threadRootId) {
-      throw new Error("Invalid thread root");
+    // Threads only branch off top-level channel persona replies — never nested
+    // off an existing thread reply or a user broadcast message.
+    if (
+      root.thread_root_id != null ||
+      root.role !== "persona" ||
+      root.persona_id == null
+    ) {
+      throw new ApiError(400, "Invalid thread root");
+    }
+    if (root.persona_id !== uniquePersonaIds[0]) {
+      throw new ApiError(400, "Persona does not match this thread");
     }
   }
 
@@ -91,22 +101,12 @@ export async function runMultiPersonaResearchTurn(
     threadRootId,
   });
   if (!context) {
-    throw new Error("Session not found");
+    throw new ApiError(404, "Session not found");
   }
 
   for (const personaId of uniquePersonaIds) {
     if (!context.sessionPersonaIds.includes(personaId)) {
-      throw new Error("Persona is not part of this session");
-    }
-  }
-
-  if (threadRootId != null) {
-    const expectedPersona = await resolveThreadPersonaId(
-      sessionId,
-      threadRootId,
-    );
-    if (expectedPersona != null && expectedPersona !== uniquePersonaIds[0]) {
-      throw new Error("Persona does not match this thread");
+      throw new ApiError(400, "Persona is not part of this session");
     }
   }
 
@@ -115,7 +115,7 @@ export async function runMultiPersonaResearchTurn(
 
   for (const personaId of uniquePersonaIds) {
     if (!personaById.has(personaId)) {
-      throw new Error("Persona not found");
+      throw new ApiError(404, "Persona not found");
     }
   }
 
@@ -124,12 +124,19 @@ export async function runMultiPersonaResearchTurn(
 
   let broadcastUserMessage: Message | null = null;
   if (isChannelBroadcast) {
-    broadcastUserMessage = await withSessionPersonaLock(
-      sessionId,
-      uniquePersonaIds[0]!,
-      async (client) =>
-        insertChannelBroadcastUserMessage(client, sessionId, userQuestion),
-    );
+    try {
+      broadcastUserMessage = await withSessionPersonaLock(
+        sessionId,
+        uniquePersonaIds[0]!,
+        async (client) =>
+          insertChannelBroadcastUserMessage(client, sessionId, userQuestion),
+      );
+    } catch (error) {
+      if (getPgErrorCode(error) === "23503") {
+        throw new ApiError(404, "Session not found");
+      }
+      throw error;
+    }
   }
 
   let turnPairs: Array<{ userMessage: Message; personaMessage: Message }>;
@@ -149,10 +156,22 @@ export async function runMultiPersonaResearchTurn(
             },
             client,
           );
-          if (!latestContext) throw new Error("Session not found");
+          if (!latestContext) throw new ApiError(404, "Session not found");
           if (!latestContext.sessionPersonaIds.includes(personaId)) {
-            throw new Error("Persona is not part of this session");
+            throw new ApiError(400, "Persona is not part of this session");
           }
+
+          if (threadRootId != null) {
+            const latestRoot = await getSessionMessageById(
+              sessionId,
+              threadRootId,
+              client,
+            );
+            if (!latestRoot) {
+              throw new ApiError(404, "Thread not found");
+            }
+          }
+
           const threadHistory =
             latestContext.historyByPersonaId.get(personaId) ?? [];
           const simulated = await simulatePersonaResponseWithMetadata(
@@ -162,37 +181,52 @@ export async function runMultiPersonaResearchTurn(
             threadHistory,
           );
 
-          if (isChannelBroadcast && broadcastUserMessage) {
-            const personaMessage = await insertPersonaReplyInTransaction(client, {
+          try {
+            if (isChannelBroadcast && broadcastUserMessage) {
+              const personaMessage = await insertPersonaReplyInTransaction(
+                client,
+                {
+                  sessionId,
+                  personaId: persona.id,
+                  parentMessageId: broadcastUserMessage.id,
+                  personaContent: simulated.content,
+                  model: simulated.model,
+                  temperature: simulated.temperature,
+                  promptVersion: PERSONA_CHAT_PROMPT_VERSION,
+                  inputTokens: simulated.inputTokens,
+                  outputTokens: simulated.outputTokens,
+                },
+              );
+              return {
+                userMessage: broadcastUserMessage,
+                personaMessage,
+              };
+            }
+
+            return await insertChatTurnPairInTransaction(client, {
               sessionId,
               personaId: persona.id,
-              parentMessageId: broadcastUserMessage.id,
+              userContent: userQuestion,
               personaContent: simulated.content,
               model: simulated.model,
               temperature: simulated.temperature,
               promptVersion: PERSONA_CHAT_PROMPT_VERSION,
               inputTokens: simulated.inputTokens,
               outputTokens: simulated.outputTokens,
+              threadRootId,
+              parentMessageId: threadRootId,
             });
-            return {
-              userMessage: broadcastUserMessage,
-              personaMessage,
-            };
+          } catch (insertError) {
+            if (getPgErrorCode(insertError) === "23503") {
+              throw new ApiError(
+                404,
+                threadRootId != null
+                  ? "Session or thread not found"
+                  : "Session not found",
+              );
+            }
+            throw insertError;
           }
-
-          return insertChatTurnPairInTransaction(client, {
-            sessionId,
-            personaId: persona.id,
-            userContent: userQuestion,
-            personaContent: simulated.content,
-            model: simulated.model,
-            temperature: simulated.temperature,
-            promptVersion: PERSONA_CHAT_PROMPT_VERSION,
-            inputTokens: simulated.inputTokens,
-            outputTokens: simulated.outputTokens,
-            threadRootId,
-            parentMessageId: threadRootId,
-          });
         });
       },
     );
@@ -225,25 +259,12 @@ export async function runMultiPersonaResearchTurn(
   };
 }
 
-async function resolveThreadPersonaId(
-  sessionId: number,
-  threadRootId: number,
-): Promise<number | null> {
-  const root = await getSessionMessageById(sessionId, threadRootId);
-  if (!root) {
-    return null;
-  }
-  if (root.role === "persona" && root.persona_id != null) {
-    return root.persona_id;
-  }
-  return null;
-}
-
 /**
  * Enqueue a group synthesis run and return the pending report immediately.
  *
  * Why: The UI should not block on N+1 AI calls; processing continues server-side.
- * How: Creates a pending DB row; callers schedule processGroupSynthesis separately.
+ * How: Atomically checks session existence/personas and creates a pending DB row;
+ * callers schedule processGroupSynthesis separately.
  */
 export async function startGroupSynthesis(
   sessionId: number,
@@ -251,19 +272,10 @@ export async function startGroupSynthesis(
 ): Promise<GroupSynthesisResult> {
   const trimmedQuestion = question.trim();
   if (!trimmedQuestion) {
-    throw new Error("Question is required");
+    throw new ApiError(400, "Question is required");
   }
 
-  const context = await getSessionTurnContext(sessionId, [], 0);
-  if (!context) {
-    throw new Error("Session not found");
-  }
-
-  if (context.sessionPersonaIds.length === 0) {
-    throw new Error("No personas in this session");
-  }
-
-  const report = await createPendingSynthesisReport({
+  const report = await createPendingSynthesisReportForSession({
     sessionId,
     question: trimmedQuestion,
   });
@@ -275,22 +287,25 @@ export async function startGroupSynthesis(
  * Run the AI work for a pending synthesis report and persist results.
  *
  * Why: Long-running synthesis must survive page navigation and HTTP timeouts.
- * How: Loads the pending row, queries each persona with bounded concurrency,
- *      synthesizes, then marks completed.
+ * How: Atomically claims the report with a monotonic fencing token (`claimVersion`),
+ *      queries each persona with bounded concurrency, synthesizes, then marks completed.
  */
 export async function processGroupSynthesis(reportId: number): Promise<void> {
-  const queuedReport = await getSynthesisReportById(reportId);
-  if (!queuedReport) {
-    throw new Error("Synthesis report not found");
-  }
+  const claimVersion = await claimSynthesisReport(reportId);
+  if (claimVersion === null) return;
 
-  if (!(await claimSynthesisReport(reportId))) return;
   const startedAt = Date.now();
-  console.info("[synthesis] started", { reportId, queuedAt: queuedReport.created_at });
 
   try {
     const existingReport = await getSynthesisReportById(reportId);
-    if (!existingReport) throw new Error("Synthesis report not found");
+    if (!existingReport) return;
+
+    console.info("[synthesis] started", {
+      reportId,
+      claimVersion,
+      queuedAt: existingReport.created_at,
+    });
+
     const context = await getSessionTurnContext(
       existingReport.session_id,
       [],
@@ -305,6 +320,9 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     }
 
     const personas = await getPersonasByIds(context.sessionPersonaIds);
+    if (personas.length === 0) {
+      throw new Error("No personas in this session");
+    }
 
     const personaResponses = await mapWithConcurrency(
       personas,
@@ -326,7 +344,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
           inputTokens: simulated.inputTokens,
           outputTokens: simulated.outputTokens,
         };
-        await saveSynthesisResponse(reportId, response);
+        await saveSynthesisResponse(reportId, response, claimVersion);
         console.info("[synthesis] persona response complete", {
           reportId,
           personaId: persona.id,
@@ -354,6 +372,7 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
 
     await completeSynthesisReport({
       reportId,
+      claimVersion,
       report: reportContent,
       responses: personaResponses.map((response) => ({
         personaId: response.personaId,
@@ -366,27 +385,34 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     });
     console.info("[synthesis] completed", {
       reportId,
+      claimVersion,
       elapsedMs: Date.now() - startedAt,
     });
   } catch (error) {
     if (error instanceof SynthesisClaimLostError) {
       console.info("[synthesis] stopped after another worker took the report", {
         reportId,
+        claimVersion,
       });
       return;
     }
     const message =
       error instanceof Error ? error.message : "Failed to run group synthesis";
-    const markedFailed = await failSynthesisReport(reportId, message);
+    const markedFailed = await failSynthesisReport(
+      reportId,
+      message,
+      claimVersion,
+    );
     if (!markedFailed) {
       console.info(
-        "[synthesis] failure ignored because the report is no longer processing",
-        { reportId },
+        "[synthesis] failure ignored because the report claim is no longer active",
+        { reportId, claimVersion },
       );
       return;
     }
     console.error("[synthesis] failed", {
       reportId,
+      claimVersion,
       elapsedMs: Date.now() - startedAt,
       message,
     });

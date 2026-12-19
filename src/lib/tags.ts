@@ -4,6 +4,7 @@
  * Why: Tags provide flat, many-to-many manual organization for personas across
  * the library, bulk generation, and research session pickers.
  */
+import { ApiError } from "./api-validation";
 import { getPool } from "./db";
 import type { PersonaTag } from "./types";
 
@@ -69,7 +70,11 @@ export async function deleteTag(id: number): Promise<boolean> {
  * Replace all tags assigned to a persona.
  *
  * Why: Manual tag assignment in the UI submits the complete desired tag set.
- * How: Runs inside a transaction to delete old links and insert the new ones.
+ * Locking the persona row FOR UPDATE serializes overlapping replacements so
+ * concurrent requests cannot interleave DELETE+INSERT into a merged tag union,
+ * and locking referenced tags FOR SHARE prevents races with tag deletion.
+ * How: Runs inside a transaction: lock active persona, lock requested tags in
+ * ascending ID order, replace links, and return the resulting tag list.
  */
 export async function setPersonaTags(
   personaId: number,
@@ -77,26 +82,26 @@ export async function setPersonaTags(
 ): Promise<PersonaTag[]> {
   const uniqueTagIds = Array.from(
     new Set(tagIds.filter((id) => Number.isInteger(id) && id > 0)),
-  );
+  ).sort((a, b) => a - b);
 
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
     const personaCheck = await client.query(
-      `SELECT id FROM personas WHERE id = $1`,
+      `SELECT id FROM personas WHERE id = $1 AND is_active = TRUE FOR UPDATE`,
       [personaId],
     );
     if (personaCheck.rowCount === 0) {
-      throw new Error("Persona not found");
+      throw new ApiError(404, "Persona not found");
     }
 
     if (uniqueTagIds.length > 0) {
       const tagCheck = await client.query(
-        `SELECT COUNT(*)::int AS count FROM tags WHERE id = ANY($1::bigint[])`,
+        `SELECT id FROM tags WHERE id = ANY($1::bigint[]) ORDER BY id ASC FOR SHARE`,
         [uniqueTagIds],
       );
-      if (tagCheck.rows[0]?.count !== uniqueTagIds.length) {
-        throw new Error("One or more selected tags could not be found");
+      if (tagCheck.rows.length !== uniqueTagIds.length) {
+        throw new ApiError(400, "One or more selected tags could not be found");
       }
     }
 

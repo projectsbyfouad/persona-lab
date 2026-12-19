@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api-validation";
 import { getPool } from "@/lib/db";
 import type {
   CreatePersonaInput,
@@ -81,7 +82,7 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
     return [];
   }
 
-  const personaIds = personasResult.rows.map((persona) => persona.id);
+  const personaIds = personasResult.rows.map((persona) => Number(persona.id));
   const [attributesResult, tagsByPersona] = await Promise.all([
     getPool().query<PersonaAttribute>(
       `SELECT ${ATTRIBUTE_COLUMNS}
@@ -112,13 +113,13 @@ export async function listPersonas(): Promise<PersonaWithAttributes[]> {
 }
 
 /**
- * Fetch a single persona and attributes by id for API detail views and prompts.
+ * Fetch a single active persona and attributes by id for API detail views and prompts.
  */
 export async function getPersonaById(
   id: number,
 ): Promise<PersonaWithAttributes | null> {
   const personaResult = await getPool().query<Persona>(
-    `SELECT ${PERSONA_COLUMNS} FROM personas WHERE id = $1`,
+    `SELECT ${PERSONA_COLUMNS} FROM personas WHERE id = $1 AND is_active = TRUE`,
     [id],
   );
 
@@ -244,34 +245,76 @@ export async function updatePersonaProfile(
     await client.query(`DELETE FROM persona_attributes WHERE persona_id = $1`, [
       personaId,
     ]);
+    const attributes: PersonaAttribute[] = [];
     for (const attribute of input.attributes ?? []) {
-      await client.query(
+      const attributeResult = await client.query<PersonaAttribute>(
         `INSERT INTO persona_attributes (persona_id, category, attribute)
          VALUES ($1, $2, $3)
-         ON CONFLICT (persona_id, category, attribute) DO NOTHING`,
+         ON CONFLICT (persona_id, category, attribute) DO NOTHING
+         RETURNING ${ATTRIBUTE_COLUMNS}`,
         [personaId, attribute.category, attribute.attribute],
       );
+      if (attributeResult.rows[0]) {
+        attributes.push(normalizeAttribute(attributeResult.rows[0]));
+      }
     }
+
+    const tagsResult = await client.query<PersonaTagJoinRow>(
+      `SELECT pt.persona_id, t.id, t.name, t.created_at
+       FROM persona_tags pt
+       INNER JOIN tags t ON t.id = pt.tag_id
+       WHERE pt.persona_id = $1
+       ORDER BY LOWER(t.name) ASC, t.id ASC`,
+      [personaId],
+    );
+    const tags: PersonaTag[] = tagsResult.rows.map((row) => ({
+      id: Number(row.id),
+      name: row.name,
+      created_at:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at),
+    }));
+
     await client.query("COMMIT");
+    return {
+      ...normalizePersona(updated.rows[0]),
+      attributes,
+      tags,
+    };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
     client.release();
   }
+}
 
-  return getPersonaById(personaId);
+export interface CreatePersonasBulkOptions {
+  tagIds?: number[];
+  /**
+   * Optional transactional validator invoked under an advisory lock against all
+   * currently active personas before inserting.
+   *
+   * Why: Prevents concurrent bulk-save requests from passing duplicate-identity
+   * checks against a stale read and inserting duplicate personas.
+   */
+  validateAgainstExisting?: (
+    existing: Array<{ name: string; occupation: string | null }>,
+  ) => CreatePersonaInput[];
 }
 
 /**
  * Insert multiple personas atomically — all succeed or none are persisted.
  *
- * Why: Bulk generation should not leave partial cohorts in the library on failure.
- * How: One transaction; parent row then attribute rows per persona.
+ * Why: Bulk generation should not leave partial cohorts in the library on failure,
+ * and concurrent saves must not bypass duplicate-persona validation.
+ * How: One transaction; optional advisory lock + uniqueness validation, shared
+ * locks on referenced tags in ascending ID order, then persona/attribute/tag inserts.
  */
 export async function createPersonasBulk(
   inputs: CreatePersonaInput[],
-  options?: { tagIds?: number[] },
+  options?: CreatePersonasBulkOptions,
 ): Promise<PersonaWithAttributes[]> {
   if (inputs.length === 0) {
     return [];
@@ -282,9 +325,52 @@ export async function createPersonasBulk(
   try {
     await client.query("BEGIN");
 
+    let validatedInputs = inputs;
+    if (options?.validateAgainstExisting) {
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+        ["personas:create"],
+      );
+      const existingResult = await client.query<{
+        name: string;
+        occupation: string | null;
+      }>(
+        `SELECT name, occupation
+         FROM personas
+         WHERE is_active = TRUE`,
+      );
+      validatedInputs = options.validateAgainstExisting(existingResult.rows);
+    }
+
+    // Lock all referenced tags in ascending ID order so concurrent DELETE /api/tags/:id
+    // cannot remove a tag mid-transaction or leave silently dropped tag assignments.
+    const allRequestedTagIds = Array.from(
+      new Set(
+        validatedInputs.flatMap((input) =>
+          (input.tagIds ?? options?.tagIds ?? []).filter(
+            (id) => Number.isInteger(id) && id > 0,
+          ),
+        ),
+      ),
+    ).sort((a, b) => a - b);
+
+    if (allRequestedTagIds.length > 0) {
+      const lockedTags = await client.query<{ id: number }>(
+        `SELECT id
+         FROM tags
+         WHERE id = ANY($1::bigint[])
+         ORDER BY id ASC
+         FOR SHARE`,
+        [allRequestedTagIds],
+      );
+      if (lockedTags.rows.length !== allRequestedTagIds.length) {
+        throw new ApiError(400, "One or more selected tags could not be found");
+      }
+    }
+
     const created: PersonaWithAttributes[] = [];
 
-    for (const input of inputs) {
+    for (const input of validatedInputs) {
       const tagIds = Array.from(
         new Set(
           (input.tagIds ?? options?.tagIds ?? []).filter(
@@ -383,10 +469,11 @@ export async function createPersonasBulk(
  * Soft-delete a persona by marking it inactive.
  *
  * Why: Personas assigned to an existing study (research session) cannot be
- * deleted so study rosters and history stay intact. Personas not in any study
- * are soft-deleted (is_active = FALSE) and excluded from listPersonas().
- * How: Checks session_personas for any references first; if none exist, sets
- * is_active = FALSE when the persona exists and is currently active.
+ * deleted so study rosters and history stay intact. Locking the persona row
+ * FOR UPDATE prevents a TOCTOU race with concurrent session creation or
+ * session-persona addition (which acquire FOR SHARE on the persona row).
+ * How: Locks the persona row inside a transaction, rejects if already inactive
+ * or referenced by session_personas, then marks is_active = FALSE.
  */
 export async function deletePersona(
   personaId: number,
@@ -395,35 +482,64 @@ export async function deletePersona(
   blockedBySessions: boolean;
   affectedSessions: number;
 }> {
-  const usageResult = await getPool().query<{ count: number }>(
-    `SELECT COUNT(*)::int AS count
-     FROM session_personas
-     WHERE persona_id = $1`,
-    [personaId],
-  );
-  const affectedSessions = usageResult.rows[0]?.count ?? 0;
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
 
-  if (affectedSessions > 0) {
+    const personaResult = await client.query<{ id: number; is_active: boolean }>(
+      `SELECT id, is_active
+       FROM personas
+       WHERE id = $1
+       FOR UPDATE`,
+      [personaId],
+    );
+
+    const persona = personaResult.rows[0];
+    if (!persona || !persona.is_active) {
+      await client.query("ROLLBACK");
+      return {
+        deleted: false,
+        blockedBySessions: false,
+        affectedSessions: 0,
+      };
+    }
+
+    const usageResult = await client.query<{ count: number }>(
+      `SELECT COUNT(*)::int AS count
+       FROM session_personas
+       WHERE persona_id = $1`,
+      [personaId],
+    );
+    const affectedSessions = usageResult.rows[0]?.count ?? 0;
+
+    if (affectedSessions > 0) {
+      await client.query("ROLLBACK");
+      return {
+        deleted: false,
+        blockedBySessions: true,
+        affectedSessions,
+      };
+    }
+
+    await client.query(
+      `UPDATE personas
+       SET is_active = FALSE, updated_at = NOW()
+       WHERE id = $1`,
+      [personaId],
+    );
+
+    await client.query("COMMIT");
     return {
-      deleted: false,
-      blockedBySessions: true,
-      affectedSessions,
+      deleted: true,
+      blockedBySessions: false,
+      affectedSessions: 0,
     };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-
-  const result = await getPool().query<{ id: number }>(
-    `UPDATE personas
-     SET is_active = FALSE, updated_at = NOW()
-     WHERE id = $1 AND is_active = TRUE
-     RETURNING id`,
-    [personaId],
-  );
-
-  return {
-    deleted: result.rowCount !== null && result.rowCount > 0,
-    blockedBySessions: false,
-    affectedSessions: 0,
-  };
 }
 
 /**

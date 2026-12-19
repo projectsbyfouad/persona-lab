@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { readJsonObject } from "@/lib/api-validation";
 import {
   AUTH_COOKIE_NAME,
   createSessionToken,
@@ -40,15 +41,21 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { username?: string; password?: string };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  const parsed = await readJsonObject(request);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+  const { body } = parsed;
+
+  if (typeof body.username !== "string" || typeof body.password !== "string") {
+    return NextResponse.json(
+      { error: "Username and password are required" },
+      { status: 400 },
+    );
   }
 
-  const username = body.username?.trim() ?? "";
-  const password = body.password ?? "";
+  const username = body.username.trim();
+  const password = body.password;
 
   if (!username || !password) {
     return NextResponse.json(

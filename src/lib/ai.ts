@@ -240,7 +240,8 @@ async function generateWithAnthropic(
       model,
       system: options.system,
       messages: options.messages.map(({ role, content }) => ({ role, content })),
-      max_completion_tokens: options.maxTokens,
+      // Anthropic Messages API requires `max_tokens` (unlike OpenAI's `max_completion_tokens`).
+      max_tokens: options.maxTokens,
       temperature: options.temperature,
       ...(options.json
         ? {

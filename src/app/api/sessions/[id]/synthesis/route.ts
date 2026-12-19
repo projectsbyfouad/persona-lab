@@ -1,6 +1,11 @@
 import { cookies } from "next/headers";
 import { after, NextResponse } from "next/server";
 
+import {
+  ApiError,
+  parsePositiveIntId,
+  readJsonObject,
+} from "@/lib/api-validation";
 import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import { checkLlmRateLimit } from "@/lib/rate-limit";
 
@@ -37,9 +42,9 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const sessionId = Number(id);
+    const sessionId = parsePositiveIntId(id);
 
-    if (Number.isNaN(sessionId)) {
+    if (sessionId === null) {
       return NextResponse.json({ error: "Invalid session id" }, { status: 400 });
     }
 
@@ -48,11 +53,10 @@ export async function GET(
     return NextResponse.json({ reports });
   } catch (error) {
     console.error("Failed to list synthesis reports:", error);
-
-    const message =
-      error instanceof Error ? error.message : "Failed to list synthesis reports";
-
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to list synthesis reports" },
+      { status: 500 },
+    );
   }
 }
 
@@ -62,14 +66,26 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
-    const sessionId = Number(id);
+    const sessionId = parsePositiveIntId(id);
 
-    if (Number.isNaN(sessionId)) {
+    if (sessionId === null) {
       return NextResponse.json({ error: "Invalid session id" }, { status: 400 });
     }
 
-    const body = await request.json();
-    const question = typeof body.question === "string" ? body.question : "";
+    const parsed = await readJsonObject(request);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    const { body } = parsed;
+
+    const question =
+      typeof body.question === "string" ? body.question.trim() : "";
+    if (!question) {
+      return NextResponse.json(
+        { error: "Question is required" },
+        { status: 400 },
+      );
+    }
 
     const cookieStore = await cookies();
     const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
@@ -87,7 +103,7 @@ export async function POST(
 
     const result = await startGroupSynthesis(sessionId, question);
 
-    // Continue Gemini work after the response so the client can navigate away.
+    // Continue AI work after the response so the client can navigate away.
     after(async () => {
       try {
         await processGroupSynthesis(result.report.id);
@@ -101,17 +117,28 @@ export async function POST(
 
     return NextResponse.json(result, { status: 202 });
   } catch (error) {
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+
     console.error("Failed to start group synthesis:", error);
 
     const message =
       error instanceof Error ? error.message : "Failed to start group synthesis";
 
-    const status = message.includes("not found")
-      ? 404
-      : message.includes("required") || message.includes("No personas")
-        ? 400
-        : 500;
+    if (message.includes("not found")) {
+      return NextResponse.json({ error: message }, { status: 404 });
+    }
+    if (message.includes("required") || message.includes("No personas")) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
 
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json(
+      { error: "Failed to start group synthesis" },
+      { status: 500 },
+    );
   }
 }

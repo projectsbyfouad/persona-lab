@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 
 import {
+  ApiError,
+  parsePositiveIntId,
+  parsePositiveIntIdList,
+  readJsonObject,
+} from "@/lib/api-validation";
+import {
   canonicalEducation,
   isAllowedEducationLevel,
 } from "@/lib/persona-education";
@@ -18,9 +24,9 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const personaId = Number(id);
+    const personaId = parsePositiveIntId(id);
 
-    if (Number.isNaN(personaId)) {
+    if (personaId === null) {
       return NextResponse.json({ error: "Invalid persona id" }, { status: 400 });
     }
 
@@ -48,13 +54,17 @@ export async function PATCH(
 ) {
   try {
     const { id } = await context.params;
-    const personaId = Number(id);
+    const personaId = parsePositiveIntId(id);
 
-    if (Number.isNaN(personaId)) {
+    if (personaId === null) {
       return NextResponse.json({ error: "Invalid persona id" }, { status: 400 });
     }
 
-    const body = (await request.json()) as Record<string, unknown>;
+    const parsed = await readJsonObject(request);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    const { body } = parsed;
 
     if ("profile" in body) {
       const profile = parsePersonaProfile(body.profile);
@@ -72,15 +82,15 @@ export async function PATCH(
       );
     }
 
-    const tagIds = body.tagIds.map((value) => Number(value));
-    if (tagIds.some((tagId) => !Number.isInteger(tagId) || tagId < 1)) {
+    const parsedTagIds = parsePositiveIntIdList(body.tagIds);
+    if (!parsedTagIds.ok) {
       return NextResponse.json(
         { error: "Invalid tag id" },
         { status: 400 },
       );
     }
 
-    await setPersonaTags(personaId, tagIds);
+    await setPersonaTags(personaId, parsedTagIds.ids);
     const persona = await getPersonaById(personaId);
     if (!persona) {
       return NextResponse.json({ error: "Persona not found" }, { status: 404 });
@@ -88,6 +98,13 @@ export async function PATCH(
 
     return NextResponse.json({ persona });
   } catch (error) {
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+
     console.error("Failed to update persona:", error);
 
     const message =
@@ -126,14 +143,14 @@ const TECH_SAVVINESS_VALUES: TechSavviness[] = ["low", "moderate", "high", "expe
 
 function parsePersonaProfile(value: unknown): CreatePersonaInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Invalid persona profile");
+    throw new ApiError(400, "Invalid persona profile");
   }
   const profile = value as Record<string, unknown>;
   if (typeof profile.name !== "string" || !profile.name.trim()) {
-    throw new Error("Enter a persona name");
+    throw new ApiError(400, "Enter a persona name");
   }
   if (profile.name.trim().length > 200) {
-    throw new Error("Persona name must be 200 characters or fewer");
+    throw new ApiError(400, "Persona name must be 200 characters or fewer");
   }
 
   let age: number | null = null;
@@ -144,7 +161,7 @@ function parsePersonaProfile(value: unknown): CreatePersonaInput {
       profile.age < 0 ||
       profile.age > 120
     ) {
-      throw new Error("Age must be a whole number from 0 to 120");
+      throw new ApiError(400, "Age must be a whole number from 0 to 120");
     }
     age = profile.age;
   }
@@ -152,10 +169,15 @@ function parsePersonaProfile(value: unknown): CreatePersonaInput {
   const optionalString = (key: string, maxLength = 2000): string | null => {
     const field = profile[key];
     if (field == null) return null;
-    if (typeof field !== "string") throw new Error(`Invalid ${key.replaceAll("_", " ")}`);
+    if (typeof field !== "string") {
+      throw new ApiError(400, `Invalid ${key.replaceAll("_", " ")}`);
+    }
     const trimmed = field.trim();
     if (trimmed.length > maxLength) {
-      throw new Error(`${key.replaceAll("_", " ")} must be ${maxLength} characters or fewer`);
+      throw new ApiError(
+        400,
+        `${key.replaceAll("_", " ")} must be ${maxLength} characters or fewer`,
+      );
     }
     return trimmed || null;
   };
@@ -167,18 +189,18 @@ function parsePersonaProfile(value: unknown): CreatePersonaInput {
     (typeof techValue !== "string" ||
       !TECH_SAVVINESS_VALUES.includes(techValue as TechSavviness))
   ) {
-    throw new Error("Choose a valid tech savviness level");
+    throw new ApiError(400, "Choose a valid tech savviness level");
   }
 
   const rawAttributes = profile.attributes ?? [];
   if (!Array.isArray(rawAttributes) || rawAttributes.length > 100) {
-    throw new Error("Attributes must contain no more than 100 items");
+    throw new ApiError(400, "Attributes must contain no more than 100 items");
   }
   const seen = new Set<string>();
   const attributes: NonNullable<CreatePersonaInput["attributes"]> = [];
   for (const item of rawAttributes) {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
-      throw new Error("Invalid persona attribute");
+      throw new ApiError(400, "Invalid persona attribute");
     }
     const raw = item as Record<string, unknown>;
     if (
@@ -188,7 +210,10 @@ function parsePersonaProfile(value: unknown): CreatePersonaInput {
       !raw.attribute.trim() ||
       raw.attribute.trim().length > 200
     ) {
-      throw new Error("Each attribute needs a category and text (up to 200 characters)");
+      throw new ApiError(
+        400,
+        "Each attribute needs a category and text (up to 200 characters)",
+      );
     }
     const attribute = raw.attribute.trim();
     const key = `${raw.category}:${attribute.toLowerCase()}`;
@@ -211,7 +236,7 @@ function parsePersonaProfile(value: unknown): CreatePersonaInput {
       }
       const level = canonicalEducation(raw);
       if (!isAllowedEducationLevel(level)) {
-        throw new Error("Choose a valid education level from the list");
+        throw new ApiError(400, "Choose a valid education level from the list");
       }
       return level;
     })(),
@@ -235,9 +260,9 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const personaId = Number(id);
+    const personaId = parsePositiveIntId(id);
 
-    if (Number.isNaN(personaId)) {
+    if (personaId === null) {
       return NextResponse.json({ error: "Invalid persona id" }, { status: 400 });
     }
 
