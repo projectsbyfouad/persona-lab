@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
+import { register } from "@/instrumentation";
 import {
   DEFAULT_TLS_GROUPS_HYBRID_FIRST,
   DEFAULT_TLS_GROUPS_WITH_CLASSICAL_FALLBACK,
@@ -62,5 +63,24 @@ describe("tls-policy", () => {
     process.env.TLS_INSECURE_SKIP_VERIFY = "1";
     const options = getOutboundTlsConnectOptions();
     assert.equal(options.rejectUnauthorized, false);
+  });
+
+  it("loads lib/bootstrap-openssl.mjs from Next.js instrumentation register()", async () => {
+    const prevRuntime = process.env.NEXT_RUNTIME;
+    const prevConf = process.env.OPENSSL_CONF;
+    try {
+      process.env.NEXT_RUNTIME = "nodejs";
+      delete process.env.OPENSSL_CONF;
+      await register();
+      assert.match(
+        process.env.OPENSSL_CONF ?? "",
+        /lib[\\/]openssl-pq-groups\.cnf$/,
+      );
+    } finally {
+      if (prevRuntime === undefined) delete process.env.NEXT_RUNTIME;
+      else process.env.NEXT_RUNTIME = prevRuntime;
+      if (prevConf === undefined) delete process.env.OPENSSL_CONF;
+      else process.env.OPENSSL_CONF = prevConf;
+    }
   });
 });
