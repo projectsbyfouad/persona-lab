@@ -41,7 +41,6 @@ export class AIConfigurationError extends Error {
 
 let cachedGeminiClient: GoogleGenAI | null = null;
 let cachedGeminiClientKey: string | null = null;
-let cachedGeminiIsVertex: boolean | null = null;
 
 export function getAIProvider(): AIProvider {
   const provider = (process.env.AI_PROVIDER ?? "gemini").trim().toLowerCase();
@@ -67,17 +66,16 @@ export function getAIModel(provider: AIProvider = getAIProvider()): string {
 }
 
 function getApiKey(provider: AIProvider): string {
-  const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
   const apiKey =
     provider === "gemini"
-      ? geminiApiKey || process.env.VERTEX_API_KEY?.trim()
+      ? process.env.GEMINI_API_KEY?.trim()
       : provider === "openai"
         ? process.env.OPENAI_API_KEY?.trim()
         : process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
     const variable =
       provider === "gemini"
-        ? "GEMINI_API_KEY (or legacy VERTEX_API_KEY)"
+        ? "GEMINI_API_KEY"
         : provider === "openai"
           ? "OPENAI_API_KEY"
           : "ANTHROPIC_API_KEY";
@@ -87,24 +85,15 @@ function getApiKey(provider: AIProvider): string {
 }
 
 function getGeminiClient(apiKey: string): GoogleGenAI {
-  // GEMINI_API_KEY uses Google AI Studio; the legacy VERTEX_API_KEY uses Vertex.
-  const isVertex =
-    !process.env.GEMINI_API_KEY?.trim() && Boolean(process.env.VERTEX_API_KEY?.trim());
-  if (
-    cachedGeminiClient &&
-    cachedGeminiClientKey === apiKey &&
-    cachedGeminiIsVertex === isVertex
-  ) {
+  if (cachedGeminiClient && cachedGeminiClientKey === apiKey) {
     return cachedGeminiClient;
   }
 
   cachedGeminiClient = new GoogleGenAI({
     apiKey,
     httpOptions: { timeout: LLM_REQUEST_TIMEOUT_MS },
-    ...(isVertex ? { vertexai: true } : {}),
   });
   cachedGeminiClientKey = apiKey;
-  cachedGeminiIsVertex = isVertex;
   return cachedGeminiClient;
 }
 
