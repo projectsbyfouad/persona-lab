@@ -40,66 +40,47 @@ The schema separates:
 
 Schema source: [`db/schema.sql`](db/schema.sql)
 
-Full setup walkthrough: [`docs/build-guide.md`](docs/build-guide.md)
+#### Database initialization
 
-#### Initialize the database
-
-On every Railway start/redeploy, `railway.toml` runs `npm run db:init` before starting Next.js. The initializer reapplies the idempotent schema and upserts the 12 app-managed starter personas and their default attributes. User-created personas and user-added attributes are preserved.
-
-To initialize manually (optional):
-
-```bash
-psql "$DATABASE_URL" -f db/schema.sql
-psql "$DATABASE_URL" -f db/seed.sql
-```
-
-### Local development
-
-```bash
-cp .env.example .env   # set DATABASE_URL, AI_PROVIDER, and the matching provider API key
-npm install
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000).
+On every Railway start/redeploy, `railway.toml` runs `npm run db:init` before starting Next.js. The initializer reconciles `db/schema.sql` idempotently so fresh deploys and schema updates apply automatically without manual SQL.
 
 ### Environment variables
 
-Copy [`.env.example`](.env.example) to `.env` for local development.
+Configure these in Railway **Variables** on the app service.
 
-| Variable | Source | Purpose |
-|----------|--------|---------|
-| `DATABASE_URL` | Railway Postgres plugin (auto-injected) | PostgreSQL connection string |
-| `AI_PROVIDER` | `gemini` (default), `openai`, or `anthropic` | Selects the AI provider for all generated content |
-| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Gemini API key; alternatively use legacy `VERTEX_API_KEY` for Vertex AI |
-| `OPENAI_API_KEY` | [OpenAI API keys](https://platform.openai.com/api-keys) | Required when `AI_PROVIDER=openai` |
-| `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com/settings/keys) | Required when `AI_PROVIDER=anthropic` |
-| `AI_MODEL` | Optional | Model for the selected provider; must be supported by that provider |
-| `GEMINI_MODEL` / `OPENAI_MODEL` / `ANTHROPIC_MODEL` | Optional fallbacks | Provider-specific models used only when `AI_MODEL` is unset |
-| `AUTH_USERNAME` | **Required on Railway** | Login username (all three `AUTH_*` vars required in production) |
-| `AUTH_PASSWORD` | **Required on Railway** | Shared login password for the deployment |
-| `AUTH_SECRET` | **Required on Railway** | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
+| Variable | Requirement | Purpose |
+|----------|-------------|---------|
+| `DATABASE_URL` | **Required** (auto-injected from Postgres plugin) | PostgreSQL connection string (prefer the private `*.railway.internal` URL) |
+| `AI_PROVIDER` | Optional (`gemini` default, `openai`, or `anthropic`) | Selects the AI provider for all generated content |
+| `GEMINI_API_KEY` | Required when `AI_PROVIDER=gemini` | [Google AI Studio](https://aistudio.google.com/apikey) API key |
+| `OPENAI_API_KEY` | Required when `AI_PROVIDER=openai` | [OpenAI API key](https://platform.openai.com/api-keys) |
+| `ANTHROPIC_API_KEY` | Required when `AI_PROVIDER=anthropic` | [Anthropic Console](https://console.anthropic.com/settings/keys) API key |
+| `GEMINI_MODEL` / `OPENAI_MODEL` / `ANTHROPIC_MODEL` | Optional | Provider-specific model overrides |
+| `AUTH_USERNAME` | **Required** | Login username |
+| `AUTH_PASSWORD` | **Required** | Shared login password for the deployment |
+| `AUTH_SECRET` | **Required** | Random string for signing session cookies (e.g. `openssl rand -hex 32`) |
 
-Never commit `.env` or API keys to the repository.
+Never commit API keys or secrets to the repository.
 
 ### Security model
 
-- **Publicly reachable, private by login**: A Railway deployment on `*.railway.app` is reachable from the public internet, gated by the shared-password login (`AUTH_USERNAME`, `AUTH_PASSWORD`, `AUTH_SECRET`) with HTTP-only/Secure/SameSite=Lax session cookies, 12-hour idle expiration, per-IP/per-username login lockout, and per-session AI rate limiting.
+- **Publicly reachable, private by login**: A Railway deployment on `*.railway.app` is reachable from the public internet, gated by the shared-password login (`AUTH_USERNAME`, `AUTH_PASSWORD`, `AUTH_SECRET`) with HTTP-only/Secure/SameSite=Lax session cookies, 12-hour idle expiration, per-IP/per-username login lockout, and per-session AI rate limiting. Deployments fail closed (`503`) if auth variables are missing.
 - **`noindex` and `robots.txt` are not access control**: Search-engine directives only reduce discovery by crawlers; they do not restrict who can reach the URL.
 - **Rotating the password**: Update `AUTH_PASSWORD` in Railway **Variables** and redeploy. Existing session tokens include a fingerprint of the configured password and are invalidated immediately on redeploy.
 - **Sensitive work**: If you handle sensitive research data or need stricter network isolation, put a custom domain with an access proxy (such as Cloudflare Access or Tailscale) in front of the Railway service.
 
 ### Deploy to Railway
 
+Persona Lab is designed for **Railway** deployment only.
+
 One-click deploy: [Deploy on Railway](https://railway.com/deploy/persona-lab-ai-user-research) (template setup for maintainers: [`docs/railway-template.md`](docs/railway-template.md) and [`TEMPLATE.md`](TEMPLATE.md)).
 
 Manual deploy:
 
-1. Push this repo to GitHub (or use [projectsbyfouad/persona-lab](https://github.com/projectsbyfouad/persona-lab)).
-2. Create a new [Railway](https://railway.com) project and connect the repository.
-3. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
-4. Set `AI_PROVIDER`, its matching API key, and **`AUTH_USERNAME` / `AUTH_PASSWORD` / `AUTH_SECRET`** in app **Variables** (required in production).
-5. Deploy — Railway builds the app, runs `db:init`, then starts Next.js. Healthcheck: `/api/health`.
+1. Create a new [Railway](https://railway.com) project and connect [projectsbyfouad/persona-lab](https://github.com/projectsbyfouad/persona-lab).
+2. Add a **PostgreSQL** plugin to the project — Railway sets `DATABASE_URL` on linked services.
+3. Set `AI_PROVIDER`, its matching API key, and **`AUTH_USERNAME` / `AUTH_PASSWORD` / `AUTH_SECRET`** in app **Variables**.
+4. Deploy — Railway builds the app, runs `db:init`, then starts Next.js. Healthcheck: `/api/health`.
 
 ### License
 
@@ -111,8 +92,9 @@ Persona Lab is **source-available**, not open source. You may view the code and 
 src/app/          Next.js App Router pages and API routes
 src/components/   UI components (personas, research chat)
 src/lib/          Database, multi-provider AI, and research orchestration
-db/schema.sql     PostgreSQL schema
-db/seed.sql       Sample personas (12 starter profiles)
+db/schema.sql     PostgreSQL schema (reconciled automatically on start)
+lib/              Post-quantum TLS policy and OpenSSL bootstrap
+scripts/          Database initializer and TLS verification probe
 ```
 
 ## Questions I'm Exploring

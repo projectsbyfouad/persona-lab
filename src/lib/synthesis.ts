@@ -235,45 +235,6 @@ export async function createPendingSynthesisReportForSession(input: {
 }
 
 /**
- * Create a pending synthesis report so background processing can return immediately.
- *
- * Why: Group synthesis may outlive the browser tab; the row is the durable job record.
- * How: Inserts question + pending status; report body is filled when processing completes.
- */
-export async function createPendingSynthesisReport(input: {
-  sessionId: number;
-  question: string;
-}): Promise<SynthesisReportWithResponses> {
-  const client = await getPool().connect();
-
-  try {
-    await client.query("BEGIN");
-    const reportResult = await client.query<SynthesisReport>(
-      `INSERT INTO synthesis_reports (session_id, question, status)
-       VALUES ($1, $2, 'pending')
-       RETURNING ${SYNTHESIS_REPORT_COLUMNS}`,
-      [input.sessionId, input.question],
-    );
-
-    await client.query(
-      `UPDATE research_sessions SET updated_at = NOW() WHERE id = $1`,
-      [input.sessionId],
-    );
-    await client.query("COMMIT");
-
-    return {
-      ...normalizeSynthesisReport(reportResult.rows[0]),
-      responses: [],
-    };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-/**
  * Persist a completed group synthesis run and its per-persona responses.
  *
  * Why: Enforces the worker's fencing token (`claimVersion`) so a displaced stale
@@ -475,27 +436,4 @@ export async function failSynthesisReport(
     [reportId, errorMessage, claimVersion ?? null],
   );
   return result.rowCount !== null && result.rowCount > 0;
-}
-
-/**
- * Persist a completed group synthesis run and its per-persona responses.
- *
- * @deprecated Prefer createPendingSynthesisReport + completeSynthesisReport for background runs.
- */
-export async function createSynthesisReport(input: {
-  sessionId: number;
-  question: string;
-  report: string;
-  responses: SynthesisResponseInput[];
-}): Promise<SynthesisReportWithResponses> {
-  const pendingReport = await createPendingSynthesisReport({
-    sessionId: input.sessionId,
-    question: input.question,
-  });
-
-  return completeSynthesisReport({
-    reportId: pendingReport.id,
-    report: input.report,
-    responses: input.responses,
-  });
 }

@@ -2,8 +2,7 @@
 --
 -- What: Defines tables for personas, multi-value attributes, research sessions, and chat messages.
 -- Why: Structured, queryable persona data supports filtering, comparison, and research summarization.
--- How: Reconciled automatically on every Railway start (scripts/init-db.mjs), or manually:
---      psql "$DATABASE_URL" -f db/schema.sql
+-- How: Reconciled automatically on every Railway start via scripts/init-db.mjs.
 
 -- ---------------------------------------------------------------------------
 -- Schema migrations tracking
@@ -49,20 +48,10 @@ CREATE TABLE IF NOT EXISTS personas (
     motivations         TEXT,
     biases              TEXT,
     communication_style TEXT,
-    seed_key            TEXT,
     is_active           BOOLEAN     NOT NULL DEFAULT TRUE,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
--- Add seed_key while retaining any legacy folder_id until its assignments are
--- converted to tags below.
-ALTER TABLE personas
-    ADD COLUMN IF NOT EXISTS seed_key TEXT;
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_personas_seed_key
-    ON personas (seed_key)
-    WHERE seed_key IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_personas_age ON personas (age);
 CREATE INDEX IF NOT EXISTS idx_personas_gender ON personas (gender);

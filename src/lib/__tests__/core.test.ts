@@ -130,9 +130,7 @@ const samplePersonas: PersonaWithAttributes[] = [
 ];
 
 describe("resolvePgSsl", () => {
-  it("disables SSL for localhost, 127.0.0.1, railway.internal, and sslmode=disable", () => {
-    assert.equal(resolvePgSsl("postgresql://u:p@localhost:5432/db"), undefined);
-    assert.equal(resolvePgSsl("postgresql://u:p@127.0.0.1:5432/db"), undefined);
+  it("disables SSL for railway.internal and sslmode=disable", () => {
     assert.equal(
       resolvePgSsl("postgresql://u:p@postgres.railway.internal:5432/railway"),
       undefined,
@@ -143,7 +141,7 @@ describe("resolvePgSsl", () => {
     );
   });
 
-  it("enables TLS 1.3 with hybrid group preference for public hosted URLs", () => {
+  it("enables TLS 1.3 with hybrid group preference for non-internal hosts", () => {
     const ssl = resolvePgSsl("postgresql://u:p@monorail.proxy.rlwy.net:12345/railway");
     assert.ok(ssl);
     assert.equal(ssl?.minVersion, "TLSv1.3");
@@ -912,7 +910,6 @@ describe("synthesis-export", () => {
     };
     const names = new Map([[1, "Maya Lin"]]);
     const reportCreated = formatDateTime(report.created_at);
-    const responseCreated = formatDateTime(report.responses[0]!.created_at);
 
     const markdown = formatSynthesisReportAsMarkdown(report, names);
     assert.match(markdown, /# Group Synthesis Report #9/);

@@ -36,21 +36,6 @@ import type {
 export const PERSONA_CHAT_PROMPT_VERSION = "persona-chat-v2";
 const AI_CONCURRENCY_LIMIT = 3;
 
-/**
- * Simulate a single persona's reply within one chat thread.
- *
- * Why: Each persona has its own conversation tab instead of a shared broadcast thread.
- * How: Loads lightweight session context + recent thread messages once, prompts the configured AI provider,
- *      and atomically stores the user question, persona reply, and generation metadata.
- */
-export async function runResearchTurn(
-  sessionId: number,
-  userQuestion: string,
-  personaId: number,
-): Promise<ChatResult> {
-  return runMultiPersonaResearchTurn(sessionId, userQuestion, [personaId]);
-}
-
 export interface MultiPersonaResearchTurnOptions {
   /** When set, message applies only within this thread branch (one persona). */
   threadRootId?: number | null;
@@ -418,26 +403,6 @@ export async function processGroupSynthesis(reportId: number): Promise<void> {
     });
     throw error;
   }
-}
-
-/**
- * Run a one-shot group synthesis synchronously (legacy helper for tests/scripts).
- */
-export async function runGroupSynthesis(
-  sessionId: number,
-  question: string,
-): Promise<GroupSynthesisResult> {
-  const { report } = await startGroupSynthesis(sessionId, question);
-  await processGroupSynthesis(report.id);
-
-  const completedReport = await getSynthesisReportById(report.id);
-  if (!completedReport || completedReport.status !== "completed") {
-    throw new Error(
-      completedReport?.error_message ?? "Failed to run group synthesis",
-    );
-  }
-
-  return { report: completedReport };
 }
 
 type PersonaSimulationTurn = {

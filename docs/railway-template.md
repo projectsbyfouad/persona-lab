@@ -18,8 +18,8 @@ Persona Lab is **source-available**: the GitHub repository is readable for deplo
 Build and start are defined in [`railway.toml`](../railway.toml):
 
 - **Build:** Nixpacks detects Node.js / Next.js (`npm install`, `npm run build`).
-- **Start:** `npm run db:init && npm run start` — schema and starter personas are applied idempotently on each container start, then Next.js listens on `PORT`.
-- **Healthcheck:** `GET /api/health` (public, no login). Returns `503` until `DATABASE_URL` and production auth env vars are set.
+- **Start:** `npm run db:init && npm run start` — the PostgreSQL schema is reconciled idempotently on each container start, then Next.js listens on `PORT`.
+- **Healthcheck:** `GET /api/health` (public, no login). Returns `503` until `DATABASE_URL` and all auth env vars are set.
 
 Enable **public HTTP networking** on the app service so users reach the UI.
 
@@ -29,15 +29,15 @@ Enable **public HTTP networking** on the app service so users reach the UI.
 
 Set these on the **app** service. Use **reference variables** for `DATABASE_URL` (e.g. `${{Postgres.DATABASE_URL}}` — pick the Postgres service name in the Railway variable picker).
 
-### Required for a working production deploy
+### Required for a working deploy
 
 | Variable | Notes |
 |----------|--------|
 | `DATABASE_URL` | Reference from the Postgres service |
-| `GEMINI_API_KEY` | Required when `AI_PROVIDER` is `gemini` (default). Legacy `VERTEX_API_KEY` also works for Vertex express mode |
+| `GEMINI_API_KEY` | Required when `AI_PROVIDER` is `gemini` (default) |
 | `OPENAI_API_KEY` | Required when `AI_PROVIDER=openai` |
 | `ANTHROPIC_API_KEY` | Required when `AI_PROVIDER=anthropic` |
-| `AUTH_USERNAME` | All three auth variables are **required in production** — middleware fails closed without them |
+| `AUTH_USERNAME` | All three auth variables are **required** — middleware fails closed without them |
 | `AUTH_PASSWORD` | Shared login password for the deployment |
 | `AUTH_SECRET` | Cookie signing secret (e.g. `openssl rand -hex 32`) |
 
@@ -46,18 +46,14 @@ Set these on the **app** service. Use **reference variables** for `DATABASE_URL`
 | Variable | Default / behavior |
 |----------|-------------------|
 | `AI_PROVIDER` | `gemini` |
-| `AI_MODEL` | Unset — uses provider-specific fallback below |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` (when provider is Gemini and `AI_MODEL` unset) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
 | `OPENAI_MODEL` | `gpt-6-luna` |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` |
 | `TLS_ALLOW_CLASSICAL_KEX` | Unset — hybrid PQ KEX preferred; set `1` only for legacy peers |
 | `TLS_GROUPS` | Unset — see [`docs/post-quantum-crypto.md`](post-quantum-crypto.md) |
 | `DATABASE_SSL_CA` / `DATABASE_SSL_CA_FILE` | Unset — optional PEM for Postgres TLS |
-| `TLS_INSECURE_SKIP_VERIFY` | Unset — **never** in production |
 
 Railway sets `PORT` and `NODE_ENV=production` automatically.
-
-Full local reference: [`.env.example`](../.env.example).
 
 ---
 
@@ -102,15 +98,13 @@ Railway does **not** import a `template.json` from the repo. Templates are creat
    - One AI provider API key (match `AI_PROVIDER`, default Gemini)
    - `AUTH_USERNAME`, `AUTH_PASSWORD`, `AUTH_SECRET`
 3. Wait for deploy; check app logs for `[db:init] Database ready`.
-4. Open the generated domain → sign in → verify `/personas` shows starter personas.
-
-Step-by-step without a template: [`docs/build-guide.md`](build-guide.md).
+4. Open the generated domain → sign in → visit `/personas` and generate your first set of personas.
 
 ---
 
 ## Security reminders for template copy
 
-- Production deployments require login (`AUTH_*`); the app is public on `*.railway.app` but gated by your password.
+- Deployments require login (`AUTH_*`); the app is public on `*.railway.app` but gated by your password.
 - `robots.txt` / `noindex` reduce crawler discovery; they are not access control.
 - Bring your own AI keys and Railway billing; Persona Lab does not ship provider credentials.
 
@@ -123,6 +117,4 @@ Step-by-step without a template: [`docs/build-guide.md`](build-guide.md).
 | Healthcheck / deploy fails with 503 | Missing `AUTH_*` or `DATABASE_URL` | Set all required variables; redeploy |
 | `DATABASE_URL is not set` | Postgres not linked | Reference Postgres `DATABASE_URL` on the app |
 | AI errors | Wrong/missing provider key | Set key for selected `AI_PROVIDER` |
-| Login works but no personas | `db:init` failed | Check deploy logs; verify DB connectivity |
-
-See also [`docs/build-guide.md`](build-guide.md) troubleshooting.
+| Database errors after login | `db:init` failed | Check deploy logs; verify DB connectivity |

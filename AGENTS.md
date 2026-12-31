@@ -35,7 +35,7 @@ Chat UI (Next.js) → App (Railway) → PostgreSQL (Railway-managed)
 
 Structured columns on `personas` are for filtering; `persona_attributes` handles many-to-many tags. Narrative fields are AI-generated but stored as plain text.
 
-Initialize: `psql "$DATABASE_URL" -f db/schema.sql`
+Schema is reconciled automatically on Railway start via `npm run db:init` (`scripts/init-db.mjs`).
 
 ### Design Priorities
 
@@ -116,11 +116,11 @@ git push origin main
 
 ## 3. Deployment (Railway)
 
-Persona Lab runs entirely on **Railway**: a Next.js app service plus a **managed PostgreSQL** plugin in the same project.
+Persona Lab runs **exclusively on Railway**: a Next.js app service plus a **managed PostgreSQL** plugin in the same project.
 
 ```
 GitHub push → Railway (Nixpacks build) → Next.js app → PostgreSQL (Railway-managed)
-                                                    → GCP Vertex AI (Gemini)
+                                                    → AI provider (Gemini / OpenAI / Anthropic)
 ```
 
 ### Railway Services
@@ -128,7 +128,7 @@ GitHub push → Railway (Nixpacks build) → Next.js app → PostgreSQL (Railway
 | Service | Role |
 |---------|------|
 | **App** | Next.js — built via Nixpacks (`railway.toml`), started with `npm run db:init && npm run start` |
-| **Postgres** | Managed PostgreSQL — schema in `db/schema.sql`, seed in `db/seed.sql` |
+| **Postgres** | Managed PostgreSQL — schema in `db/schema.sql` |
 
 Keep both services in the **same Railway project** so `DATABASE_URL` can be referenced across services.
 
@@ -140,31 +140,21 @@ Set in Railway Variables — never commit secrets.
 |----------|----------|----------------|
 | `DATABASE_URL` | Yes | Reference from Postgres service, e.g. `${{Postgres.DATABASE_URL}}` |
 | `AI_PROVIDER` | No | `gemini` (default), `openai`, or `anthropic` |
-| Provider API key | Yes | `GEMINI_API_KEY` (or legacy `VERTEX_API_KEY`), `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` for the selected provider |
-| `AI_MODEL` | No | Model supported by selected provider; overrides provider-specific model variables |
-| Provider model | No | `GEMINI_MODEL`, `OPENAI_MODEL`, or `ANTHROPIC_MODEL` fallback |
-| `AUTH_USERNAME` | Prod (required) | Login username — all three `AUTH_*` vars required in production |
-| `AUTH_PASSWORD` | Prod (required) | Shared login password |
-| `AUTH_SECRET` | Prod (required) | Cookie signing secret (e.g. `openssl rand -hex 32`) |
+| Provider API key | Yes | `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` for the selected provider |
+| Provider model | No | `GEMINI_MODEL`, `OPENAI_MODEL`, or `ANTHROPIC_MODEL` override |
+| `AUTH_USERNAME` | Yes | Login username — all three `AUTH_*` vars are always required |
+| `AUTH_PASSWORD` | Yes | Shared login password |
+| `AUTH_SECRET` | Yes | Cookie signing secret (e.g. `openssl rand -hex 32`) |
 | `TLS_ALLOW_CLASSICAL_KEX` | No | Set to `1` only if a peer cannot negotiate `X25519MLKEM768` (adds classical X25519 fallback) |
 | `DATABASE_SSL_CA` / `DATABASE_SSL_CA_FILE` | No | Optional PEM for Postgres TLS when not in the system trust store |
-| `TLS_INSECURE_SKIP_VERIFY` | No | **Never in production** — disables TLS certificate verification (local debug only) |
 
-Local dev: copy vars into `.env` (gitignored). Auth vars are optional locally for convenience; production fails closed without them. TLS policy: `docs/post-quantum-crypto.md`.
+Auth always fails closed without all three `AUTH_*` variables. TLS policy: `docs/post-quantum-crypto.md`.
 
 ### Database
 
-- **Schema**: `db/schema.sql` — personas, attributes, sessions, messages, synthesis tables
-- **Seed**: `db/seed.sql` — initial persona data
-- **Init on every start/deploy**: `railway.toml` runs `npm run db:init && npm run start`; schema and managed starter personas are reconciled idempotently
-- **Connection**: `src/lib/db.ts` — lazy pool; TLS 1.3 with hybrid KEX preference on public hosts (`lib/tls-policy.mjs`); `*.railway.internal` and localhost skip TLS
-
-Manual init (Railway dashboard SQL editor or local `psql`, if needed):
-
-```bash
-psql "$DATABASE_URL" -f db/schema.sql
-psql "$DATABASE_URL" -f db/seed.sql
-```
+- **Schema**: `db/schema.sql` — personas, attributes, tags, sessions, messages, synthesis tables
+- **Init on every start/deploy**: `railway.toml` runs `npm run db:init && npm run start`; the schema is reconciled idempotently on every container start
+- **Connection**: `src/lib/db.ts` — lazy pool; TLS 1.3 with hybrid KEX preference on public hosts (`lib/tls-policy.mjs`); `*.railway.internal` skips TLS
 
 ### Deploy Flow
 
@@ -172,7 +162,7 @@ psql "$DATABASE_URL" -f db/seed.sql
 2. Railway runs `npm install` → `npm run build` → `npm run db:init && npm run start`
 3. Verify at the Railway-generated URL
 
-Full walkthrough: `docs/build-guide.md`
+Template reference: `docs/railway-template.md`
 
 ### When Implementing
 
@@ -192,11 +182,10 @@ All LLM calls go through `src/lib/ai.ts`, selected by `AI_PROVIDER` (`gemini`, `
 |------|----------|---------|
 | Shared helper | `src/lib/ai.ts` | `generateText()` and `generateTextWithMetadata()` |
 | Provider | `AI_PROVIDER` | `gemini` (default), `openai`, or `anthropic` |
-| Gemini key | `GEMINI_API_KEY` | Google AI Studio; legacy `VERTEX_API_KEY` is also supported |
+| Gemini key | `GEMINI_API_KEY` | Google AI Studio API key |
 | OpenAI key | `OPENAI_API_KEY` | Required when `AI_PROVIDER=openai` |
 | Anthropic key | `ANTHROPIC_API_KEY` | Required when `AI_PROVIDER=anthropic` |
-| Model | `AI_MODEL` | Optional model override; must be supported by selected provider |
-| Model fallbacks | `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | Used only when `AI_MODEL` is unset |
+| Provider models | `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | Optional per-provider model overrides |
 
 `generateText()` accepts `system`, `messages`, `maxTokens`, `temperature`, and optional `json: true`. It keeps the same feature contract across providers and retries transient rate-limit/server errors.
 
@@ -208,7 +197,7 @@ All LLM calls go through `src/lib/ai.ts`, selected by `AI_PROVIDER` (`gemini`, `
    - **UI**: `BulkPersonaGenerator`
    - **Behavior**: One JSON-mode AI call from a plain-language brief; returns 1–20 distinct personas with structured fields and attributes; validates and normalizes before DB insert
 2. **Per-persona chat simulation**
-   - **Module**: `src/lib/research.ts` → `runResearchTurn()`
+   - **Module**: `src/lib/research.ts` → `runMultiPersonaResearchTurn()`
    - **API**: `POST /api/sessions/[id]/chat`
    - **UI**: `ResearchChat`
    - **Behavior**: Each persona has its own thread. AI stays in character (first person, 2–4 sentences, no markdown). Uses persona profile + thread history + session topic. Temperature 0.8, max 1000 tokens

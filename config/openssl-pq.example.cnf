@@ -17,6 +17,6 @@ activate = 1
 #
 #   openssl genpkey -algorithm ML-DSA-65 -out mldsa65-ca.key.pem
 #   openssl req -new -key mldsa65-ca.key.pem -out mldsa65-ca.csr.pem \
-#     -subj "/CN=Persona Lab Dev CA/O=Persona Lab/C=US"
+#     -subj "/CN=Persona Lab Internal CA/O=Persona Lab/C=US"
 #
 # Prefer ML-DSA for new internal CAs. Use RSA-3072 or P-384 only where ML-DSA verifiers are unavailable.

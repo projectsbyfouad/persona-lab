@@ -13,7 +13,6 @@ import {
 const ENV_KEYS = [
   "TLS_GROUPS",
   "TLS_ALLOW_CLASSICAL_KEX",
-  "TLS_INSECURE_SKIP_VERIFY",
   "DATABASE_SSL_CA",
 ] as const;
 
@@ -51,18 +50,17 @@ describe("tls-policy", () => {
     assert.equal(ssl?.groups, DEFAULT_TLS_GROUPS_HYBRID_FIRST);
   });
 
-  it("disables SSL for internal and local database hosts", () => {
-    assert.equal(resolvePgSsl("postgresql://u:p@localhost:5432/db"), undefined);
+  it("disables SSL only for Railway private network hosts", () => {
     assert.equal(
       resolvePgSsl("postgresql://u:p@postgres.railway.internal:5432/railway"),
       undefined,
     );
+    assert.ok(resolvePgSsl("postgresql://u:p@monorail.proxy.rlwy.net:5432/railway"));
   });
 
-  it("allows TLS_INSECURE_SKIP_VERIFY=1 for broken local proxies only", () => {
-    process.env.TLS_INSECURE_SKIP_VERIFY = "1";
+  it("always enforces TLS peer certificate verification", () => {
     const options = getOutboundTlsConnectOptions();
-    assert.equal(options.rejectUnauthorized, false);
+    assert.equal(options.rejectUnauthorized, true);
   });
 
   it("loads lib/bootstrap-openssl.mjs from Next.js instrumentation register()", async () => {

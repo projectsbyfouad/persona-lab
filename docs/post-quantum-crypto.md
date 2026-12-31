@@ -12,17 +12,15 @@ Persona Lab enforces a **shared TLS policy** in `lib/tls-policy.mjs` for:
 | TLS version | 1.3 only | Drop TLS 1.2 classical handshakes |
 | Key exchange groups | `X25519MLKEM768:P-384` | Hybrid ML-KEM first; **P-384** ECDHE stopgap |
 | Classical X25519 | Off | Set `TLS_ALLOW_CLASSICAL_KEX=1` only if a peer cannot do ML-KEM |
-| Certificate verification | On | System trust store + optional `DATABASE_SSL_CA` / `TLS_EXTRA_CA` |
-| Skip verify | Off | `TLS_INSECURE_SKIP_VERIFY=1` — **local debugging only** |
+| Certificate verification | Always on | System trust store + optional `DATABASE_SSL_CA` / `TLS_EXTRA_CA` |
 
 Session cookies remain **HMAC-SHA-256** (symmetric). They are not replaced by ML-DSA; rotate `AUTH_SECRET` on schedule.
 
 ## Railway deployment
 
 1. **Prefer** `postgres.railway.internal` for `DATABASE_URL` inside the same Railway project (no TLS; private network).
-2. If you must use the **public Postgres proxy**, keep verification enabled. Railway’s endpoint typically chains to a public CA; add `DATABASE_SSL_CA` only if Railway documents a custom root.
-3. Set **no** `TLS_INSECURE_SKIP_VERIFY` in production.
-4. After deploy, run `TLS_PROBE_TARGETS=… npm run tls:probe` from a machine with network access to your DB/API hosts.
+2. If you must use the **public Postgres proxy**, certificate verification stays enforced. Railway’s endpoint typically chains to a public CA; add `DATABASE_SSL_CA` only if Railway documents a custom root.
+3. After deploy, run `TLS_PROBE_TARGETS=… npm run tls:probe` from a machine with network access to your DB/API hosts.
 
 ## Platform items (outside this repo)
 
@@ -34,7 +32,7 @@ Track separately on your infrastructure checklist:
 | TLS certificates (edge / CDN) | **ML-DSA** roots and leaves when your CA offers them; **RSA-3072** or **P-384** stopgap |
 | SSH (admin / Git) | Kex `mlkem768x25519-sha256`; host/user keys **ML-DSA** when OpenSSH build supports them |
 | Artifact / image signing | ML-DSA or hybrid policies when CI/registry supports them |
-| Google Vertex / service accounts | Prefer **`GEMINI_API_KEY`** over JWT service-account flows to avoid transitive **ES256/RS256** from `jwa` |
+| Gemini authentication | Uses **`GEMINI_API_KEY`** directly rather than JWT service-account flows to avoid transitive **ES256/RS256** signing |
 
 See `docs/ssh-client-pq.example` and `config/openssl-pq.example.cnf` for operator templates.
 

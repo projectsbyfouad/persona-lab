@@ -194,16 +194,6 @@ export async function getPersonasByIds(
   });
 }
 
-/**
- * Insert one persona and optional attributes in a single transaction.
- */
-export async function createPersona(
-  input: CreatePersonaInput,
-): Promise<PersonaWithAttributes> {
-  const [persona] = await createPersonasBulk([input]);
-  return persona;
-}
-
 /** Update a persona profile and replace its attributes atomically. */
 export async function updatePersonaProfile(
   personaId: number,

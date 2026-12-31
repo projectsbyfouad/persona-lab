@@ -91,7 +91,7 @@ describe("api-validation", () => {
   });
 
   it("reads only plain JSON objects from Request bodies", async () => {
-    const validRequest = new Request("http://localhost/test", {
+    const validRequest = new Request("https://example.invalid/test", {
       method: "POST",
       body: JSON.stringify({ title: "Study" }),
       headers: { "Content-Type": "application/json" },
@@ -100,7 +100,7 @@ describe("api-validation", () => {
     assert.deepEqual(ok, { ok: true, body: { title: "Study" } });
 
     for (const rawBody of ["not-json", "null", "[]", '"hello"', "123", "true"]) {
-      const req = new Request("http://localhost/test", {
+      const req = new Request("https://example.invalid/test", {
         method: "POST",
         body: rawBody,
         headers: { "Content-Type": "application/json" },

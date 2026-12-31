@@ -8,13 +8,10 @@ export { resolvePgSsl } from "../../lib/tls-policy.mjs";
  * Shared PostgreSQL connection pool for Railway-managed Postgres.
  *
  * Why: Reuse connections across API routes instead of opening one per request.
- * How: Lazy pool creation on first query; cached on globalThis in dev to survive
- *      Next.js hot reloads. SSL is enabled only when the connection string requires it.
+ * How: Lazy pool creation on first query so `next build` succeeds before DATABASE_URL
+ *      is reachable. SSL is skipped on Railway's private network (`*.railway.internal`)
+ *      and enforced with TLS 1.3 elsewhere.
  */
-declare global {
-  var __personaLabPool: Pool | undefined;
-}
-
 function createPool(): Pool {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -40,17 +37,6 @@ export function getPool(): Pool {
     return cachedPool;
   }
 
-  if (process.env.NODE_ENV !== "production" && globalThis.__personaLabPool) {
-    cachedPool = globalThis.__personaLabPool;
-    return cachedPool;
-  }
-
-  const pool = createPool();
-  cachedPool = pool;
-
-  if (process.env.NODE_ENV !== "production") {
-    globalThis.__personaLabPool = pool;
-  }
-
-  return pool;
+  cachedPool = createPool();
+  return cachedPool;
 }

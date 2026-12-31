@@ -12,11 +12,11 @@ import {
 /**
  * Redirect unauthenticated visitors away from all app routes and APIs.
  *
- * Why: Credentials live in Railway env vars; only the login page and auth endpoints
- * are public when auth env vars are configured.
+ * Why: Credentials live in Railway env vars; only the login page, auth endpoints,
+ * and health check are public.
  * How: Matcher covers every path except static assets; /login, /api/auth, and /api/health stay open.
  * Icons and manifest are public so bookmarks and favicons work before login.
- * Fails closed in production: if auth env vars are missing, every route returns 503
+ * Fails closed: if auth env vars are missing, every route returns 503
  * instead of silently exposing personas and research data.
  */
 export async function middleware(request: NextRequest) {
@@ -29,20 +29,16 @@ export async function middleware(request: NextRequest) {
   const isApiRoute = pathname === "/api" || pathname.startsWith("/api/");
 
   if (!isAuthEnabled()) {
-    if (process.env.NODE_ENV === "production") {
-      if (isApiRoute) {
-        return NextResponse.json(
-          { error: "Authentication is not configured for this deployment." },
-          { status: 503 },
-        );
-      }
-      return new NextResponse("Authentication is not configured for this deployment.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      });
+    if (isApiRoute) {
+      return NextResponse.json(
+        { error: "Authentication is not configured for this deployment." },
+        { status: 503 },
+      );
     }
-
-    return NextResponse.next();
+    return new NextResponse("Authentication is not configured for this deployment.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
   }
 
   if (
