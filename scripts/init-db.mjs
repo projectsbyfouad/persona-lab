@@ -1,10 +1,10 @@
 /**
- * Reconcile PostgreSQL schema and starter data before the app starts.
+ * Reconcile PostgreSQL schema before the app starts.
  *
  * Why: Cloud deploys should not require manual SQL in the Railway dashboard,
- *      and each deploy/restart should pick up committed schema and seed changes.
- * How: Applies idempotent schema and starter-data SQL in one transaction while
- *      holding an advisory lock; stable seed keys update only app-managed rows.
+ *      and each deploy/restart should pick up committed schema changes.
+ * How: Applies idempotent schema SQL in one transaction while holding an
+ *      advisory lock.
  */
 import { createHash } from "crypto";
 import { readFileSync } from "fs";
@@ -34,9 +34,7 @@ async function main() {
 
   try {
     const schemaSql = readFileSync(join(root, "db/schema.sql"), "utf8");
-    const seedSql = readFileSync(join(root, "db/seed.sql"), "utf8");
     const schemaHash = createHash("sha256").update(schemaSql).digest("hex").slice(0, 16);
-    const seedHash = createHash("sha256").update(seedSql).digest("hex").slice(0, 16);
 
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock($1)", [73134011]);
@@ -48,15 +46,6 @@ async function main() {
        VALUES ($1)
        ON CONFLICT (version) DO NOTHING`,
       [`schema-${schemaHash}`],
-    );
-
-    console.log(`[db:init] Upserting starter data (seed-${seedHash})`);
-    await client.query(seedSql);
-    await client.query(
-      `INSERT INTO schema_migrations (version)
-       VALUES ($1)
-       ON CONFLICT (version) DO NOTHING`,
-      [`seed-${seedHash}`],
     );
 
     await client.query("COMMIT");

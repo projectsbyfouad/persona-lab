@@ -53,8 +53,7 @@ export default async function PersonasPage() {
         <>
           {!hasPersonas ? (
             <p className="mb-6 rounded-2xl border border-stone-200 bg-white px-5 py-4 text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
-              No personas yet. Generate personas above or run{" "}
-              <code className="font-mono">db/seed.sql</code> against your database.
+              No personas yet. Generate personas above to get started.
             </p>
           ) : null}
           <Suspense
