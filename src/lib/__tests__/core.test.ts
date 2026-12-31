@@ -629,15 +629,13 @@ describe("AI provider configuration", () => {
 });
 
 describe("AI model configuration", () => {
-  it("uses AI_MODEL first, then provider-specific models and defaults", () => {
+  it("uses provider-specific models and defaults", () => {
     const originalValues = {
-      aiModel: process.env.AI_MODEL,
       geminiModel: process.env.GEMINI_MODEL,
       openaiModel: process.env.OPENAI_MODEL,
       anthropicModel: process.env.ANTHROPIC_MODEL,
     };
     try {
-      delete process.env.AI_MODEL;
       delete process.env.GEMINI_MODEL;
       delete process.env.OPENAI_MODEL;
       delete process.env.ANTHROPIC_MODEL;
@@ -653,14 +651,7 @@ describe("AI model configuration", () => {
       assert.equal(getAIModel("gemini"), "gemini-test");
       assert.equal(getAIModel("openai"), "openai-test");
       assert.equal(getAIModel("anthropic"), "anthropic-test");
-
-      process.env.AI_MODEL = "shared-model";
-      assert.equal(getAIModel("gemini"), "shared-model");
-      assert.equal(getAIModel("openai"), "shared-model");
-      assert.equal(getAIModel("anthropic"), "shared-model");
     } finally {
-      if (originalValues.aiModel === undefined) delete process.env.AI_MODEL;
-      else process.env.AI_MODEL = originalValues.aiModel;
       if (originalValues.geminiModel === undefined) delete process.env.GEMINI_MODEL;
       else process.env.GEMINI_MODEL = originalValues.geminiModel;
       if (originalValues.openaiModel === undefined) delete process.env.OPENAI_MODEL;

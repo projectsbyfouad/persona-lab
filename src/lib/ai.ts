@@ -53,9 +53,6 @@ export function getAIProvider(): AIProvider {
 }
 
 export function getAIModel(provider: AIProvider = getAIProvider()): string {
-  const configuredModel = process.env.AI_MODEL?.trim();
-  if (configuredModel) return configuredModel;
-
   if (provider === "gemini") {
     return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   }
