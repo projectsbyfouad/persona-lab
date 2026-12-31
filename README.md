@@ -91,7 +91,7 @@ Never commit `.env` or API keys to the repository.
 
 ### Deploy to Railway
 
-One-click template (maintainers): see [`docs/railway-template.md`](docs/railway-template.md) and [`TEMPLATE.md`](TEMPLATE.md).
+One-click deploy: [Deploy on Railway](https://railway.com/deploy/persona-lab-ai-user-research) (template setup for maintainers: [`docs/railway-template.md`](docs/railway-template.md) and [`TEMPLATE.md`](TEMPLATE.md)).
 
 Manual deploy:
 
